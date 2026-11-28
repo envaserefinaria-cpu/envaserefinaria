@@ -2662,6 +2662,8 @@ async function makeCostPresentation(data,month,reference){
  const colors={green:'174C3C',gray:'66736D',soft:'EEF3F0',border:'D9E1DC',white:'FFFFFF'};
  const text=(page,value,options)=>page.addText(value||'',{fontFace:'Aptos',margin:0,color:colors.green,...options});
  let pageNumber=0;
+ const slides=[];
+ const addSlide=(title,subtitle,footer,draw)=>slides.push({title,subtitle,footer,draw});
  const slide=(title,subtitle,footer)=>{
   const page=pptx.addSlide();page.background={color:colors.white};
   page.addShape(pptx.ShapeType.rect,{x:0,y:0,w:13.333,h:.12,line:{transparency:100},fill:{color:colors.green}});
@@ -2682,61 +2684,76 @@ async function makeCostPresentation(data,month,reference){
    border:{color:colors.border,pt:.55},color:colors.green,rowH:.44,autoPage:false});
  };
  if(data.length){
-  const close=slide('Fechamento do mês','Custos operacionais de Envase e Refinaria · R$',period+' · Lançamentos do painel');
   const variance=item=>item.total==null||item.state.budget==null?null:cents(item.total-item.state.budget);
-  table(close,['Setor','Orçado','Realizado','Desvio R$','Desvio %'],data.map(item=>[item.name,brl(item.state.budget),brl(item.total),
-   brl(variance(item)),variance(item)==null||!item.state.budget?'–':nf(100*variance(item)/item.state.budget,2)+'%']),[4.6,1.9,1.9,1.9,1.9]);
-  text(close,'O realizado soma perdas precificadas e energia da concessionária. Lacunas indicam valores pendentes.',{x:.55,y:3.65,w:12.1,h:.6,fontSize:13,color:colors.gray});
+  addSlide('Fechamento do mês','Custos operacionais de Envase e Refinaria · R$',period+' · Lançamentos do painel',page=>{
+   table(page,['Setor','Orçado','Realizado','Desvio R$','Desvio %'],data.map(item=>[item.name,brl(item.state.budget),brl(item.total),
+    brl(variance(item)),variance(item)==null||!item.state.budget?'–':nf(100*variance(item)/item.state.budget,2)+'%']),[4.6,1.9,1.9,1.9,1.9]);
+   text(page,'O realizado soma perdas precificadas e energia da concessionária. Lacunas indicam valores pendentes.',{x:.55,y:3.65,w:12.1,h:.6,fontSize:13,color:colors.gray});
+  });
  }
  for(const item of data){
-  const details=slide(item.name+' · Composição dos custos','Perdas, energia e orçamento',period+' · Lançamentos do painel');
-  table(details,['Indicador','Valor'],[['Custo das perdas',brl(item.loss)],['Consumo faturado',item.state.kwh==null?'–':costQuantity.format(item.state.kwh)+' kWh'],
-   ['Tarifa efetiva',item.state.energyRate==null?'–':costUnitPrice.format(item.state.energyRate)+'/kWh'],['Energia da concessionária',brl(item.energy)],
-   ['Custo operacional',brl(item.total)],['Orçamento do mês',brl(item.state.budget)]],[8.2,4]);
+  addSlide(item.name+' · Composição dos custos','Perdas, energia e orçamento',period+' · Lançamentos do painel',page=>{
+   table(page,['Indicador','Valor'],[['Custo das perdas',brl(item.loss)],['Consumo faturado',item.state.kwh==null?'–':costQuantity.format(item.state.kwh)+' kWh'],
+    ['Tarifa efetiva',item.state.energyRate==null?'–':costUnitPrice.format(item.state.energyRate)+'/kWh'],['Energia da concessionária',brl(item.energy)],
+    ['Custo operacional',brl(item.total)],['Orçamento do mês',brl(item.state.budget)]],[8.2,4]);
+  });
   for(const [label,amount,rows] of [['Perdas por insumo','Quantidade perdida',item.materials],['Insumos consumidos','Quantidade consumida',item.consumption]]){
-   for(let index=0;index<rows.length;index+=6)table(slide(item.name+' · '+label,'Detalhamento do mês',period+' · Lançamentos do painel'),
-    ['Insumo',amount,'Preço unitário','Custo'],rows.slice(index,index+6),[6,2,2,2.2]);
+   for(let index=0;index<rows.length;index+=6)addSlide(item.name+' · '+label,'Detalhamento do mês',period+' · Lançamentos do painel',page=>{
+    table(page,['Insumo',amount,'Preço unitário','Custo'],rows.slice(index,index+6),[6,2,2,2.2]);
+   });
   }
  }
  if(reference){
   for(const report of reference.costTables){
    for(let index=0;index<report.rows.length;index+=7){
-    const page=slide(report.title||'Balancete de despesas',report.subtitle||'Despesas por centro de custo · R$',
-     report.period+' · Apresentação da Coordenação, slide '+report.slide);
-    const highlights=index===0&&report.highlights.length===2;
-    if(highlights)report.highlights.forEach((value,column)=>{
-     const x=.55+column*6.16;
-     page.addShape(pptx.ShapeType.rect,{x,y:1.94,w:6.04,h:1.14,line:{transparency:100},fill:{color:colors.soft}});
-     text(page,report.rows[column][0].toUpperCase(),{x:x+.16,y:2.09,w:5.7,h:.2,fontSize:12,bold:true});
-     text(page,value,{x:x+.16,y:2.42,w:5.7,h:.45,fontSize:24,bold:true});
-    });
-    table(page,report.header,report.rows.slice(index,index+7),[5.6,1.65,1.65,1.65,1.65],highlights?3.32:1.95);
+    addSlide(report.title||'Balancete de despesas',report.subtitle||'Despesas por centro de custo · R$',
+     report.period+' · Apresentação da Coordenação, slide '+report.slide,page=>{
+      const highlights=index===0&&report.highlights.length===2;
+      if(highlights)report.highlights.forEach((value,column)=>{
+       const x=.55+column*6.16;
+       page.addShape(pptx.ShapeType.rect,{x,y:1.94,w:6.04,h:1.14,line:{transparency:100},fill:{color:colors.soft}});
+       text(page,report.rows[column][0].toUpperCase(),{x:x+.16,y:2.09,w:5.7,h:.2,fontSize:12,bold:true});
+       text(page,value,{x:x+.16,y:2.42,w:5.7,h:.45,fontSize:24,bold:true});
+      });
+      table(page,report.header,report.rows.slice(index,index+7),[5.6,1.65,1.65,1.65,1.65],highlights?3.32:1.95);
+     });
    }
   }
   for(const item of reference.costImages){
-   const page=slide('Custos · Coordenação de Refino e Envase','Gráfico da apresentação original',
-    'Fonte: apresentação da Coordenação, slide '+item.slide);
-   const image=new Image();
-   image.src='data:'+item.image;
-   await image.decode();
-   const ratio=Math.min(12.2/image.naturalWidth,4.95/image.naturalHeight);
-   const w=image.naturalWidth*ratio,h=image.naturalHeight*ratio;
-   page.addImage({data:item.image,x:.55+(12.2-w)/2,y:1.85+(4.95-h)/2,w,h});
+   addSlide('Custos · Coordenação de Refino e Envase','Gráfico da apresentação original',
+    'Fonte: apresentação da Coordenação, slide '+item.slide,async page=>{
+     const image=new Image();
+     image.src='data:'+item.image;
+     await image.decode();
+     const ratio=Math.min(12.2/image.naturalWidth,4.95/image.naturalHeight);
+     const w=image.naturalWidth*ratio,h=image.naturalHeight*ratio;
+     page.addImage({data:item.image,x:.55+(12.2-w)/2,y:1.85+(4.95-h)/2,w,h});
+    });
   }
   for(const sector of ['refinaria','envase']){
    for(const chart of reference[sector]){
-    const page=slide(chart.title,AREAS[sector].name,'Fonte: apresentação da Coordenação de Refino e Envase');
-    const primary=chart.series.filter(item=>!/\(R\$\)|^prod\.|^produção PET/i.test(item.name));
-    const secondary=chart.series.filter(item=>!primary.includes(item));
-    const groups=primary.length&&secondary.length?[primary,secondary]:[chart.series];
-    groups.forEach((series,index)=>{
-     const w=groups.length===1?12.2:6.04;
-     page.addChart(index===0&&chart.type==='bar'?pptx.ChartType.bar:pptx.ChartType.line,series,{x:.55+index*6.16,y:1.92,w,h:4.82,barDir:'col',
-      chartColors:[colors.green,'B88B2A','28738F','80549A'],showLegend:true,legendPos:'b',legendFontSize:10,
-      catAxisLabelFontSize:9,valAxisLabelFontSize:10,displayBlanksAs:'gap'});
+    addSlide(chart.title,AREAS[sector].name,'Fonte: apresentação da Coordenação de Refino e Envase',page=>{
+     const primary=chart.series.filter(item=>!/\(R\$\)|^prod\.|^produção PET/i.test(item.name));
+     const secondary=chart.series.filter(item=>!primary.includes(item));
+     const groups=primary.length&&secondary.length?[primary,secondary]:[chart.series];
+     groups.forEach((series,index)=>{
+      const bar=index===0&&chart.type==='bar';
+      const values=series.flatMap(item=>item.values).filter(value=>value!=null);
+      const format=values.every(Number.isInteger)?'#,##0':
+       values.some(value=>value!==0&&Math.abs(value)<.01)?'#,##0.0000':'#,##0.00';
+      const split=groups.length>1;
+      page.addChart(bar?pptx.ChartType.bar:pptx.ChartType.line,series,{x:.55,y:1.91+index*2.43,w:12.2,h:split?2.43:4.82,
+       barDir:'col',barGapWidthPct:40,chartColors:[colors.green,'B88B2A','28738F','80549A'],showLegend:true,legendPos:'b',legendFontSize:10,
+       catAxisLabelFontSize:9,valAxisLabelFontSize:10,displayBlanksAs:'gap',showValue:true,
+       dataLabelPosition:bar?'outEnd':'t',dataLabelFontFace:'Aptos',dataLabelFontSize:series.length>2?8:9,
+       dataLabelColor:colors.green,dataLabelFormatCode:format});
+     });
     });
    }
   }
+ }
+ for(const {title,subtitle,footer,draw} of [...slides.slice(10),...slides.slice(0,10)]){
+  await draw(slide(title,subtitle,footer));
  }
  return pptx;
 }
