@@ -1350,7 +1350,7 @@ const pendingDashboardFields=new Set();
 const editableDashboardModules=new Set(['ord','rel','imp','cfg','custos-gestao']);
 function rememberDashboardEdit(event){
  const field=event.target;
- if(editableDashboardModules.has(M)&&field.matches('input:not([type=search]), select, textarea')&&!field.closest('#account-control')&&!['cost-year-material','cost-month','cost-reference-file'].includes(field.id))pendingDashboardFields.add(field);
+ if(editableDashboardModules.has(M)&&field.matches('input:not([type=search]), select, textarea')&&!field.closest('#account-control')&&!['cost-year-material','cost-month'].includes(field.id))pendingDashboardFields.add(field);
 }
 $('#v').addEventListener('input',rememberDashboardEdit);
 $('#v').addEventListener('change',rememberDashboardEdit);
@@ -2428,236 +2428,99 @@ function reportCosts(management=false){
 }
 function aCustos(){bindCostMonth()}
 
-function loadReportLibrary(globalName,url){
- if(window[globalName])return Promise.resolve(window[globalName]);
- const pending=reportLibraries.get(globalName);
- if(pending)return pending;
- const promise=new Promise((resolve,reject)=>{
+let costPresentationLibrary;
+function loadCostPresentation(){
+ if(window.PptxGenJS)return Promise.resolve(window.PptxGenJS);
+ if(!costPresentationLibrary)costPresentationLibrary=new Promise((resolve,reject)=>{
   const script=document.createElement('script');
-  script.src=url;
-  script.onload=()=>window[globalName]?resolve(window[globalName]):reject(new Error('Biblioteca indisponível'));
-  script.onerror=()=>{script.remove();reject(new Error('Biblioteca indisponível'))};
+  script.src='https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js';
+  script.onload=()=>window.PptxGenJS?resolve(window.PptxGenJS):reject(new Error('PowerPoint indisponível'));
+  script.onerror=()=>{script.remove();reject(new Error('PowerPoint indisponível'))};
   document.head.append(script);
- }).catch(error=>{reportLibraries.delete(globalName);throw error});
- reportLibraries.set(globalName,promise);
- return promise;
+ }).catch(error=>{costPresentationLibrary=null;throw error});
+ return costPresentationLibrary;
 }
-const reportLibraries=new Map();
-let costReportReference=null;
-window.addEventListener('coamo:access-cleared',()=>{costReportReference=null});
-const chartNamespace='http://schemas.openxmlformats.org/drawingml/2006/chart';
-const drawingNamespace='http://schemas.openxmlformats.org/drawingml/2006/main';
-const slideNamespace='http://schemas.openxmlformats.org/presentationml/2006/main';
-const descendants=(node,namespace,tag)=>Array.from(node?.getElementsByTagNameNS(namespace,tag)||[]);
-const childTag=(node,tag)=>Array.from(node?.children||[]).find(child=>child.localName===tag);
-const slideText=(node)=>descendants(node,drawingNamespace,'t').map(item=>item.textContent).join('').replace(/\s+/g,' ').trim();
-const referenceKey=text=>text.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
-const slideValues=(node)=>new Map(descendants(node,chartNamespace,'pt').map(point=>[Number(point.getAttribute('idx')),childTag(point,'v')?.textContent]));
-function reportChart(root){
- const title=slideText(childTag(descendants(root,chartNamespace,'chart')[0],'title'));
- const series=descendants(root,chartNamespace,'ser').map((item,index)=>{
-  const cats=slideValues(childTag(item,'cat')), points=slideValues(childTag(item,'val'));
-  const labels=Array.from({length:Math.max(-1,...cats.keys(),...points.keys())+1},(_,i)=>cats.get(i)||String(i+1));
-  return {name:descendants(childTag(item,'tx'),chartNamespace,'v')[0]?.textContent?.trim()||'Série '+(index+1),
-   labels,values:labels.map((_,i)=>{const value=points.get(i);return value?.trim()&&Number.isFinite(Number(value))?Number(value):null})};
- }).filter(item=>item.values.some(value=>value!=null));
- const type=descendants(root,chartNamespace,'barChart').length?'bar':'line';
- return {title,series,type};
-}
-function reportCostTable(root){
- const text=descendants(root,slideNamespace,'sp').map(shape=>{
-  const position=childTag(childTag(childTag(shape,'spPr'),'xfrm'),'off');
-  return {x:Number(position?.getAttribute('x')),y:Number(position?.getAttribute('y')),value:slideText(shape)};
- }).filter(item=>item.value&&item.y>1650000&&item.y<6300000);
- const header=text.find(item=>['Supervisão','Centro de custo','Conta'].includes(item.value));
- if(!header)return null;
- const columns=text.filter(item=>Math.abs(item.y-header.y)<30000&&item.x>=header.x).sort((a,b)=>a.x-b.x);
- if(columns.length!==5||columns[1].value!=='Orçado'||columns[2].value!=='Realizado')return null;
- const rows=[];
- for(const left of text.filter(item=>Math.abs(item.x-header.x)<30000&&item.y>header.y+100000).sort((a,b)=>a.y-b.y)){
-  const row=columns.map(column=>text.find(item=>Math.abs(item.x-column.x)<30000&&Math.abs(item.y-left.y)<90000)?.value);
-  if(row.every(Boolean)&&/^[-+]?\d[\d.,]*$/.test(row[1])&&/^[-+]?\d[\d.,]*$/.test(row[2]))rows.push(row);
- }
- return rows.length?{header:columns.map(column=>column.value),rows}:null;
-}
-async function readCostReportReference(bytes){
- const Zip=await loadReportLibrary('JSZip','https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
- const zip=await Zip.loadAsync(bytes), parser=new DOMParser();
- const xml=async name=>{
-  const file=zip.file(name);
-  if(!file)return null;
-  const root=parser.parseFromString(await file.async('string'),'application/xml');
-  return root.querySelector('parsererror')?null:root;
- };
- const result={envase:[],refinaria:[],costTables:[],costImages:[]};
- const slides=Object.keys(zip.files).filter(name=>/^ppt\/slides\/slide\d+\.xml$/.test(name))
-  .sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
- let sector=null,costSection=false;
- for(const path of slides){
-  const page=await xml(path);
-  if(!page)continue;
-  const shapes=descendants(page,slideNamespace,'sp').map(slideText);
-  if(shapes.some(text=>referenceKey(text)==='indicadores refinaria'))sector='refinaria';
-  if(shapes.some(text=>referenceKey(text)==='indicadores envase'))sector='envase';
-  if(shapes.some(text=>referenceKey(text).startsWith('custos')&&referenceKey(text).includes('coordenacao'))){costSection=true;sector=null}
-  const footer=shapes.find(text=>referenceKey(text).includes('balancete de despesas por centro de custo'));
-  if(footer){
-   const table=reportCostTable(page);
-   if(table){
-    const title=shapes.find(text=>/^(Fechamento do mês|Refino|Envase)/.test(text));
-    const subtitle=shapes.find(text=>/^(Resultado por supervisão|Consolidação|Desvios consolidados)/.test(text));
-    const highlights=title==='Fechamento do mês'?shapes.filter(text=>/^R\$.*abaixo$/.test(text)):[];
-    result.costTables.push({...table,title,subtitle,highlights,period:footer.split('•')[0].trim(),slide:Number(path.match(/(\d+)\.xml$/)[1])});
-   }
-  }
-  if(!sector&&(!costSection||footer))continue;
-  const rels=await xml(path.replace('/slides/','/slides/_rels/')+'.rels');
-  for(const link of Array.from(rels?.documentElement.children||[])){
-   const target=link.getAttribute('Target');
-   if(costSection&&/^\.\.\/media\/[^/]+\.(?:png|jpeg|jpg)$/i.test(target||'')){
-    const mime=target.endsWith('.png')?'image/png':'image/jpeg';
-    const image=await zip.file('ppt/'+target.slice(3))?.async('base64');
-    if(image)result.costImages.push({image:mime+';base64,'+image,slide:Number(path.match(/(\d+)\.xml$/)[1])});
-   }
-   if(!sector||!/^\.\.\/charts\/chart\d+\.xml$/.test(target||''))continue;
-   const root=await xml('ppt/'+target.slice(3)), chart=reportChart(root);
-   if(chart.title&&chart.series.length)result[sector].push(chart);
-  }
- }
- if(!result.envase.length||!result.refinaria.length)throw new Error('O arquivo precisa conter as seções Indicadores Refinaria e Indicadores Envase.');
- return result;
-}
-function costPresentationData(sector,month,db,config){
- const costs=monthlyCosts(month,sector,db.prod,db.costs?.[month]||{},config);
+function costPresentationData(sector,month){
+ const costs=monthlyCosts(month),annual=costAnnualData(month);
  const formatItem=(item,amount,total)=>[item.name,costQuantity.format(displayAmount(amount,item.unit))+' '+displayUnit(item.unit),
   item.rate==null?'A configurar':costUnitPrice.format(item.rate)+'/'+item.unit.toLowerCase(),brl(total)];
- const recorded=db.prod.some(row=>row.d.startsWith(month+'-'));
- return {name:AREAS[sector].name,...costs,loss:recorded?costs.loss:null,total:recorded?costs.total:null,
+ const recorded=DB.prod.some(row=>row.d.startsWith(month+'-'));
+ return {name:AREAS[sector].name,...costs,loss:recorded?costs.loss:null,total:recorded?costs.total:null,annual,
   materials:costs.recordedLosses.map(item=>formatItem(item,item.quantity,item.total)),
   consumption:sector==='refinaria'?costs.items.filter(item=>item.consumed!=null).map(item=>formatItem(item,item.consumed,item.consumptionCost)):[]};
 }
-// Cuts from the 52-slide report. Match the source pages so the monthly detail count can vary.
-const omittedCostReferenceCharts=new Set([
- 'embarques a granel (ton)','acidez oleo bruto (%)','oleo na agua de lavagem(%)','fosforo oleo bruto (ppm)'
-]);
-const omitCostReferencePage=slideNumber=>slideNumber>=47&&slideNumber<=56;
-async function makeCostPresentation(data,month,reference){
- const Pptx=await loadReportLibrary('PptxGenJS','https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js');
+async function makeCostPresentation(data,month){
+ const Pptx=await loadCostPresentation();
  const pptx=new Pptx();
  pptx.layout='LAYOUT_WIDE';
  pptx.author='Painel industrial';
- pptx.title='Resultados · Coordenação de Refino e Envase';
+ pptx.title='Custos · '+data.name;
  const period=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T12:00:00Z'));
  const colors={green:'174C3C',gray:'66736D',soft:'EEF3F0',border:'D9E1DC',white:'FFFFFF'};
  const text=(page,value,options)=>page.addText(value||'',{fontFace:'Aptos',margin:0,color:colors.green,...options});
- let pageNumber=0;
  const slides=[];
- const addSlide=(title,subtitle,footer,draw,omit=false)=>slides.push({title,subtitle,footer,draw,omit});
- const slide=(title,subtitle,footer)=>{
+ const addSlide=(title,subtitle,footer,draw)=>slides.push({title,subtitle,footer,draw});
+ const slide=(title,subtitle,footer,number)=>{
   const page=pptx.addSlide();page.background={color:colors.white};
   page.addShape(pptx.ShapeType.rect,{x:0,y:0,w:13.333,h:.12,line:{transparency:100},fill:{color:colors.green}});
   text(page,'GERÊNCIA INDUSTRIAL DE ÓLEO  |  DOURADOS',{x:.55,y:.27,w:12,h:.24,fontSize:12,bold:true});
-  text(page,title,{x:.55,y:.7,w:12.2,h:.65,fontSize:title.length>49?23:31,bold:true,fit:'shrink'});
+  text(page,title,{x:.55,y:.7,w:12.2,h:.65,fontSize:31,bold:true,fit:'shrink'});
   text(page,subtitle,{x:.55,y:1.4,w:12.2,h:.42,fontSize:14,color:colors.gray,fit:'shrink'});
   page.addShape(pptx.ShapeType.line,{x:.55,y:6.96,w:12.18,h:0,line:{color:colors.border,width:1}});
   text(page,footer,{x:.55,y:7.07,w:11,h:.21,fontSize:9,color:colors.gray});
-  text(page,String(++pageNumber).padStart(2,'0'),{x:12,y:7.07,w:.7,h:.21,fontSize:9,align:'right',color:colors.gray});
+  text(page,String(number).padStart(2,'0'),{x:12,y:7.07,w:.7,h:.21,fontSize:9,align:'right',color:colors.gray});
   return page;
  };
- const table=(page,headers,rows,widths,y=1.95)=>{
+ const table=(page,headers,rows,widths)=>{
   const heading=headers.map(label=>({text:label,options:{fill:{color:colors.green},color:colors.white,bold:true}}));
   const body=rows.map((row,index)=>row.map((value,column)=>({text:String(value??'–'),options:{
    fill:{color:index%2===0?colors.soft:colors.white},align:column===0?'left':'right'
   }})));
-  page.addTable([heading,...body],{x:.55,y,w:12.2,colW:widths,fontFace:'Aptos',fontSize:13,margin:7,
+  page.addTable([heading,...body],{x:.55,y:1.95,w:12.2,colW:widths,fontFace:'Aptos',fontSize:13,margin:7,
    border:{color:colors.border,pt:.55},color:colors.green,rowH:.44,autoPage:false});
  };
- if(data.length){
-  const variance=item=>item.total==null||item.state.budget==null?null:cents(item.total-item.state.budget);
-  addSlide('Fechamento do mês','Custos operacionais de Envase e Refinaria · R$',period+' · Lançamentos do painel',page=>{
-   table(page,['Setor','Orçado','Realizado','Desvio R$','Desvio %'],data.map(item=>[item.name,brl(item.state.budget),brl(item.total),
-    brl(variance(item)),variance(item)==null||!item.state.budget?'–':nf(100*variance(item)/item.state.budget,2)+'%']),[4.6,1.9,1.9,1.9,1.9]);
-   text(page,'O realizado soma perdas precificadas e energia da concessionária. Lacunas indicam valores pendentes.',{x:.55,y:3.65,w:12.1,h:.6,fontSize:13,color:colors.gray});
+ const footer=period+' · Lançamentos do painel';
+ const budget=data.state.budget;
+ const variance=data.total==null||budget==null?null:cents(data.total-budget);
+ addSlide('Fechamento do mês',data.name+' · Custos operacionais em R$',footer,page=>{
+  table(page,['Setor','Orçado','Realizado','Desvio R$','Desvio %'],[[data.name,brl(budget),brl(data.total),brl(variance),
+   variance==null||!budget?'–':nf(100*variance/budget,2)+'%']],[4.6,1.9,1.9,1.9,1.9]);
+  text(page,'O realizado soma perdas precificadas e energia da concessionária. Lacunas indicam valores pendentes.',
+   {x:.55,y:3.2,w:12.1,h:.6,fontSize:13,color:colors.gray});
+ });
+ addSlide(data.name+' · Composição dos custos','Perdas, energia e orçamento',footer,page=>{
+  table(page,['Indicador','Valor'],[['Custo das perdas',brl(data.loss)],['Consumo faturado',data.state.kwh==null?'–':costQuantity.format(data.state.kwh)+' kWh'],
+   ['Tarifa efetiva',data.state.energyRate==null?'–':costUnitPrice.format(data.state.energyRate)+'/kWh'],['Energia da concessionária',brl(data.energy)],
+   ['Custo operacional',brl(data.total)],['Orçamento do mês',brl(budget)]],[8.2,4]);
+ });
+ for(const [label,amount,rows] of [['Perdas por insumo','Quantidade perdida',data.materials],['Insumos consumidos','Quantidade consumida',data.consumption]]){
+  for(let index=0;index<rows.length;index+=6)addSlide(data.name+' · '+label,'Detalhamento do mês',footer,page=>{
+   table(page,['Insumo',amount,'Preço unitário','Custo'],rows.slice(index,index+6),[6,2,2,2.2]);
   });
  }
- for(const item of data){
-  addSlide(item.name+' · Composição dos custos','Perdas, energia e orçamento',period+' · Lançamentos do painel',page=>{
-   table(page,['Indicador','Valor'],[['Custo das perdas',brl(item.loss)],['Consumo faturado',item.state.kwh==null?'–':costQuantity.format(item.state.kwh)+' kWh'],
-    ['Tarifa efetiva',item.state.energyRate==null?'–':costUnitPrice.format(item.state.energyRate)+'/kWh'],['Energia da concessionária',brl(item.energy)],
-    ['Custo operacional',brl(item.total)],['Orçamento do mês',brl(item.state.budget)]],[8.2,4]);
+ const {year,labels,actual,planned,kwh}=data.annual;
+ const chart=(title,unit,type,series)=>{
+  const available=series.filter(item=>item.values.some(value=>value!=null));
+  if(!available.length)return;
+  addSlide(title,data.name+' · '+year+' · '+unit,'Lançamentos do painel',page=>{
+   page.addChart(type,available.map(item=>({...item,labels})),{x:.55,y:1.9,w:12.2,h:4.8,barDir:'col',barGapWidthPct:40,
+    chartColors:[colors.green,'B88B2A'],showLegend:available.length>1,legendPos:'b',legendFontSize:10,
+    catAxisLabelFontSize:10,valAxisLabelFontSize:10,displayBlanksAs:'gap',showValue:true,
+    dataLabelPosition:type===pptx.ChartType.bar?'outEnd':'t',dataLabelFontFace:'Aptos',dataLabelFontSize:9,
+    dataLabelColor:colors.green,dataLabelFormatCode:unit==='R$'?'#,##0.00':'#,##0.##'});
   });
-  for(const [label,amount,rows] of [['Perdas por insumo','Quantidade perdida',item.materials],['Insumos consumidos','Quantidade consumida',item.consumption]]){
-   for(let index=0;index<rows.length;index+=6)addSlide(item.name+' · '+label,'Detalhamento do mês',period+' · Lançamentos do painel',page=>{
-    table(page,['Insumo',amount,'Preço unitário','Custo'],rows.slice(index,index+6),[6,2,2,2.2]);
-   });
-  }
- }
- if(reference){
-  for(const report of reference.costTables){
-   for(let index=0;index<report.rows.length;index+=7){
-    addSlide(report.title||'Balancete de despesas',report.subtitle||'Despesas por centro de custo · R$',
-     report.period+' · Apresentação da Coordenação, slide '+report.slide,page=>{
-      const highlights=index===0&&report.highlights.length===2;
-      if(highlights)report.highlights.forEach((value,column)=>{
-       const x=.55+column*6.16;
-       page.addShape(pptx.ShapeType.rect,{x,y:1.94,w:6.04,h:1.14,line:{transparency:100},fill:{color:colors.soft}});
-       text(page,report.rows[column][0].toUpperCase(),{x:x+.16,y:2.09,w:5.7,h:.2,fontSize:12,bold:true});
-       text(page,value,{x:x+.16,y:2.42,w:5.7,h:.45,fontSize:24,bold:true});
-      });
-      table(page,report.header,report.rows.slice(index,index+7),[5.6,1.65,1.65,1.65,1.65],highlights?3.32:1.95);
-     },omitCostReferencePage(report.slide));
-   }
-  }
-  for(const item of reference.costImages){
-   addSlide('Custos · Coordenação de Refino e Envase','Gráfico da apresentação original',
-    'Fonte: apresentação da Coordenação, slide '+item.slide,async page=>{
-     const image=new Image();
-     image.src='data:'+item.image;
-     await image.decode();
-     const ratio=Math.min(12.2/image.naturalWidth,4.95/image.naturalHeight);
-     const w=image.naturalWidth*ratio,h=image.naturalHeight*ratio;
-     page.addImage({data:item.image,x:.55+(12.2-w)/2,y:1.85+(4.95-h)/2,w,h});
-    },omitCostReferencePage(item.slide));
-  }
-  for(const sector of ['refinaria','envase']){
-   for(const chart of reference[sector]){
-    addSlide(chart.title,AREAS[sector].name,'Fonte: apresentação da Coordenação de Refino e Envase',page=>{
-     const primary=chart.series.filter(item=>!/\(R\$\)|^prod\.|^produção PET/i.test(item.name));
-     const secondary=chart.series.filter(item=>!primary.includes(item));
-     const groups=primary.length&&secondary.length?[primary,secondary]:[chart.series];
-     groups.forEach((series,index)=>{
-      const bar=index===0&&chart.type==='bar';
-      const values=series.flatMap(item=>item.values).filter(value=>value!=null);
-      const format=values.every(Number.isInteger)?'#,##0':
-       values.some(value=>value!==0&&Math.abs(value)<.01)?'#,##0.0000':'#,##0.00';
-      const split=groups.length>1;
-      page.addChart(bar?pptx.ChartType.bar:pptx.ChartType.line,series,{x:.55,y:1.91+index*2.43,w:12.2,h:split?2.43:4.82,
-       barDir:'col',barGapWidthPct:40,chartColors:[colors.green,'B88B2A','28738F','80549A'],showLegend:true,legendPos:'b',legendFontSize:10,
-       catAxisLabelFontSize:9,valAxisLabelFontSize:10,displayBlanksAs:'gap',showValue:true,
-       dataLabelPosition:bar?'outEnd':'t',dataLabelFontFace:'Aptos',dataLabelFontSize:series.length>2?8:9,
-       dataLabelColor:colors.green,dataLabelFormatCode:format});
-     });
-    },sector==='refinaria'&&omittedCostReferenceCharts.has(referenceKey(chart.title)));
-   }
-  }
- }
- for(const {title,subtitle,footer,draw,omit} of [...slides.slice(10),...slides.slice(0,10)]){
-  if(!omit)await draw(slide(title,subtitle,footer));
- }
+ };
+ chart('Realizado × orçado','R$',pptx.ChartType.bar,[{name:'Realizado',values:actual},{name:'Orçado',values:planned}]);
+ chart('Consumo faturado de energia','kWh',pptx.ChartType.line,[{name:'Consumo faturado',values:kwh}]);
+ [...slides.slice(10),...slides.slice(0,10)].forEach(({title,subtitle,footer,draw},index)=>draw(slide(title,subtitle,footer,index+1)));
  return pptx;
 }
 async function exportCostSlides(){
- const profile=accessProfile,month=COST_MONTH,sector=AREA,reference=costReportReference;
- if(!profile||!isManagement())return false;
- const other=Object.keys(AREAS).find(key=>key!==sector);
- if(!canOpenSector(other))return false;
- const current=costPresentationData(sector,month,DB,CFG);
- const remote=normalizeAreaData(other,await readPanelData(other));
- const opposite=costPresentationData(other,month,remote.DB,remote.CFG||{});
- const data=sector==='envase'?[current,opposite]:[opposite,current];
- const pptx=await makeCostPresentation(data,month,reference);
- if(accessProfile!==profile||!isManagement())return false;
- await pptx.writeFile({fileName:'coordenacao-envase-refinaria-'+month+'.pptx',compression:true});
+ const profile=accessProfile,month=COST_MONTH,sector=AREA;
+ if(!profile||!isManagement()||!canOpenSector(sector))return false;
+ const pptx=await makeCostPresentation(costPresentationData(sector,month),month);
+ if(accessProfile!==profile||AREA!==sector||!isManagement())return false;
+ await pptx.writeFile({fileName:'custos-'+sector+'-'+month+'.pptx',compression:true});
  return true;
 }
 function printCostManagement(){
@@ -2793,20 +2656,25 @@ function costAnnualView(items){
    </article>
   </div></section>`;
 }
-function bindCostAnnual(items){
- const year=COST_MONTH.slice(0,4);
+function costAnnualData(month=COST_MONTH){
+ const year=month.slice(0,4);
  const months=Array.from({length:12},(_,index)=>year+'-'+String(index+1).padStart(2,'0'));
  const labels=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
  const recorded=new Set(DB.prod.map(row=>row.d.slice(0,7)));
  const history=months.map(month=>monthlyCosts(month));
+ return {year,labels,history,actual:history.map((entry,index)=>recorded.has(months[index])?entry.total:null),
+  planned:history.map(entry=>entry.state.budget??null),kwh:history.map(entry=>entry.state.kwh??null)};
+}
+function bindCostAnnual(items){
+ const {labels,history,actual,planned,kwh}=costAnnualData();
  const options=unit=>({scales:{y:{beginAtZero:true,ticks:{callback:value=>unit==='R$'?brl(value):nf(value)}}},
   plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+' · '+(unit==='R$'?brl(ctx.raw):nf(ctx.raw,2)+' '+unit)}}}});
  const series=(label,data,color)=>({label,data,borderColor:color,backgroundColor:color,borderRadius:4,tension:.2});
  ch('cost-year-budget','bar',{labels,datasets:[
-  series('Realizado',history.map((entry,i)=>recorded.has(months[i])?entry.total:null),'#155a46'),
-  series('Orçamento',history.map(entry=>entry.state.budget??null),'#ae7b24')
+  series('Realizado',actual,'#155a46'),
+  series('Orçamento',planned,'#ae7b24')
  ]},options('R$'));
- ch('cost-year-energy','line',{labels,datasets:[series('Consumo faturado',history.map(entry=>entry.state.kwh??null),'#245fb7')]},options('kWh'));
+ ch('cost-year-energy','line',{labels,datasets:[series('Consumo faturado',kwh,'#245fb7')]},options('kWh'));
  const selector=$('#cost-year-material');
  if(!selector)return;
  if(items.some(item=>item.key===COST_TREND_MATERIAL))selector.value=COST_TREND_MATERIAL;
@@ -2839,11 +2707,9 @@ function vCostManagement(){
  return `<section class="card cost-toolbar noprint">
   <div class="cost-period"><h2>Período e relatórios</h2>${monthInput()}</div>
   <div class="cost-export"><div class="cost-export-actions">
-   <button type="button" class="btn primary" id="cost-pdf">Imprimir / PDF</button>
-   <button type="button" class="btn" id="cost-pptx">Baixar PowerPoint dos dois setores</button>
-   <button type="button" class="btn" id="cost-reference-button">Carregar PPTX de referência</button>
-   <input type="file" id="cost-reference-file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>
-  </div><p class="mut" id="cost-export-status" role="status">${costReportReference?'Referência carregada · '+costReportReference.refinaria.length+' gráficos da Refinaria e '+costReportReference.envase.length+' do Envase.':'O PowerPoint usa o mês selecionado para os dois setores. O PDF usa o setor aberto.'}</p></div>
+   <button type="button" class="btn primary" id="cost-pdf" aria-label="Exportar relatório em PDF">PDF</button>
+   <button type="button" class="btn" id="cost-pptx" aria-label="Baixar relatório em PPTX">PPTX</button>
+  </div><p class="mut" id="cost-export-status" role="status">Os relatórios usam o mês selecionado em ${esc(AREAS[AREA].name)}.</p></div>
  </section>
  <section class="card cost-section noprint"><h2>Custos do mês</h2>${costSummary(costs)}</section>
  ${costPlanningOverview(costs)}
@@ -2942,28 +2808,13 @@ function aCostManagement(){
  bindPriceRecovery();
  bindCostMonth();
  $('#cost-pdf').onclick=printCostManagement;
- const button=$('#cost-pptx'),referenceButton=$('#cost-reference-button'),file=$('#cost-reference-file'),status=$('#cost-export-status');
- referenceButton.onclick=()=>file.click();
- file.onchange=async()=>{
-  const selected=file.files[0],profile=accessProfile;
-  if(!selected)return;
-  referenceButton.disabled=button.disabled=true;
-  status.textContent='Lendo o PowerPoint de referência…';
-  try{
-   if(selected.size>20*1024*1024)throw new Error('Selecione um PowerPoint de até 20 MB.');
-   const reference=await readCostReportReference(await selected.arrayBuffer());
-   if(accessProfile!==profile)return;
-   costReportReference=reference;
-   status.textContent='Referência carregada · '+reference.refinaria.length+' gráficos da Refinaria, '+reference.envase.length+' do Envase e '+reference.costTables.length+' tabelas de custos.';
-  }catch(error){status.textContent='Não foi possível ler a referência. '+error.message}
-  finally{file.value='';referenceButton.disabled=button.disabled=false}
- };
+ const button=$('#cost-pptx'),status=$('#cost-export-status');
  button.onclick=async()=>{
-  referenceButton.disabled=button.disabled=true;
-  status.textContent='Buscando os dados de Envase e Refinaria…';
+  button.disabled=true;
+  status.textContent='Preparando o PowerPoint…';
   try{if(await exportCostSlides())status.textContent='Apresentação pronta para baixar.'}
   catch{status.textContent='Não foi possível baixar a apresentação. Confira a conexão e tente novamente.'}
-  finally{referenceButton.disabled=button.disabled=false}
+  finally{button.disabled=false}
  };
  $('#energy-form').onsubmit=e=>{e.preventDefault();saveCosts({kwh:enteredNumber(e.currentTarget,'kwh')})};
  const state=costState(),items=costSettingsItems();
