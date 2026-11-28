@@ -1496,6 +1496,11 @@ function setModuleMenu(open,focus=false){
  if(focus)toggle.focus();
 }
 
+const REF_SHIFT_KG=250000;
+const REF_DAY_KG=REF_SHIFT_KG*3;
+const REF_SHIFT_MINUTES=480;
+const REF_KG_PER_MINUTE=REF_SHIFT_KG/REF_SHIFT_MINUTES;
+const refDayClosed=day=>Boolean(day&&[1,2,3].every(t=>day[t]!=null));
 const REF_STAGES=[
  {code:919,name:'Degomagem Enzimática',column:'DEGOMAGEM ENZIMATICA',product:'OLEO DE SOJA NEUTRO SECO'},
  {code:1043,name:'Branqueamento',column:'BRANQUEAMENTO',product:'OLEO DE SOJA BRANQUEADO - NB'},
@@ -1518,26 +1523,6 @@ function refOrderColumns(sheet){
  const [headers=[]]=XLSX.utils.sheet_to_json(sheet,{header:1,defval:null,range:0});
  return new Map(headers.filter(h=>h!=null).map(h=>[refText(h),h]));
 }
-function importRefOrders(name,rows,sheet){
- const columns=refOrderColumns(sheet);
- const stages=REF_STAGES.filter(stage=>columns.has(stage.column));
- if(!stages.length)return name+': use as colunas de ordem por etapa da Refinaria.';
- const orders=DB.refOrders||(DB.refOrders={});
- let saved=0,removed=0,invalid=0,identical=0;
- for(const row of rows){
-  const d=dt(row[columns.get('DATA')]);
-  if(!d){invalid++;continue}
-  for(const stage of stages){
-   const byDate=orders[stage.code]||(orders[stage.code]={}),raw=row[columns.get(stage.column)];
-   if(raw==null||String(raw).trim()===''){if(Object.hasOwn(byDate,d)){delete byDate[d];removed++}continue}
-   const q=num(raw);
-   if(!Number.isFinite(q)||q<0){invalid++;continue}
-   if(byDate[d]===q){identical++;continue}
-   byDate[d]=q;saved++;
-  }
- }
- return name+': '+saved+' ordens por etapa gravadas, '+removed+' removidas por célula vazia, '+invalid+' entradas inválidas, '+identical+' idênticas.';
-}
 async function imp(files){const log=[];let identical=0;
 for(const f of files){let wb;try{
  wb=/\.csv$/i.test(f.name)?XLSX.read(await f.text(),{type:'string',raw:true}):XLSX.read(await f.arrayBuffer(),{cellDates:true});
@@ -1553,9 +1538,9 @@ if(/\.csv$/i.test(f.name)){
  else if(Object.hasOwn(headers,'RELATO'))k='relato';
  else if(Object.keys(headers).some(header=>refText(header)==='DATA'))k='ordem';
 }
+if(k.includes('ordem')&&AREA==='refinaria'){log.push(n+': aba ignorada. A Refinaria usa a meta fixa por processo.');continue}
 if(k.includes('ordem')&&!isManagement()){log.push(n+': só gestores podem importar ordens.');continue}
-if(k.includes('ordem')&&AREA==='refinaria'){log.push(importRefOrders(n,rows,wb.Sheets[n]));}
-else if(k.includes('ordem')){let c=0,bad=0,dmin='',dmax='';rows.forEach(r=>{const d=dt(r['Data']),q=num(r['Produção']);if(!d||isNaN(q)){bad++;return}if(!dmin||d<dmin)dmin=d;if(!dmax||d>dmax)dmax=d;if(DB.ordem[d]===q){identical++;return}DB.ordem[d]=q;c++});log.push(`${n}: ${c} ordens gravadas, ${bad} linhas inválidas.`+rgd(dmin,dmax))}
+if(k.includes('ordem')){let c=0,bad=0,dmin='',dmax='';rows.forEach(r=>{const d=dt(r['Data']),q=num(r['Produção']);if(!d||isNaN(q)){bad++;return}if(!dmin||d<dmin)dmin=d;if(!dmax||d>dmax)dmax=d;if(DB.ordem[d]===q){identical++;return}DB.ordem[d]=q;c++});log.push(`${n}: ${c} ordens gravadas, ${bad} linhas inválidas.`+rgd(dmin,dmax))}
 else if(k.includes('relato')){const m=new Map(DB.falhas.map(x=>[x.id,x]));let nw=0,up=0,bad=0,nc=0,dmin='',dmax='';
 rows.forEach(r=>{const d=dt(r['DT INICIO']),id=r['RELATO'];if(!d||id==null){bad++;return}if(!dmin||d<dmin)dmin=d;if(!dmax||d>dmax)dmax=d;const t=turnoN(r['TURNO']);
 const o={id:String(id),d,t:isNaN(t)?null:t,fator:r['FATOR CAUSAL']||'SEM CLASSIFICAÇÃO',etapa:r['ETAPA'],eq:r['EQUIPAMENTO'],prob:r['PROBLEMA'],obs:r['OBSERVAÇÃO RELATO'],proc:num(r['QT PERDA PROC'])||0,eqp:num(r['QT PERDA EQUIP'])||0,sit:r['SITUAÇÃO'],ini:r['DT INICIO']instanceof Date?r['DT INICIO'].toISOString():null,pos:r['NOME POSIÇÃO'],sec:r['FATOR CAUSAL SEC.'],comp:pkv(r,/^COMPONENTE/),caus:r['CAUSA'],grau:r['GRAU IMPACTO'],rei:r['REINCIDENTE'],acao:r['AÇÃO CORRETIVA']};
@@ -1584,11 +1569,10 @@ function refProduction(a=R().a,b=R().b){
   day[row.t]=(day[row.t]??0)+row.q;day.sum+=row.q;
  }
  return REF_STAGES.map(stage=>{
-  const pd=byStage.get(stage.code),orders=DB.refOrders?.[stage.code]||{};
-  const dates=[...new Set([...Object.keys(pd),...Object.keys(orders).filter(d=>d>=a&&d<=b)])].sort();
-  const rows=dates.map(date=>({date,day:pd[date],plan:orders[date]??null}));
-  const matched=rows.filter(row=>row.day&&row.plan!=null);
-  return {...stage,pd,orders,rows,matched};
+  const pd=byStage.get(stage.code);
+  const rows=Object.keys(pd).sort().map(date=>({date,day:pd[date],plan:REF_DAY_KG}));
+  const matched=rows.filter(row=>refDayClosed(row.day));
+  return {...stage,pd,rows,matched};
  });
 }
 const tonnes=value=>value==null?null:value/1000;
@@ -1601,37 +1585,37 @@ const measuredCell=value=>'<td>'+nf(value,3)+'</td>';
 const refCell=value=>'<td>'+refTonnesText(value)+'</td>';
 const refTable=(headers,rows)=>'<table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+(rows.join('')||'<tr><td colspan="'+headers.length+'">Sem lançamentos no período.</td></tr>')+'</tbody></table>';
 function refSummary(stages=refProduction()){
- return refTable(['Etapa','Produção total (t)','Dias comparados','Realizado comparável (t)','Ordem comparável (t)','Saldo (t)'],stages.map(stage=>{
+ return refTable(['Etapa','Produção total (t)','Dias comparados','Realizado comparável (t)','Meta comparável (t)','Saldo (t)'],stages.map(stage=>{
   const matched=stage.matched,actual=matched.length?matched.reduce((n,r)=>n+r.day.sum,0):null;
   const plan=matched.length?sum(matched,'plan'):null;
   const total=Object.values(stage.pd);
   return '<tr><th scope="row">'+stage.name+'</th>'+refCell(total.length?sum(total,'sum'):null)+'<td>'+matched.length+'</td>'+refCell(actual)+refCell(plan)+refCell(plan==null?null:actual-plan)+'</tr>';
- }))+'<p class="mut">O comparativo soma apenas datas com produção lançada e ordem preenchida para a mesma etapa.</p>';
+ }))+'<p class="mut">O comparativo soma apenas os dias com produção lançada nos três turnos.</p>';
 }
 function refDetail(stage,mode,turn){
  const weekly=new Map();
  let actual=0,plan=0;
  const rows=stage.rows.flatMap(({date,day,plan:target})=>{
-  if(turn)return day?.[turn]==null?[]:['<tr><td>'+fd(date)+'</td>'+refCell(day[turn])+'</tr>'];
+  if(turn)return day?.[turn]==null?[]:['<tr><td>'+fd(date)+'</td>'+refCell(day[turn])+refCell(REF_SHIFT_KG)+refCell(day[turn]-REF_SHIFT_KG)+'</tr>'];
   if(mode==='weekly'){
    const week=mon(date),w=weekly.get(week)||{total:null,actual:null,plan:null};
    if(day)w.total=(w.total??0)+day.sum;
-   if(day&&target!=null){w.actual=(w.actual??0)+day.sum;w.plan=(w.plan??0)+target}
+   if(refDayClosed(day)){w.actual=(w.actual??0)+day.sum;w.plan=(w.plan??0)+target}
    weekly.set(week,w);return [];
   }
-  const comparable=day&&target!=null;
+  const comparable=refDayClosed(day);
   if(mode==='cumulative'&&comparable){actual+=day.sum;plan+=target}
   if(mode==='cumulative')return comparable?['<tr><td>'+fd(date)+'</td>'+refCell(actual)+refCell(plan)+refCell(actual-plan)+'</tr>']:[];
   return ['<tr><td>'+fd(date)+'</td>'+[1,2,3].map(t=>refCell(day?.[t])).join('')+refCell(day?.sum)+refCell(target)+refCell(comparable?day.sum-target:null)+'</tr>'];
  });
- if(turn)return refTable(['Data','Produção do turno (t)'],rows);
- if(mode==='weekly')return refTable(['Início da semana','Produção total (t)','Realizado comparável (t)','Ordem comparável (t)','Saldo (t)'],[...weekly].map(([d,w])=>'<tr><td>'+fd(d)+'</td>'+refCell(w.total)+refCell(w.actual)+refCell(w.plan)+refCell(w.plan==null?null:w.actual-w.plan)+'</tr>'));
- if(mode==='cumulative')return refTable(['Data','Realizado acumulado (t)','Ordem acumulada (t)','Saldo (t)'],rows);
- return refTable(['Data','Turno A (t)','Turno B (t)','Turno C (t)','Realizado (t)','Ordem (t)','Saldo (t)'],rows);
+ if(turn)return refTable(['Data','Produção do turno (t)','Meta do turno (t)','Saldo (t)'],rows);
+ if(mode==='weekly')return refTable(['Início da semana','Produção total (t)','Realizado comparável (t)','Meta comparável (t)','Saldo (t)'],[...weekly].map(([d,w])=>'<tr><td>'+fd(d)+'</td>'+refCell(w.total)+refCell(w.actual)+refCell(w.plan)+refCell(w.plan==null?null:w.actual-w.plan)+'</tr>'));
+ if(mode==='cumulative')return refTable(['Data','Realizado acumulado (t)','Meta acumulada (t)','Saldo (t)'],rows);
+ return refTable(['Data','Turno A (t)','Turno B (t)','Turno C (t)','Realizado (t)','Meta (t)','Saldo (t)'],rows);
 }
 function drawRefStage(id,stage,mode,turn){
- const comparable=mode==='cumulative'&&stage.matched.length>0;
- const rows=comparable?stage.matched:turn?stage.rows.filter(r=>r.day?.[turn]!=null):stage.rows;
+ const rows=mode==='cumulative'?stage.matched:turn?stage.rows.filter(r=>r.day?.[turn]!=null):stage.rows;
+ const comparable=mode==='cumulative'&&rows.length>0;
  const labels=rows.map(r=>fd(r.date)),colors=TC(),axis={title:{display:true,text:'Toneladas (t)'}};
  const legend={position:'bottom'};
  if(mode==='stacked'){
@@ -1641,37 +1625,35 @@ function drawRefStage(id,stage,mode,turn){
  if(mode==='cumulative'){
   let actual=0,plan=0;
   const datasets=[{label:'Produção acumulada (t)',data:rows.map(r=>r.day?tonnes(actual+=r.day.sum):null),borderColor:colors[1],backgroundColor:colors[1],borderWidth:2.5,pointRadius:3,spanGaps:true}];
-  if(comparable)datasets.push({label:'Ordem acumulada (t)',data:rows.map(r=>tonnes(plan+=r.plan)),borderColor:css('--er'),backgroundColor:css('--er'),borderDash:[5,4],borderWidth:1.8,pointRadius:2});
+  if(comparable)datasets.push({label:'Meta acumulada (t)',data:rows.map(r=>tonnes(plan+=r.plan)),borderColor:css('--er'),backgroundColor:css('--er'),borderDash:[5,4],borderWidth:1.8,pointRadius:2});
   ch(id,'line',{labels,datasets},{layout:{padding:{right:comparable?(innerWidth<720?104:118):8}},scales:{y:{...axis,grace:'20%'}},interaction:{mode:'index',intersect:false},plugins:{legend,ac:{on:comparable,dec:2,suffix:' t'}}});return;
  }
  const data=rows.map(r=>tonnes(turn?r.day?.[turn]:r.day?.sum));
- const daily=hl(data,i=>[1,2,3].every(t=>rows[i].day?.[t]!=null),colors[turn||1]);
+ const daily=hl(data,i=>turn?rows[i].day?.[turn]!=null:refDayClosed(rows[i].day),colors[turn||1]);
  const datasets=[{label:turn?'Turno '+TN[turn]+' (t)':'Realizado (t)',data,backgroundColor:daily}];
- if(!turn&&rows.some(r=>r.plan!=null))datasets.push({type:'line',label:'Ordem (t)',data:rows.map(r=>tonnes(r.plan)),borderColor:css('--er'),backgroundColor:css('--er'),pointRadius:3});
+ if(rows.length)datasets.push({type:'line',label:turn?'Meta do turno (t)':'Meta diária (t)',data:rows.map(()=>tonnes(turn?REF_SHIFT_KG:REF_DAY_KG)),borderColor:css('--er'),backgroundColor:css('--er'),pointRadius:0,borderDash:[5,4]});
  ch(id,'bar',{labels,datasets},{layout:{padding:{top:34}},scales:{y:{...axis,grace:'8%'}},plugins:{legend,vl:{on:1,ds:[0],dec:2}}});
 }
 function refPerformance(stage,turn){
- const settings=DB.refOperations?.stages?.[stage.code]||{};
  const shifts=turn?[turn]:[1,2,3];
  const shiftsData=shifts.map(t=>{
   const days=Object.entries(stage.pd).filter(([,day])=>day[t]!=null);
-  const rate=settings.rate,available=settings['minutes'+t];
-  return {t,days,qty:days.length?days.reduce((n,[,day])=>n+day[t],0):null,minutes:available>0?available*days.length:null,rate};
+  return {t,days,qty:days.reduce((n,[,day])=>n+day[t],0)};
  }).filter(x=>x.days.length);
- const hasCapacity=shiftsData.length>0&&shiftsData.every(x=>x.minutes!=null&&x.rate>0);
- const capacity=hasCapacity?shiftsData.reduce((n,x)=>n+x.rate*x.minutes/60,0):null;
- const produced=shiftsData.length?sum(shiftsData,'qty'):null;
- const minutes=hasCapacity?sum(shiftsData,'minutes'):null;
+ const loggedShifts=shiftsData.reduce((n,x)=>n+x.days.length,0);
+ const capacity=loggedShifts?loggedShifts*REF_SHIFT_KG:null;
+ const produced=loggedShifts?sum(shiftsData,'qty'):null;
+ const minutes=loggedShifts?loggedShifts*REF_SHIFT_MINUTES:null;
  const failures=S.np.filter(f=>{
   const process=refText(f.processName||f.etapa);
   return stage.code===559?process.startsWith(stage.column):process===stage.column;
  }).filter(f=>!turn||f.t===turn);
  const eligible=failures.filter(f=>shiftsData.some(x=>x.t===f.t&&x.days.some(([date])=>date===f.d)));
  const lost=sum(eligible,'proc');
- return {capacity,efficiency:capacity>0?produced/capacity*100:null,shifts:shiftsData.reduce((n,x)=>n+x.days.length,0),
+ return {capacity,efficiency:capacity>0?produced/capacity*100:null,shifts:loggedShifts,
   minutes,failures,unassigned:failures.length-eligible.length,reported:sum(failures,'proc'),
-  availability:minutes&&eligible.length?Math.max(0,100*(minutes-lost)/minutes):null,
-  estimatedLoss:settings.rate>0&&eligible.length?settings.rate*lost/60:null};
+  availability:minutes?Math.max(0,100*(minutes-lost)/minutes):null,
+  estimatedLoss:minutes?REF_KG_PER_MINUTE*lost:null};
 }
 const refPercent=n=>n==null?'–':nf(n,1)+'%';
 function refEfficiencyTable(stages){
@@ -1682,10 +1664,10 @@ function refEfficiencyTable(stages){
 function refPerformanceKpis(stage,turn){
  const p=refPerformance(stage,turn);
  const weight=n=>n==null?'–':refTonnesText(n)+' t';
- return kpi(turn?'Eficiência do turno':'Eficiência geral da etapa',refPercent(p.efficiency),p.efficiency==null?(p.shifts?'Cadastre a capacidade e os minutos em Configurações':'Sem produção lançada'):'Realizado ÷ capacidade teórica',st(p.efficiency))+
-  kpi('Capacidade teórica',weight(p.capacity),p.shifts+' turnos com lançamento')+
+ return kpi(turn?'Eficiência do turno':'Eficiência geral da etapa',refPercent(p.efficiency),p.efficiency==null?'Sem produção lançada':'Realizado ÷ meta dos turnos lançados',st(p.efficiency))+
+  kpi('Meta dos turnos lançados',weight(p.capacity),p.shifts+' turnos · '+REF_SHIFT_MINUTES+' min por turno')+
   kpi('Paradas não programadas',nf(p.reported)+' min',p.failures.length+' relatos da etapa')+
-  kpi('Disponibilidade estimada',refPercent(p.availability),p.unassigned?p.unassigned+' relatos fora do cálculo':'Turnos com produção e parada vinculada')+
+  kpi('Disponibilidade estimada',refPercent(p.availability),p.unassigned?p.unassigned+' relatos fora do cálculo':'Paradas vinculadas aos turnos lançados')+
   kpi('Perda estimada por parada',weight(p.estimatedLoss),'Minutos vinculados × capacidade por minuto');
 }
 function refStageKpis(stage,turn){
@@ -1694,6 +1676,7 @@ function refStageKpis(stage,turn){
  const metric=(title,value,description,color)=>kpi(title,value==null?'–':refTonnesText(value)+' t',description,color);
  if(turn)return [
   metric('Produção no turno',total,'Turno '+TN[turn]),
+  metric('Meta por turno',REF_SHIFT_KG,REF_SHIFT_MINUTES+' minutos disponíveis'),
   kpi('Dias com lançamento',values.length),
   metric('Média por dia com lançamento',total==null?null:total/values.length),
   refPerformanceKpis(stage,turn)
@@ -1704,10 +1687,10 @@ function refStageKpis(stage,turn){
  const balance=plan==null?null:actual-plan;
  return [
   metric('Produção no período',total,values.length+' dias com lançamento'),
-  metric('Realizado comparável',actual,matched.length+' dias com ordem e produção'),
-  metric('Ordem comparável',plan,plan==null?'Sem datas comparáveis':'Nas mesmas datas'),
-  metric('Saldo',balance,'Realizado menos ordem',balance==null?'':balance<0?'er':'ok'),
-  kpi('Cumprimento da ordem',refPercent(plan>0?actual/plan*100:null),matched.length+' dias comparáveis'),
+  metric('Realizado comparável',actual,matched.length+' dias com os três turnos'),
+  metric('Meta comparável',plan,plan==null?'Sem datas comparáveis':'Nas mesmas datas'),
+  metric('Saldo',balance,'Realizado menos meta',balance==null?'':balance<0?'er':'ok'),
+  kpi('Cumprimento da meta',refPercent(plan>0?actual/plan*100:null),matched.length+' dias comparáveis'),
   metric('Média diária',total==null?null:total/values.length,'Dias com produção'),
   refPerformanceKpis(stage)
  ].join('');
@@ -1759,11 +1742,11 @@ function refOverview(stages){
   const achieved=stage.matched.reduce((total,row)=>total+row.day.sum,0);
   return '<article class="card overview-stage"><h3>'+stage.name+'</h3><div class="overview-volume">'+
    (days.length?refTonnesText(sum(days,'sum'))+' <small>t</small>':'–')+'</div>'+
-   '<div class="overview-stage-meta"><span>Eficiência <b>'+refPercent(performance.efficiency)+'</b></span><span>Ordem <b>'+
+   '<div class="overview-stage-meta"><span>Eficiência <b>'+refPercent(performance.efficiency)+'</b></span><span>Meta <b>'+
    refPercent(ordered>0?achieved/ordered*100:null)+'</b></span></div>'+
    trendSparkline(Object.keys(stage.pd).sort().map(date=>stage.pd[date].sum),'Produção diária em toneladas · '+stage.name)+'</article>';
  }).join('');
- const charts=stages.map(stage=>'<section class="card overview-section"><h3>'+stage.name+' · Produção diária × ordem</h3>'+
+ const charts=stages.map(stage=>'<section class="card overview-section"><h3>'+stage.name+' · Produção diária × meta</h3>'+
   (refHasSeries(stage)?cv('ref'+stage.code,275):'<p class="mut">Sem lançamentos no período.</p>')+
   '<details class="overview-details"><summary>Ver indicadores da etapa</summary><div class="grid overview-metrics">'+
   refStageKpis(stage)+'</div></details></section>').join('');
@@ -1780,12 +1763,12 @@ function refScreen(view,turn){
  }).join('');
  const stageCards=stages.map(stage=>{
   const chart=refHasSeries(stage,turn)?
-   '<div class="performance-chart"><h3>'+(turn?'Produção diária do Turno '+TN[turn]:'Produção diária × ordem')+'</h3>'+cv('ref'+stage.code,300)+'</div>'
+   '<div class="performance-chart"><h3>'+(turn?'Produção diária do Turno '+TN[turn]:'Produção diária × meta')+'</h3>'+cv('ref'+stage.code,300)+'</div>'
    :'<p class="mut">Sem lançamentos no período.</p>';
   const extras=view==='prod'&&refHasSeries(stage,turn)?
    '<div class="performance-pair"><div class="performance-chart"><h3>Produção diária por turno</h3>'+cv('ref-stack'+stage.code,330)+'</div>'+
    '<div class="performance-chart"><h3>Evolução acumulada</h3>'+cv('ref-ac'+stage.code,330)+
-   (stage.matched.length?'<p class="mut">O acumulado comparável usa as datas com produção e ordem.</p>':'')+'</div></div>':'';
+   (stage.matched.length?'<p class="mut">O acumulado comparável usa os dias com os três turnos lançados.</p>':'')+'</div></div>':'';
   const detail=view==='prod'?'<details class="overview-details"><summary>Detalhe diário e semanal</summary><h3>Detalhe diário</h3>'+refDetail(stage,'daily')+
    '<h3>Detalhe semanal</h3>'+refDetail(stage,'weekly')+'</details>':'';
   return '<section class="card performance-stage" id="performance-stage-'+stage.code+'"><h2>'+stage.name+'</h2>'+
@@ -1812,7 +1795,7 @@ function refReport(id){
  if(id==='gdia'||id==='gacu')return stages.map(stage=>sec(stage.name+(id==='gacu'?' · Evolução acumulada':' · Produção diária por turno'),stage.rows.length?rcv(canvas=>drawRefStage(canvas,stage,id==='gacu'?'cumulative':'stacked'),300):'<p>Sem dados para o gráfico no período.</p>')).join('');
  if(id==='refoutputs')return sec('Outros produtos e subprodutos',refOtherOutputs());
  const mode=id==='tsem'?'weekly':id==='tacu'?'cumulative':'daily';
- const label={tsem:'Por semana',tacu:'Acumulado comparável',tord:'Ordem × realizado',tdet:'Detalhe diário'}[id];
+ const label={tsem:'Por semana',tacu:'Acumulado comparável',tord:'Meta diária × realizado',tdet:'Detalhe diário'}[id];
  return stages.map(stage=>sec(stage.name+' · '+label,refDetail(stage,mode))).join('');
 }
 const refReportItems=new Set(['kpi','tur','gdia','gacu','tdet','tacu','tsem','tord','refoutputs']);
@@ -1822,41 +1805,39 @@ function refMonthlyStages(){
  if(!months.includes(PJM))PJM=months.at(-1);
  const days=refMonthDays(PJM);
  const stages=refProduction(days[0],days.at(-1)).map(stage=>{
-  const closed=stage.rows.filter(r=>r.day&&[1,2,3].every(t=>r.day[t]!=null));
-  const recent=closed.slice(-7),last=closed.at(-1)?.date;
-  const future=stage.rows.filter(r=>r.date>last&&r.plan>0);
-  const actual=closed.length?closed.reduce((n,r)=>n+r.day.sum,0):null;
+  const closed=stage.matched,recent=closed.slice(-7),last=stage.rows.at(-1)?.date;
+  const future=last?days.filter(date=>date>last):[];
+  const actual=stage.rows.length?Object.values(stage.pd).reduce((n,day)=>n+day.sum,0):null;
   const rate=recent.length?recent.reduce((n,r)=>n+r.day.sum,0)/recent.length:null;
   const projected=rate!=null&&future.length?actual+rate*future.length:null;
-  const orders=stage.rows.filter(r=>r.plan!=null);
-  return {...stage,closed,last,future,actual,rate,projected,order:orders.length?sum(orders,'plan'):null};
+  return {...stage,closed,last,future,actual,rate,projected,target:days.length*REF_DAY_KG};
  });
  return {months,stages,days};
 }
 function drawRefProjection(id,stage,days){
- let actual=0,order=0,projected=stage.actual;
- const declared=new Set(stage.closed.map(x=>x.date)),future=new Set(stage.future.map(x=>x.date));
- const values=days.map(d=>d<=stage.last?tonnes(actual+=(declared.has(d)?stage.pd[d].sum:0)):null);
+ let actual=0,projected=stage.actual;
+ const declared=new Set(stage.closed.map(x=>x.date)),future=new Set(stage.future);
+ const values=days.map(d=>d<=stage.last?tonnes(actual+=stage.pd[d]?.sum??0):null);
  const estimate=days.map(d=>stage.projected==null||d<stage.last?null:tonnes(projected+=(future.has(d)?stage.rate:0)));
- const target=days.map(d=>tonnes(order+=stage.orders[d]??0));
+ const target=days.map((_,index)=>tonnes((index+1)*REF_DAY_KG));
  const blue=css('--pri'),red=css('--er');
  const datasets=[
   {label:'Produção acumulada (t)',data:values,borderColor:blue,backgroundColor:blue,borderWidth:2.5,pointRadius:2},
   {label:'Projeção (t)',data:estimate,borderColor:blue,borderDash:[6,4],borderWidth:2,pointRadius:0}
  ];
- if(stage.order!=null)datasets.push({label:'Ordem cadastrada (t)',data:target,borderColor:red,backgroundColor:red,borderWidth:1.6,pointRadius:0});
+ datasets.push({label:'Meta mensal acumulada (t)',data:target,borderColor:red,backgroundColor:red,borderWidth:1.6,pointRadius:0});
  ch(id,'line',{labels:days.map(fd),datasets},{interaction:{mode:'index',intersect:false},layout:{padding:{right:96}},
   scales:{y:{title:{display:true,text:'Toneladas (t)'}}},
-  plugins:{legend:{position:'bottom',labels:{filter:item=>item.datasetIndex!==1||stage.projected!=null}},projectionEnds:{on:true,unit:' t'},ac:{on:stage.order!=null&&stage.closed.length>0&&stage.closed.every(x=>x.plan!=null),orderIndex:2,onlyDelay:true,dec:2,suffix:' t',closed:days.map(d=>declared.has(d))}}});
+  plugins:{legend:{position:'bottom',labels:{filter:item=>item.datasetIndex!==1||stage.projected!=null}},projectionEnds:{on:true,unit:' t'},ac:{on:stage.closed.length>0,orderIndex:2,onlyDelay:true,dec:2,suffix:' t',closed:days.map(d=>declared.has(d))}}});
 }
 function refMonthView(showPicker=true){
  const {months,stages,days}=refMonthlyStages();
  if(!months.length)return '<div class="card">Importe a planilha da Refinaria para ver os dados mensais.</div>';
  const picker='<label class="noprint">Mês de referência <select id="pjm">'+months.map(m=>'<option value="'+m+'" '+(m===PJM?'selected':'')+'>'+m.slice(5)+'/'+m.slice(0,4)+'</option>').join('')+'</select></label>';
- const body=refTable(['Etapa','Produzido (t)','Projeção (t)','Ordem cadastrada (t)'],stages.map(stage=>
-  '<tr><th scope="row">'+stage.name+'</th>'+refCell(stage.actual)+refCell(stage.projected)+refCell(stage.order)+'</tr>'
- ))+'<p class="mut">A projeção usa a média de até sete dias com os três turnos lançados e considera as datas futuras com ordem positiva.</p>';
- const charts=stages.filter(stage=>stage.last||stage.order!=null).map(stage=>{
+ const body=refTable(['Etapa','Produzido (t)','Projeção (t)','Meta do mês (t)'],stages.map(stage=>
+  '<tr><th scope="row">'+stage.name+'</th>'+refCell(stage.actual)+refCell(stage.projected)+refCell(stage.target)+'</tr>'
+ ))+'<p class="mut">A projeção usa a média de até sete dias com os três turnos lançados. A meta mensal considera 750 t por dia do calendário para cada processo.</p>';
+ const charts=stages.filter(stage=>stage.last||stage.target>0).map(stage=>{
   const chart=showPicker?cv('ref-month'+stage.code,330):rcv(id=>drawRefProjection(id,stage,days),330);
   return '<section class="card"><h3>'+stage.name+' · Evolução e projeção</h3>'+chart+'</section>';
  }).join('');
@@ -1866,12 +1847,12 @@ function aRefMonth(){
  const picker=$('#pjm');if(!picker)return;
  picker.onchange=e=>{PJM=e.target.value;render()};
  const {stages,days}=refMonthlyStages();
- stages.filter(stage=>stage.last||stage.order!=null).forEach(stage=>drawRefProjection('ref-month'+stage.code,stage,days));
+ stages.filter(stage=>stage.last||stage.target>0).forEach(stage=>drawRefProjection('ref-month'+stage.code,stage,days));
 }
 
 /* ---------- cálculos ---------- */
 const R=()=>({a:$('#d1')?$('#d1').value:'0000',b:$('#d2')?$('#d2').value:'9999'});
-const dataDates=()=>[...DB.prod.map(x=>x.d),...DB.falhas.map(x=>x.d),...(AREA==='refinaria'?Object.values(DB.refOrders||{}).flatMap(Object.keys):[])].sort();
+const dataDates=()=>[...DB.prod.map(x=>x.d),...DB.falhas.map(x=>x.d)].sort();
 function setRange(all,a,b){const ds=dataDates();bar();$('#d1').value=a||ds[0]||'';$('#d2').value=b||ds[ds.length-1]||'';}
 function calc(){const {a,b}=R(),P=DB.prod.filter(x=>x.d>=a&&x.d<=b),F=DB.falhas.filter(x=>x.d>=a&&x.d<=b),pd={};
 P.filter(x=>AREA==='refinaria'?refStage(x):x.n==203).forEach(x=>{const o=pd[x.d]=pd[x.d]||{1:null,2:null,3:null,sum:0};o[x.t]=(o[x.t]||0)+x.q;o.sum+=x.q});
@@ -2038,7 +2019,7 @@ function vProd(){
   kpi('Produção no período',S.dias.length?nf(S.total)+' cx':'–'),
   kpi('Dias com produção',S.dias.length),
   kpi('Dias fechados',S.fech.length,'Com os três turnos lançados'),
-  kpi('Cumprimento da ordem',refPercent(fulfillment),'Dias fechados',st(fulfillment))
+  kpi('Cumprimento da meta',refPercent(fulfillment),'Dias fechados',st(fulfillment))
  ].join('');
  return '<div class="performance"><div class="grid performance-lead">'+primary+'</div>'+vProdContent()+'</div>';
 }
@@ -2179,106 +2160,13 @@ function refMonthDays(value){
  last.setUTCFullYear(year,month,0);
  return Array.from({length:last.getUTCDate()},(_,index)=>value+'-'+String(index+1).padStart(2,'0'));
 }
-function vRefMonthlyOrder(){
- const month=R().b.slice(0,7)||currentCostMonth();
- return `<section class="card noprint"><h3>Lançar a mesma ordem para o mês inteiro</h3>
-  <form id="ref-month-order">
-   <div class="bar">
-    <label>Mês<br><input name="month" type="month" value="${esc(month)}" required></label>
-    <label>Meta diária (t)<br><input name="amount" type="number" min="0" step="any" required></label>
-   </div>
-   <fieldset><legend>Etapas</legend><div class="bar">
-    ${REF_STAGES.map(stage=>'<label><input type="checkbox" name="stage" value="'+stage.code+'"> '+stage.name+'</label>').join('')}
-   </div></fieldset>
-   <div class="bar">
-    <label><input type="checkbox" name="overwrite"> Substituir ordens já lançadas</label>
-    <button class="b" type="submit">Lançar mês inteiro</button>
-   </div>
-   <p class="mut" id="ref-month-order-status" role="status"></p>
-  </form></section>`;
-}
-function vRefOrders(){
- const stages=refProduction();
- return vRefMonthlyOrder()+stages.map(stage=>{
-  const count=stage.rows.filter(row=>row.plan!=null).length;
-  const planned=count?stage.rows.reduce((total,row)=>total+(row.plan??0),0):null;
-  const rows=stage.rows.map(({date,day,plan})=>{
-   const actual=day?.sum??null, comparable=plan!=null&&actual!=null;
-   const ratio=comparable&&plan>0?actual/plan*100:null;
-   const status=plan==null?'Sem ordem':actual==null?'Sem produção':plan===0?'Ordem zero':ratio>=100?'Atingida':'Abaixo do planejado';
-   const tone=ratio==null?'na':ratio>=100?'ok':'er';
-   return `<tr><td>${fd(date)}</td><td><input type="number" class="ref-order-value" min="0" step="any" style="width:100%;max-width:120px"
-     data-stage="${stage.code}" data-date="${date}" value="${tonnes(plan)??''}"
-     aria-label="Ordem de ${stage.name} em ${fd(date)}, em toneladas"></td>
-     ${refCell(actual)}${refCell(comparable?actual-plan:null)}<td>${refPercent(ratio)}</td><td><span class="pill ${tone}">${status}</span></td></tr>`;
-  });
-  return `<section class="card"><h3>${stage.name} · Ordem de produção diária</h3>
-   <form class="bar ref-order-form" data-stage="${stage.code}">
-    <label>Data<br><input type="date" name="date" required></label>
-    <label>Planejado (t)<br><input type="number" name="amount" min="0" step="any" required></label>
-    <button class="b noprint" type="submit">Adicionar ou atualizar</button>
-   </form>
-   ${refTable(['Data','Planejado (t)','Realizado (t)','Saldo (t)','Cumprimento','Situação'],rows)}
-   <p class="mut">Total planejado no período: ${planned==null?'sem ordem':refTonnesText(planned)+' t'}.</p>
-  </section>`;
- }).join('');
-}
-async function saveRefOrder(stage,date,amount){
- const kg=amount*1000;
- if(!date||!Number.isFinite(kg)||kg<0)return;
- const orders=DB.refOrders??={};
- (orders[stage]??={})[date]=kg;
- await save();
- if(AREA!=='refinaria')return;
- const range=R();
- if(!range.a||!range.b||date<range.a||date>range.b){
-  setRange(false,range.a&&range.a<date?range.a:date,range.b&&range.b>date?range.b:date);
- }
- render();
-}
-function aRefOrders(){
- const monthly=$('#ref-month-order');
- if(!isManagement()){
-  $('#v').querySelectorAll('input,button').forEach(input=>{input.disabled=true});
-  return;
- }
- monthly.onsubmit=async e=>{
-  e.preventDefault();
-  const form=e.currentTarget;
-  const month=form.elements.namedItem('month').value;
-  const days=refMonthDays(month);
-  const kg=form.elements.namedItem('amount').valueAsNumber*1000;
-  const stageCodes=new Set([...form.querySelectorAll('input[name="stage"]:checked')].map(input=>Number(input.value)));
-  const selected=REF_STAGES.filter(stage=>stageCodes.has(stage.code));
-  const status=$('#ref-month-order-status');
-  if(!selected.length){status.textContent='Selecione pelo menos uma etapa.';return}
-  if(!days.length||!Number.isFinite(kg)||kg<0)return;
-  const overwrite=form.elements.namedItem('overwrite').checked;
-  const orders=DB.refOrders??={};
-  let written=0,kept=0;
-  for(const stage of selected){
-   const byDate=orders[stage.code]??={};
-   for(const day of days){
-    if(!overwrite&&Object.hasOwn(byDate,day)){kept++;continue}
-    byDate[day]=kg;written++;
-   }
-  }
-  if(written&&!(await save())){if(AREA)render();return}
-  if(AREA!=='refinaria')return;
-  setRange(false,days[0],days.at(-1));render();
-  const label=written===1?'ordem gravada':'ordens gravadas';
-  $('#ref-month-order-status').textContent=written+' '+label+(kept?' · '+kept+' ordens existentes preservadas':'')+'.';
- };
- document.querySelectorAll('.ref-order-form').forEach(form=>form.onsubmit=e=>{
-  e.preventDefault();
-  saveRefOrder(form.dataset.stage,form.elements.namedItem('date').value,form.elements.namedItem('amount').valueAsNumber);
- });
- document.querySelectorAll('.ref-order-value').forEach(input=>input.onchange=()=>{
-  if(!Number.isFinite(input.valueAsNumber)||input.valueAsNumber<0){
-   input.value=tonnes(DB.refOrders?.[input.dataset.stage]?.[input.dataset.date])??'';return;
-  }
-  saveRefOrder(input.dataset.stage,input.dataset.date,input.valueAsNumber);
- });
+function vRefTargets(){
+ return '<section class="card"><h3>Meta padrão por processo</h3>'+refTable(
+  ['Processo','Meta por dia (t)','Turno A (t)','Turno B (t)','Turno C (t)','Minutos por turno'],
+  REF_STAGES.map(stage=>'<tr><th scope="row">'+stage.name+'</th>'+refCell(REF_DAY_KG)+
+   refCell(REF_SHIFT_KG).repeat(3)+'<td>'+REF_SHIFT_MINUTES+'</td></tr>')
+ )+'</section>'+refProduction().map(stage=>'<section class="card"><h3>'+stage.name+' · Realizado e meta diária</h3>'+
+  refDetail(stage,'daily')+'</section>').join('');
 }
 
 function vOrd(){const ds=Object.keys(DB.ordem).sort().filter(d=>d>=R().a&&d<=R().b);
@@ -2305,7 +2193,7 @@ function aOrd(){
  };
 }
 
-function vImp(){return `<div class="card"><h3>Importar planilha (.xlsx, .xls ou .csv)</h3><p>O painel reconhece as abas pelo nome: “Produção”, “Relatos de Falha” e “ORDEM DE PRODUÇÃO”. Registros já existentes são atualizados pelo identificador, sem duplicar nem apagar o histórico.</p>
+function vImp(){return `<div class="card"><h3>Importar planilha (.xlsx, .xls ou .csv)</h3><p>O painel reconhece as abas “Produção” e “Relatos de Falha”${AREA==='envase'?' e a aba “ORDEM DE PRODUÇÃO”':''}. Registros já existentes são atualizados pelo identificador, sem duplicar nem apagar o histórico.</p>
 <input type="file" id="fi" accept=".xlsx,.xls,.csv" multiple><div id="lg" class="mut" style="margin-top:10px"></div></div>
 <div class="card"><h3>Histórico de importações</h3><table>${DB.hist.map(h=>`<tr><td>${esc(h.t)}</td><td class="rel">${esc(h.a)}: ${esc(h.l)}</td></tr>`).join('')||'<tr><td>Nenhuma importação.</td></tr>'}</table></div>
 <div class="card"><h3>Cópia de segurança</h3><p class="mut">Os dados operacionais ficam no Supabase. A restauração adiciona ou atualiza os registros da cópia no setor aberto.</p><div class="bar"><button class="g" id="bg">Gerar cópia</button><button class="g" id="bl" hidden>Recuperar cópia deste navegador</button><button class="g" id="br">Restaurar</button></div><textarea id="bk" rows="5" style="width:100%"></textarea></div>`}
@@ -2345,11 +2233,7 @@ function aImp(){
     target[day]=quantity;
    }
   };
-  mergeOrders(DB.ordem,incoming.ordem);
-  for(const [stage,days] of Object.entries(incoming.refOrders||{})){
-   if(!REF_STAGES.some(item=>String(item.code)===stage))throw new Error();
-   mergeOrders((DB.refOrders??={})[stage]??={},days);
-  }
+  if(AREA==='envase')mergeOrders(DB.ordem,incoming.ordem);
   for(const [month,values] of Object.entries(incoming.costs||{})){
    if(!/^\d{4}-\d{2}$/.test(month)||!values||typeof values!=='object')throw new Error();
    (DB.costs??={})[month]={...DB.costs[month],...values};
@@ -2784,41 +2668,29 @@ function printCostManagement(){
 }
 function refOperationSettings(){
  const operation=DB.refOperations||{};
- return `<section class="card"><h3>Parâmetros operacionais da Refinaria</h3><form id="ref-operation-form">
-  ${REF_STAGES.map(stage=>{
-   const values=operation.stages?.[stage.code]||{};
-   return '<fieldset><legend>'+stage.name+'</legend><div class="grid">'+
-    numericInput('rate'+stage.code,'Capacidade nominal (t/h)',tonnes(values.rate),'any')+
-    [1,2,3].map(t=>numericInput('time'+stage.code+'-'+t,'Minutos disponíveis · Turno '+TN[t],values['minutes'+t],'1')).join('')+'</div></fieldset>';
-  }).join('')}
-  <p class="mut">Use os minutos planejados disponíveis por turno. A capacidade teórica usa os turnos com produção lançada.</p>
-  <label>Fatores de parada programada (separados por vírgula)<br><input type="text" name="plannedCauses" value="${esc(operation.plannedCauses||'')}"></label>
-  <div class="bar"><button type="submit" class="b noprint">Salvar parâmetros operacionais</button></div>
- </form></section>`;
+ return `<section class="card"><h3>Parâmetros operacionais da Refinaria</h3>
+  <p class="mut">${nf(tonnes(REF_DAY_KG))} t por dia em cada processo · ${nf(tonnes(REF_SHIFT_KG))} t por turno · ${REF_SHIFT_MINUTES} minutos por turno.</p>
+  <form id="ref-operation-form">
+   <label>Fatores de parada programada (separados por vírgula)<br><input type="text" name="plannedCauses" value="${esc(operation.plannedCauses||'')}"></label>
+   <div class="bar"><button type="submit" class="b noprint">Salvar parâmetros operacionais</button></div>
+  </form></section>`;
 }
 function aRefOperation(){
  $('#ref-operation-form').onsubmit=async e=>{
   e.preventDefault();
-  const form=e.currentTarget,stages={};
-  for(const stage of REF_STAGES){
-   const rate=enteredNumber(form,'rate'+stage.code);
-   const values={rate:rate==null?null:rate*1000};
-   [1,2,3].forEach(t=>{values['minutes'+t]=enteredNumber(form,'time'+stage.code+'-'+t)});
-   stages[stage.code]=values;
-  }
-  const plannedCauses=form.elements.namedItem('plannedCauses').value.trim();
-  DB.refOperations={stages,plannedCauses};CFG.prog=plannedCauses;await save();if(AREA)render();
+  const plannedCauses=e.currentTarget.elements.namedItem('plannedCauses').value.trim();
+  DB.refOperations={...DB.refOperations,plannedCauses};CFG.prog=plannedCauses;await save();if(AREA)render();
  };
 }
 function accountControl(){
  if(!isManagement())return '';
- return '<section class="card noprint" id="account-control"><header class="account-heading"><h3>Controle de usuários</h3><small id="account-count" class="mut"></small></header>'+
+ return '<section class="card noprint" id="account-control"><header class="account-heading"><h3>Controle de usuários · '+esc(AREAS[AREA].name)+'</h3><small id="account-count" class="mut"></small></header>'+
   '<div class="account-filters"><label>Buscar usuário<input type="search" id="account-search" placeholder="Nome ou e-mail"></label>'+
   '<label>Situação<select id="account-filter"><option value="all">Todas as situações</option><option value="active">Ativos</option><option value="pending">Sem acesso</option><option value="unconfirmed">E-mail não confirmado</option></select></label></div>'+
   '<p id="account-status" role="status">Carregando usuários…</p><div id="account-list"></div></section>';
 }
 function bindAccountControl(){
- const panel=$('#account-control'),output=$('#account-list'),status=$('#account-status');
+ const area=AREA,panel=$('#account-control'),output=$('#account-list'),status=$('#account-status');
  if(!panel)return;
  let accounts=[];
  const search=$('#account-search'),filter=$('#account-filter'),count=$('#account-count');
@@ -2830,7 +2702,8 @@ function bindAccountControl(){
   const button=(action,label)=>'<button type="button" class="g" data-account="'+id+'" data-access="'+action+'">'+label+'</button>';
   let actions=button('delete','Excluir colaborador');
   if(row.confirmed){
-   actions='<label>Setor do operador<select data-operator-sector="'+id+'"><option value="envase" '+(row.sector==='envase'?'selected':'')+'>Envase</option><option value="refinaria" '+(row.sector==='refinaria'?'selected':'')+'>Refinaria</option></select></label>'+
+   const operatorSector=row.sector||area;
+   actions='<label>Setor do operador<select data-operator-sector="'+id+'"><option value="envase" '+(operatorSector==='envase'?'selected':'')+'>Envase</option><option value="refinaria" '+(operatorSector==='refinaria'?'selected':'')+'>Refinaria</option></select></label>'+
     button('operator',row.approved?'Definir como operador':'Aprovar operador')+
     (row.role==='management'&&row.approved?'':button('management','Dar acesso de Gestão'))+
     (row.approved?button('revoke','Revogar acesso'):'')+actions;
@@ -2847,7 +2720,7 @@ function bindAccountControl(){
    const management=row.role==='management',situation=state(row);
    const identity='<span class="account-identity"><strong>'+esc(row.name||row.email||'Usuário')+'</strong>'+
     (row.name?'<small>'+esc(row.email)+'</small>':'')+
-    '<span class="account-meta">'+(management?'Gestão':'Operador')+' · '+(management?'Ambos os setores':esc(AREAS[row.sector]?.name||'Sem setor'))+'</span></span>';
+    '<span class="account-meta">'+(management?'Gestão':'Operador')+' · '+esc(AREAS[row.sector]?.name||(management?'Ambos os setores':'Sem setor'))+'</span></span>';
    const badges='<span class="account-state '+situation+'">'+labels[situation]+'</span>';
    if(own)return '<article class="account-row"><div class="account-self">'+identity+badges+'<small>Sua conta</small></div></article>';
    return '<details class="account-row"><summary>'+identity+badges+'<span class="account-manage">Gerenciar</span></summary>'+controls(row)+'</details>';
@@ -2860,9 +2733,9 @@ function bindAccountControl(){
   const request=++accountRequest;
   accountLoading=true;
   try{
-   const {data,error}=await supabaseClient.rpc('panel_manage_list');
+   const {data,error}=await supabaseClient.rpc('panel_manage_sector_list',{target_sector:area});
    if(error)throw error;
-   if(!panel.isConnected||request!==accountRequest)return;
+   if(!panel.isConnected||AREA!==area||request!==accountRequest)return;
    if(quiet&&(output.inert||output.querySelector('details[open]')||samePayload(accounts,data)))return;
    accounts=data||[];
    draw();
@@ -3128,12 +3001,18 @@ function chProj(id,P=projData()){if(!P||!P.L)return;let a=0,o=0;const pr=P.days.
 ch(id,'line',{labels:P.days.map(fd),datasets:[{label:'Produção acumulada',data:pr,borderColor:css('--pri'),backgroundColor:css('--pri'),borderWidth:2.5,pointRadius:2},{label:'Projeção',data:pj,borderColor:css('--pri'),borderDash:[6,4],borderWidth:2,pointRadius:0},...(P.om?[{label:'Ordem do mês',data:od,borderColor:css('--er'),backgroundColor:css('--er'),borderWidth:1.6,pointRadius:0}]:[])]},{interaction:{mode:'index',intersect:false},layout:{padding:{right:88}},plugins:{legend:{position:'bottom'},projectionEnds:{on:true},ac:{on:!!P.om,orderIndex:2,onlyDelay:true,closed:P.days.map(d=>P.closed.includes(d))}}})}
 function aProj(){const P=projData();if(!P)return;if($('#pjm'))$('#pjm').onchange=e=>{PJM=e.target.value;render()};chProj('c1',P)}
 function vQual(){const F=S.F,n=F.length,Mt=F.filter(f=>f.fator==='MATERIAL'),pc=(a,b)=>b?a/b*100:null;
-const it=[['Relatos com turno',F.filter(f=>f.t).length,n,'Operação'],['Material com componente',Mt.filter(f=>clean(f.comp)).length,Mt.length,'Qualidade'],['Relatos com o campo problema preenchido',F.filter(f=>clean(f.prob)).length,n,'Manutenção'],['Relatos com algum detalhe',F.filter(f=>plabel(f)!==SD).length,n,'Operação'],['Dias com os três turnos lançados',S.fech.length,S.dias.length,'PCP']];
+const stages=AREA==='refinaria'?refProduction():null;
+const dates=stages?[...new Set(stages.flatMap(stage=>stage.rows.map(row=>row.date)))].sort():S.dias;
+const missingTurns=day=>[1,2,3].filter(turn=>day?.[turn]==null).map(turn=>'Turno '+TN[turn]);
+const pending=dates.map(date=>({date,missing:stages?
+ stages.flatMap(stage=>{const turns=missingTurns(stage.pd[date]);return turns.length?[stage.name+' · '+turns.join(', ')]:[]}):
+ missingTurns(S.pd[date])})).filter(row=>row.missing.length);
+const it=[['Relatos com turno',F.filter(f=>f.t).length,n,'Operação'],['Material com componente',Mt.filter(f=>clean(f.comp)).length,Mt.length,'Qualidade'],['Relatos com o campo problema preenchido',F.filter(f=>clean(f.prob)).length,n,'Manutenção'],['Relatos com algum detalhe',F.filter(f=>plabel(f)!==SD).length,n,'Operação'],['Dias com os três turnos lançados',dates.length-pending.length,dates.length,'PCP']];
 const col=p=>p==null?'var(--na)':p>=90?'var(--ok)':p>=70?'var(--wa)':'var(--er)';
-const gaps=F.map(f=>({f,g:[!f.t&&'turno',f.fator==='MATERIAL'&&!clean(f.comp)&&'componente',(!f.pg&&plabel(f)===SD)&&'detalhe'].filter(Boolean)})).filter(x=>x.g.length).sort((a,b)=>b.f.proc-a.f.proc),par=S.dias.filter(d=>!S.fech.includes(d));
+const gaps=F.map(f=>({f,g:[!f.t&&'turno',f.fator==='MATERIAL'&&!clean(f.comp)&&'componente',(!f.pg&&plabel(f)===SD)&&'detalhe'].filter(Boolean)})).filter(x=>x.g.length).sort((a,b)=>b.f.proc-a.f.proc);
 return `<div class="card"><h3>Qualidade dos dados no período</h3>${it.map(([l,a,b,r])=>{const p=pc(a,b);return`<div style="display:flex;align-items:center;gap:8px;margin:9px 0"><span style="flex:0 0 34%;white-space:normal">${l}</span><div style="flex:1;height:10px;background:var(--hd);border-radius:5px"><div style="width:${p||0}%;height:10px;border-radius:5px;background:${col(p)}"></div></div><span class="mut" style="flex:0 0 28%;text-align:right">${a} de ${b} (${nf(p,0)}%) · ${r}</span></div>`}).join('')}<p class="mut">Verde a partir de 90%, amarelo a partir de 70%. A área ao lado é quem costuma corrigir o preenchimento.</p></div>
 <div class="grid">${kpi('Relatos no período',n)}${kpi('Sem classificação',F.filter(f=>f.fator==='SEM CLASSIFICAÇÃO').length,'sem fator causal')}${kpi('Sem tempo informado',F.filter(f=>!f.proc).length,'minutos de processo zerados')}${kpi('Última importação',DB.hist&&DB.hist[0]?DB.hist[0].t:'–',DB.hist&&DB.hist[0]?esc(DB.hist[0].a):'')}</div>
-${par.length?`<div class="card"><h3>Dias com turno sem lançamento</h3><table><tr><th>Dia</th><th>Falta lançar</th></tr>${par.map(d=>`<tr><td>${dm(d)}</td><td>${[1,2,3].filter(t=>S.pd[d][t]==null).map(t=>'Turno '+TN[t]).join(', ')}</td></tr>`).join('')}</table></div>`:''}
+${pending.length?`<div class="card"><h3>Dias com turno sem lançamento</h3><table><tr><th>Dia</th><th>Falta lançar</th></tr>${pending.map(row=>`<tr><td>${dm(row.date)}</td><td>${esc(row.missing.join(' / '))}</td></tr>`).join('')}</table></div>`:''}
 <div class="card"><h3>Relatos para corrigir (${gaps.length}${gaps.length>40?', mostrando os 40 de maior tempo':''})</h3><table><tr><th>Data</th><th>Turno</th><th>Min</th><th>Fator causal</th><th>Falta</th></tr>${gaps.slice(0,40).map(({f,g})=>`<tr><td>${fd(f.d)}</td><td>${f.t?TN[f.t]:'N/I'}</td><td>${nf(f.proc)}</td><td class="rel">${esc(f.nome)}</td><td class="rel">${g.join(', ')}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum relato com pendência.</td></tr>'}</table></div>`}
 function aQual(){}
 /* ---------- relatório ---------- */
@@ -3143,7 +3022,7 @@ const REPL=[['Resumo',[['kpi','Indicadores gerais'],['tur','Comparativo dos turn
 ['Paradas e falhas',[['ttop','Top 5 motivos de parada'],['tfat','Tabela: análise por fator causal'],['gfat','Gráfico: minutos por fator causal e turno'],['tpro','Tabela: problemas por fator causal'],['teq','Tabela: etapa e equipamento'],['tpos','Tabela: posição do equipamento (TAG)'],['tmat','Materiais: resumo e relatos'],['trel','Relatos de falha: lista completa']]],
 ['Planejamento e qualidade',[['proj','Projeção de fechamento do mês'],['qual','Qualidade dos dados']]],
 ['Custos',[['custos','Análise de custos mensal']]]];
-const reportGroups=()=>AREA==='refinaria'?REPL.map(([name,items])=>name==='Produção'?[name,[...items,['refoutputs','Outros produtos e subprodutos']]]:[name,items]):REPL;
+const reportGroups=()=>AREA==='refinaria'?REPL.map(([name,items])=>name==='Produção'?[name,[...items.map(([id,label])=>[id,id==='tord'?'Tabela: meta diária × realizado':label]),['refoutputs','Outros produtos e subprodutos']]]:[name,items]):REPL;
 const reportItems=()=>reportGroups().flatMap(g=>g[1].map(x=>x[0]));
 let REPSEL,REPON=false,RC=[];
 const areaTitle=()=>AREA==='envase'?'Painel da Linha de Envase':'Painel da Refinaria';
@@ -3248,10 +3127,11 @@ function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFiel
  quiet=quiet===true;
  if(viewChanged)stopPanelMotion();
  animatedView=view;
- clearCharts();S=calc();const TT={'custos-gestao':'Gestão de custos · '+AREAS[AREA].name,gestao:'Gestão de pessoas · '+AREAS[AREA].name,escala:'Escala e planejamento',visao:'Visão geral da operação',prod:'Produção e turnos',t1:'Desempenho do Turno A',t2:'Desempenho do Turno B',t3:'Desempenho do Turno C',ins:'Consumo e perdas',fal:'Paradas e falhas',ord:'Ordem de produção',rel:'Relatório',proj:'Projeção de fechamento do mês',qual:'Qualidade dos dados',custos:'Análise de custos',imp:'Dados e importação',cfg:'Configurações'};
-$('#nav').innerHTML=MENU.filter(([group])=>group!=='Gestão'||canOpenLeadership()).map(([group,items])=>`<div class="nav-group"><div class="navlabel">${group}</div>
+ clearCharts();S=calc();const TT={'custos-gestao':'Gestão de custos · '+AREAS[AREA].name,gestao:'Gestão de pessoas · '+AREAS[AREA].name,escala:'Escala e planejamento',visao:'Visão geral da operação',prod:'Produção e turnos',t1:'Desempenho do Turno A',t2:'Desempenho do Turno B',t3:'Desempenho do Turno C',ins:'Consumo e perdas',fal:'Paradas e falhas',ord:AREA==='refinaria'?'Meta de produção':'Ordem de produção',rel:'Relatório',proj:'Projeção de fechamento do mês',qual:'Qualidade dos dados',custos:'Análise de custos',imp:'Dados e importação',cfg:'Configurações'};
+const sectorMenu=AREA==='refinaria'?MENU.map(([group,items])=>[group,items.map(([key,label])=>[key,key==='ord'?'Meta de produção':label])]):MENU;
+$('#nav').innerHTML=sectorMenu.filter(([group])=>group!=='Gestão'||canOpenLeadership()).map(([group,items])=>`<div class="nav-group"><div class="navlabel">${group}</div>
 ${items.filter(([key])=>!['cfg','custos-gestao'].includes(key)||isManagement()).map(([key,label])=>`<button type="button" data-m="${key}" ${key===M?'class="on" aria-current="page"':''}><span class="ico" aria-hidden="true">${menuIcons[key]||menuIcons.ord}</span>${label}</button>`).join('')}</div>`).join('');
-$('#mobile-module-title').textContent=MENU.flatMap(([,items])=>items).find(([key])=>key===M)?.[1]||'Visão geral';
+$('#mobile-module-title').textContent=sectorMenu.flatMap(([,items])=>items).find(([key])=>key===M)?.[1]||'Visão geral';
 $('#pt').textContent=TT[M];{const r=R(),f=x=>x.split('-').reverse().join('/');$('#pp').textContent=M==='gestao'?'Conversas, avisos e reuniões da liderança':M==='escala'?'Escala mensal, férias e agendamentos':M==='custos'?'Custos operacionais por mês':M==='custos-gestao'?'Insumos, energia e relatórios gerenciais':S.dias.length?`Período de ${f(r.a)} a ${f(r.b)}, ${S.dias.length} dias com produção`:'Importe a planilha para começar';}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{M=b.dataset.m;setModuleMenu(false);render();scrollTo(0,0);$('#pt').focus({preventScroll:true})});
 let V={gestao:[vPlanning,aPlanning],escala:[vPlanning,aPlanning],visao:[vVisao,aVisao],prod:[vProd,aProd],t1:[()=>vTurno(1),()=>aTurno(1)],t2:[()=>vTurno(2),()=>aTurno(2)],t3:[()=>vTurno(3),()=>aTurno(3)],ins:[vIns,aIns],fal:[vFal,aFal],ord:[vOrd,aOrd],rel:[vRel,aRel],proj:[vProj,aProj],qual:[vQual,aQual],imp:[vImp,aImp],custos:[vCustos,aCustos],'custos-gestao':[vCostManagement,aCostManagement],cfg:[vSettings,aSettings]}[M];
@@ -3259,7 +3139,7 @@ if(AREA==='refinaria'){
  const productionViews={
   visao:[()=>refScreen('visao'),()=>drawRefScreen('visao')],
   prod:[()=>refScreen('prod'),()=>drawRefScreen('prod')],
-  ord:[vRefOrders,aRefOrders],
+  ord:[vRefTargets,()=>{}],
   t1:[()=>refScreen('turno',1),()=>drawRefScreen('turno',1)],t2:[()=>refScreen('turno',2),()=>drawRefScreen('turno',2)],t3:[()=>refScreen('turno',3),()=>drawRefScreen('turno',3)],
   proj:[refMonthView,aRefMonth]
  };
