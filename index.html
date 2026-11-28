@@ -166,6 +166,20 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
  #dashboard .overview-details{margin-top:12px;border-top:1px solid var(--bd)}
  #dashboard .overview-details summary{padding:10px 2px;color:var(--pri);font-weight:650;min-height:44px}
  #dashboard .overview-details[open] summary{margin-bottom:4px}
+ #dashboard .ref-overview-nav{display:flex;flex-wrap:wrap;gap:8px}
+ #dashboard .ref-overview-nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-weight:650}
+ #dashboard .ref-overview-group{display:grid;gap:12px;min-width:0;scroll-margin-top:24px}
+ #dashboard .ref-overview-group h2{font-size:clamp(18px,2vw,22px);margin:0}
+ #dashboard .ref-overview-group .mut{margin:0}
+ #dashboard .ref-chart-grid,#dashboard .ref-flow-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:12px}
+ #dashboard .ref-flow-grid{margin:0;padding:0;list-style:none}
+ #dashboard .ref-flow-step{border-inline-start:3px solid var(--ok);min-width:0}
+ #dashboard .ref-flow-step h3{margin:0 0 12px}
+ #dashboard .ref-flow-step dl{display:grid;gap:8px;margin:0}
+ #dashboard .ref-flow-step dt{color:var(--mut);font-size:12px;font-weight:650}
+ #dashboard .ref-flow-step dd{margin:2px 0 0;overflow-wrap:anywhere}
+ #dashboard .ref-material-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:10px}
+ #dashboard .ref-material-filters select{display:block;width:100%;min-width:0;margin-top:4px}
 }
 @media screen and (max-width:1024px){
  #dashboard .overview .overview-lead{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -175,6 +189,10 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
  #dashboard .overview-stage-grid{grid-template-columns:minmax(0,1fr)}
  #dashboard .overview-lead .kpi,#dashboard .overview .overview-section{padding:11px}
  #dashboard .overview-status{padding:13px 12px}
+ #dashboard .ref-material-filters{grid-template-columns:minmax(0,1fr)}
+}
+@media screen and (max-width:920px){
+ #dashboard .ref-overview-group{scroll-margin-top:105px}
 }
 @media print{
  .overview-details::details-content{content-visibility:visible}
@@ -1437,6 +1455,7 @@ async function readPanelData(area){
    if(kind==='configuracao'&&source==='operacao'){
     if(area==='envase')state.CFG=payload;else db.refOperations=payload;
    }
+   if(area==='refinaria'&&kind==='configuracao'&&source==='fluxo-referencia')db.refFlow=payload;
    if(kind==='configuracao'&&source.startsWith('custos/')){
     const month=source.slice(7);
     db.costs[month]={...db.costs[month],...payload};
@@ -1735,7 +1754,43 @@ function runningAverage(values){
 function trendKpi(label,value,unit,tone,tip,series,trendLabel){
  return kpi(label,value,unit,tone,tip).replace(/<[/]div>$/,trendSparkline(series,trendLabel)+'</div>');
 }
+const REF_FLOW=[
+ ['Degomagem','406','Óleo Bruto + Ác. Lático + Enzimas','Óleo Neutro Seco','Goma para Farelo'],
+ ['Branqueamento','407','Óleo Neutro Seco + Argila + Aux. Filtro','Óleo Branqueado – NB','Coadjuvante/Torta para Farelo e perda no filtro'],
+ ['Desodorização','408','Óleo Branqueado + GLP + TBHQ','Óleo Branq/Desod – NBD','Ácido Graxo Oleico BT + Ác. Graxo AT'],
+ ['Expedição Granel','442','Óleo NBD + TBHQ','Óleo Refinado 30 Granel','—']
+];
+const refOverviewSelection={unit:'',material:''};
+function refOverviewData(state,selection){
+ const materials=Object.entries(state.ins).map(([id,item])=>{
+  const consumption=Object.values(item.dc).reduce((total,value)=>total+value,0);
+  const loss=Object.values(item.dp).reduce((total,value)=>total+value,0);
+  return {...item,id,u:String(item.u??'').trim()||'Unidade não informada',consumption,loss};
+ });
+ const units=[...new Set(materials.map(item=>item.u))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+ const unit=units.includes(selection.unit)?selection.unit:units.includes('t')?'t':units[0];
+ const byUnit=materials.filter(item=>item.u===unit).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+ const top=(key)=>byUnit.filter(item=>item[key]>0).sort((a,b)=>b[key]-a[key]).slice(0,6);
+ const consumption=top('consumption'),losses=top('loss');
+ const material=byUnit.find(item=>item.id===selection.material)||consumption[0]||losses[0]||byUnit[0];
+ const materialDates=material?[...new Set([...Object.keys(material.dc),...Object.keys(material.dp)])].sort():[];
+ const stopsByDate=new Map(),stopsByShift=new Map([1,2,3,0].map(shift=>[shift,[0,0]]));
+ for(const stop of state.F){
+  if(!stopsByDate.has(stop.d))stopsByDate.set(stop.d,[0,0]);
+  const type=stop.pg?0:1;
+  stopsByDate.get(stop.d)[type]+=stop.proc||0;
+  (stopsByShift.get(stop.t)||stopsByShift.get(0))[type]+=stop.proc||0;
+ }
+ const causes=grp(state.np).filter(item=>item.min>0).sort((a,b)=>b.min-a.min).slice(0,6);
+ return {units,unit,byUnit,consumption,losses,material,materialDates,stopsByDate,stopsByShift,causes};
+}
+function refOverviewChart(id,title,description,available,height=248){
+ return '<article class="card overview-section"><h3>'+title+'</h3><p class="mut">'+description+'</p>'+
+  (available?'<div class="cv" style="height:'+height+'px"><canvas id="'+id+'" role="img" aria-label="'+title+'"></canvas></div>'
+   :'<p>Sem dados para este gráfico no período.</p>')+'</article>';
+}
 function refOverview(stages){
+ const data=refOverviewData(S,refOverviewSelection);
  const summary=stages.map(stage=>{
   const days=Object.values(stage.pd),performance=refPerformance(stage);
   const ordered=stage.matched.length?sum(stage.matched,'plan'):null;
@@ -1750,8 +1805,94 @@ function refOverview(stages){
   (refHasSeries(stage)?cv('ref'+stage.code,275):'<p class="mut">Sem lançamentos no período.</p>')+
   '<details class="overview-details"><summary>Ver indicadores da etapa</summary><div class="grid overview-metrics">'+
   refStageKpis(stage)+'</div></details></section>').join('');
- return '<div class="overview"><div class="overview-stage-grid">'+summary+'</div>'+
-  '<section class="card overview-section"><h3>Eficiência por etapa e turno</h3>'+refEfficiencyTable(stages)+'</section>'+charts+'</div>';
+ const sections=[['production','Produção'],['consumption','Consumo e perdas'],['stops','Paradas'],['flow','Fluxo do processo']];
+ const links=sections.map(([id,title])=>'<a class="btn" href="#ref-overview-'+id+'">'+title+'</a>').join('');
+ const filters=data.units.length?'<div class="ref-material-filters noprint"><label>Unidade de medida<select id="ref-overview-unit">'+
+  data.units.map(unit=>'<option value="'+esc(unit)+'"'+(unit===data.unit?' selected':'')+'>'+esc(unit)+'</option>').join('')+
+  '</select></label><label>Insumo para evolução diária<select id="ref-overview-material">'+
+  data.byUnit.map(item=>'<option value="'+esc(item.id)+'"'+(item===data.material?' selected':'')+'>'+esc(item.nome)+'</option>').join('')+
+  '</select></label></div>':'';
+ const flow=REF_FLOW.map(([name,point,input,output,byproducts])=>{
+  const reference=DB.refFlow?.[point];
+  return '<li class="card overview-section ref-flow-step"><h3>'+name+' · Ponto '+point+
+   '</h3><dl><div><dt>Entrada principal</dt><dd>'+esc(reference?.input??input)+
+   '</dd></div><div><dt>Saída principal</dt><dd>'+esc(reference?.output??output)+
+   '</dd></div><div><dt>Subprodutos e coprodutos</dt><dd>'+esc(reference?.byproducts??byproducts)+'</dd></div></dl></li>';
+ }).join('');
+ return '<div class="overview"><nav class="ref-overview-nav noprint" aria-label="Análises da Refinaria">'+links+'</nav>'+
+  '<section id="ref-overview-production" class="ref-overview-group"><h2>Produção</h2><div class="overview-stage-grid">'+summary+'</div>'+
+  refOverviewChart('ref-overview-by-shift','Produção por etapa e turno','Toneladas registradas no período, por etapa.',stages.some(stage=>stage.rows.length))+
+  '<section class="card overview-section"><h3>Eficiência por etapa e turno</h3>'+refEfficiencyTable(stages)+'</section>'+charts+'</section>'+
+  '<section id="ref-overview-consumption" class="card overview-section ref-overview-group"><h2>Consumo e perdas de insumos</h2>'+
+  '<p class="mut">Os rankings comparam insumos na mesma unidade. O óleo em processo está representado no fluxo da Refinaria.</p>'+filters+
+  '<div class="ref-chart-grid">'+
+  refOverviewChart('ref-overview-consumed','Maiores consumos','Até seis insumos da unidade selecionada.',data.consumption.length,300)+
+  refOverviewChart('ref-overview-lost','Maiores perdas','Até seis insumos da unidade selecionada.',data.losses.length,300)+
+  refOverviewChart('ref-overview-material-days','Consumo e perda por dia','Quantidades do insumo selecionado.',data.materialDates.length)+
+  refOverviewChart('ref-overview-loss-rate','Percentual de perda por dia','Perda dividida pelo consumo. Dias sem consumo positivo ficam em branco.',
+   data.materialDates.some(date=>data.material.dc[date]>0&&data.material.dp[date]!=null))+
+  '</div></section><section id="ref-overview-stops" class="card overview-section ref-overview-group"><h2>Paradas e falhas</h2>'+
+  '<div class="overview-metrics grid">'+kpi('Ocorrências',nf(S.F.length),'Paradas registradas')+
+  kpi('Tempo de processo parado',nf(sum(S.F,'proc')),'minutos')+
+  kpi('Paradas não programadas',nf(sum(S.np,'proc')),'minutos de processo')+'</div><div class="ref-chart-grid">'+
+  refOverviewChart('ref-overview-stop-days','Paradas por dia','Minutos de processo perdido por tipo de parada.',data.stopsByDate.size)+
+  refOverviewChart('ref-overview-stop-shifts','Paradas por turno','Minutos de processo perdido por tipo de parada.',data.stopsByDate.size)+
+  refOverviewChart('ref-overview-stop-causes','Principais motivos de parada','Até seis motivos de parada não programada por tempo perdido.',data.causes.length,300)+
+  '</div></section><section id="ref-overview-flow" class="card overview-section ref-overview-group"><h2>Fluxo da Refinaria</h2>'+
+  '<p class="mut">'+(DB.refFlow?'Quantidades de referência informadas para cada ponto. ':'')+
+  'As metas de produção se aplicam à Degomagem, ao Branqueamento e à Desodorização.</p>'+
+  '<ol class="ref-flow-grid">'+flow+'</ol></section></div>';
+}
+function drawRefOverview(stages){
+ const data=refOverviewData(S,refOverviewSelection);
+ const chart=(id,type,labels,datasets,unit,options={})=>{
+  const {horizontal=false,stacked=false}=options;
+  const valueAxis={beginAtZero:true,stacked,title:{display:true,text:unit}};
+  const categoryAxis={stacked,ticks:{autoSkip:!horizontal,maxTicksLimit:12,maxRotation:0}};
+  ch('ref-overview-'+id,type,{labels,datasets},{
+   indexAxis:horizontal?'y':'x',
+   scales:horizontal?{x:valueAxis,y:categoryAxis}:{x:categoryAxis,y:valueAxis},
+   plugins:{legend:{display:datasets.length>1,position:'bottom'},tooltip:{callbacks:{
+    label:context=>context.dataset.label+': '+nf(horizontal?context.parsed.x:context.parsed.y,unit==='t'?3:2)+' '+unit
+   }}}
+  });
+ };
+ const bars=(label,values,color)=>({label,data:values,backgroundColor:color,borderRadius:4});
+ const line=(label,values,color)=>({label,data:values,borderColor:color,backgroundColor:color,pointRadius:values.length>28?0:2,tension:.18});
+ const rank=(id,items,label,key,unit,color)=>chart(id,'bar',items.map(item=>wrap(item.nome,23)),
+  [bars(label,items.map(item=>item[key]),color)],unit,{horizontal:true});
+ const turnColors=TC(),planned=css('--ok'),unplanned=css('--er'),main=css('--pri');
+ chart('by-shift','bar',stages.map(stage=>wrap(stage.name,15)),[1,2,3].map(shift=>bars('Turno '+TN[shift],stages.map(stage=>{
+  const days=stage.rows.filter(row=>row.day[shift]!=null).map(row=>row.day);
+  return days.length?tonnes(sum(days,shift)):null;
+ }),turnColors[shift])),'t');
+ rank('consumed',data.consumption,'Consumo','consumption',data.unit,main);
+ rank('lost',data.losses,'Perda','loss',data.unit,unplanned);
+ if(data.material){
+  const {dc,dp}=data.material,dates=data.materialDates;
+  chart('material-days','line',dates.map(fd),[
+   line('Consumo',dates.map(date=>dc[date]??null),main),
+   line('Perda',dates.map(date=>dp[date]??null),unplanned)
+  ],data.unit);
+  chart('loss-rate','line',dates.map(fd),[
+   line('Perda',dates.map(date=>dc[date]>0&&dp[date]!=null?100*dp[date]/dc[date]:null),unplanned)
+  ],'%');
+ }
+ const stopChart=(id,labels,values)=>chart(id,'bar',labels,[
+  bars('Programadas',values.map(value=>value[0]),planned),bars('Não programadas',values.map(value=>value[1]),unplanned)
+ ],'min',{stacked:true});
+ const dates=[...data.stopsByDate.keys()].sort(),shifts=[...data.stopsByShift.keys()].filter(shift=>shift||data.stopsByShift.get(shift).some(Boolean));
+ stopChart('stop-days',dates.map(fd),dates.map(date=>data.stopsByDate.get(date)));
+ stopChart('stop-shifts',shifts.map(shift=>shift?'Turno '+TN[shift]:'Sem turno'),shifts.map(shift=>data.stopsByShift.get(shift)));
+ rank('stop-causes',data.causes,'Tempo de processo','min','min',unplanned);
+ for(const [id,key] of [['ref-overview-unit','unit'],['ref-overview-material','material']]){
+  const field=document.getElementById(id);
+  if(field)field.onchange=()=>{
+   refOverviewSelection[key]=field.value;
+   render(true);
+   document.getElementById(id)?.focus({preventScroll:true});
+  };
+ }
 }
 function refScreen(view,turn){
  const stages=refProduction();
@@ -1778,7 +1919,9 @@ function refScreen(view,turn){
   (turn?refTurnContext(turn):'<section class="card"><h2>Outros produtos e subprodutos</h2>'+refOtherOutputs()+'</section>')+'</div>';
 }
 function drawRefScreen(view,turn){
- refProduction().filter(stage=>refHasSeries(stage,turn)).forEach(stage=>{
+ const stages=refProduction();
+ if(view==='visao')drawRefOverview(stages);
+ stages.filter(stage=>refHasSeries(stage,turn)).forEach(stage=>{
   drawRefStage('ref'+stage.code,stage,'daily',turn);
   if(view==='prod'){
    drawRefStage('ref-stack'+stage.code,stage,'stacked');
