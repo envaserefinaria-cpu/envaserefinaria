@@ -2652,6 +2652,11 @@ function costPresentationData(sector,month,db,config){
   materials:costs.recordedLosses.map(item=>formatItem(item,item.quantity,item.total)),
   consumption:sector==='refinaria'?costs.items.filter(item=>item.consumed!=null).map(item=>formatItem(item,item.consumed,item.consumptionCost)):[]};
 }
+// Cuts from the 52-slide report. Match the source pages so the monthly detail count can vary.
+const omittedCostReferenceCharts=new Set([
+ 'embarques a granel (ton)','acidez oleo bruto (%)','oleo na agua de lavagem(%)','fosforo oleo bruto (ppm)'
+]);
+const omitCostReferencePage=slideNumber=>slideNumber>=47&&slideNumber<=56;
 async function makeCostPresentation(data,month,reference){
  const Pptx=await loadReportLibrary('PptxGenJS','https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js');
  const pptx=new Pptx();
@@ -2663,7 +2668,7 @@ async function makeCostPresentation(data,month,reference){
  const text=(page,value,options)=>page.addText(value||'',{fontFace:'Aptos',margin:0,color:colors.green,...options});
  let pageNumber=0;
  const slides=[];
- const addSlide=(title,subtitle,footer,draw)=>slides.push({title,subtitle,footer,draw});
+ const addSlide=(title,subtitle,footer,draw,omit=false)=>slides.push({title,subtitle,footer,draw,omit});
  const slide=(title,subtitle,footer)=>{
   const page=pptx.addSlide();page.background={color:colors.white};
   page.addShape(pptx.ShapeType.rect,{x:0,y:0,w:13.333,h:.12,line:{transparency:100},fill:{color:colors.green}});
@@ -2716,7 +2721,7 @@ async function makeCostPresentation(data,month,reference){
        text(page,value,{x:x+.16,y:2.42,w:5.7,h:.45,fontSize:24,bold:true});
       });
       table(page,report.header,report.rows.slice(index,index+7),[5.6,1.65,1.65,1.65,1.65],highlights?3.32:1.95);
-     });
+     },omitCostReferencePage(report.slide));
    }
   }
   for(const item of reference.costImages){
@@ -2728,7 +2733,7 @@ async function makeCostPresentation(data,month,reference){
      const ratio=Math.min(12.2/image.naturalWidth,4.95/image.naturalHeight);
      const w=image.naturalWidth*ratio,h=image.naturalHeight*ratio;
      page.addImage({data:item.image,x:.55+(12.2-w)/2,y:1.85+(4.95-h)/2,w,h});
-    });
+    },omitCostReferencePage(item.slide));
   }
   for(const sector of ['refinaria','envase']){
    for(const chart of reference[sector]){
@@ -2748,12 +2753,12 @@ async function makeCostPresentation(data,month,reference){
        dataLabelPosition:bar?'outEnd':'t',dataLabelFontFace:'Aptos',dataLabelFontSize:series.length>2?8:9,
        dataLabelColor:colors.green,dataLabelFormatCode:format});
      });
-    });
+    },sector==='refinaria'&&omittedCostReferenceCharts.has(referenceKey(chart.title)));
    }
   }
  }
- for(const {title,subtitle,footer,draw} of [...slides.slice(10),...slides.slice(0,10)]){
-  await draw(slide(title,subtitle,footer));
+ for(const {title,subtitle,footer,draw,omit} of [...slides.slice(10),...slides.slice(0,10)]){
+  if(!omit)await draw(slide(title,subtitle,footer));
  }
  return pptx;
 }
