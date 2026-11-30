@@ -758,7 +758,7 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
 #operation-compose .operation-close{background:#fff;border-color:#c7dbcf}
 #operation-compose-form{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
 .operation-fields{
- overflow-y:auto;min-height:0;padding:14px clamp(14px,4vw,24px);
+ flex:1;overflow-y:auto;min-height:0;padding:14px clamp(14px,4vw,24px);
  overscroll-behavior:contain;scrollbar-width:none;scroll-padding-block:8px;
 }
 .operation-fields::-webkit-scrollbar,#operation-recipient-list::-webkit-scrollbar{display:none}
@@ -788,6 +788,15 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
  #operation-compose>header{padding-top:13px}
  #operation-compose .operation-fields textarea{min-height:82px}
 }
+@media(max-width:720px),(max-height:560px){
+ #operation-compose[open]{display:block;overflow-y:auto;overscroll-behavior:contain}
+ #operation-compose-form{display:block;overflow:visible}
+ #operation-compose .operation-fields{overflow:visible}
+ #operation-compose>header{position:sticky;top:0;z-index:2}
+ #operation-compose .operation-compose-footer{flex-wrap:wrap}
+}
+#coamo-access #access-login .remember-session{display:flex;align-items:center;gap:10px;min-height:44px;margin:8px 0 0;cursor:pointer}
+#coamo-access #access-login .remember-session input{width:20px;height:20px;min-height:0;flex:none;accent-color:#15533e}
 #profile-alert{position:fixed;z-index:120;inset:auto max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) auto;width:min(395px,calc(100% - 32px));padding:15px 16px;border:1px solid #fafffb;border-radius:17px;background:linear-gradient(140deg,#f7fff8f2,#e2f2e7eb 67%,#f3e9cbed);box-shadow:0 14px 42px #14362945;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .profile-alert-copy{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:10px;margin-bottom:11px}
 #profile-alert .profile-icon-tile{border-color:#efd59b;background:#faeac1;color:#714e12}
@@ -942,6 +951,7 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
    <input id="access-email" type="email" autocomplete="username" placeholder="usuario@coamo.com.br" required>
    <label for="access-password">Senha</label>
    <input id="access-password" type="password" autocomplete="current-password" required>
+   <label class="remember-session"><input id="access-remember" type="checkbox"> Permanecer conectado neste aparelho</label>
    <div id="access-dock">
     <button type="submit" id="access-submit" class="access-primary" aria-describedby="access-status">Entrar</button>
    </div>
@@ -1143,8 +1153,34 @@ const canOpenLeadership=()=>isManagement()||leadershipRoles.has(accessProfile?.t
 const accessSectors=new Set(['envase','refinaria']);
 const supabaseUrl="https://zojsersoevbruzvtotng.supabase.co";
 const supabaseKey="sb_publishable_nONb0ywZPLeTlqd3d258rA_pmKL2Fjv";
+const panelSessionKey='coamo-panel-auth';
+const panelRememberKey='coamo-panel-remember';
+const sessionMemory=new Map();
+function accessStorage(action,key,value){
+ try{return localStorage[action](key,value)}catch{return null}
+}
+let rememberAccess=accessStorage('getItem',panelRememberKey)==='1';
+function setRememberAccess(remember){
+ rememberAccess=remember;
+ if(remember)accessStorage('setItem',panelRememberKey,'1');
+ else{
+  accessStorage('removeItem',panelRememberKey);
+  for(const suffix of ['','-user','-code-verifier'])accessStorage('removeItem',panelSessionKey+suffix);
+ }
+}
+const panelSessionStorage={
+ getItem:key=>sessionMemory.get(key)??(rememberAccess?accessStorage('getItem',key):null),
+ setItem(key,value){
+  if(rememberAccess){
+   accessStorage('setItem',key,value);
+   if(accessStorage('getItem',key)===value){sessionMemory.delete(key);return}
+  }
+  sessionMemory.set(key,value);
+ },
+ removeItem(key){sessionMemory.delete(key);accessStorage('removeItem',key)}
+};
 const supabaseClient=window.supabase?.createClient(supabaseUrl,supabaseKey,{
- auth:{persistSession:false,detectSessionInUrl:false}
+ auth:{persistSession:true,storageKey:panelSessionKey,storage:panelSessionStorage,detectSessionInUrl:false}
 });
 const isManagement=()=>accessProfile?.role==='management';
 const canOpenSector=key=>accessSectors.has(key)&&(isManagement()||accessProfile?.role==='operator'&&accessProfile.sector===key);
@@ -1294,6 +1330,7 @@ newPasswordForm.onsubmit=async event=>{
 async function openRecoveryLink(){
  const url=new URL(location.href);
  if(!url.searchParams.has('recuperar'))return;
+ setRememberAccess(false);
  const fragment=new URLSearchParams(url.hash.slice(1));
  url.searchParams.delete('recuperar');url.hash='';
  history.replaceState(null,'',url);
@@ -1312,6 +1349,7 @@ async function openRecoveryLink(){
  recoveryMode(recoveryForm,'Recuperar senha');
  feedback.textContent='O link está inválido ou venceu. Solicite um novo à Gestão.';
 }
+const handlingRecovery=new URL(location.href).searchParams.has('recuperar');
 void openRecoveryLink();
 register.addEventListener('submit',async e=>{
  e.preventDefault();
@@ -1341,30 +1379,20 @@ register.addEventListener('submit',async e=>{
  }catch(error){feedback.textContent='Não foi possível conectar ao serviço de cadastro.'}
  finally{button.disabled=false}
 });
-login.addEventListener('submit',async e=>{
- e.preventDefault();
- const user=coamoEmail(email),secret=password.value;
- if(!user||!secret){feedback.textContent='Preencha o e-mail e a senha.';return}
- if(!allowedLoginEmail(user)){feedback.textContent='Use o e-mail vinculado à sua conta do painel.';return}
- enter.disabled=true;
- try{
-  if(!supabaseClient)throw new Error('Cliente indisponível');
-  const {data,error}=await supabaseClient.auth.signInWithPassword({email:user,password:secret});
-  if(error||!data.user){
-   feedback.textContent=error?.code==='email_not_confirmed'?'Confirme o e-mail para entrar.':
-    error?.status===429?'Muitas tentativas. Aguarde e tente novamente.':'Confira o e-mail e a senha do Supabase.';
-   return;
-  }
+async function authorizePanelUser(userData){
+ const user=String(userData.email||'').trim().toLowerCase();
   const {data:profile,error:profileError}=await supabaseClient.from('panel_profiles')
-   .select('role,sector,approved,allow_external_email').eq('user_id',data.user.id).maybeSingle();
-  if(profileError||!profile?.approved||!data.user.email_confirmed_at||
+   .select('role,sector,approved,allow_external_email').eq('user_id',userData.id).maybeSingle();
+  if(profileError)throw profileError;
+  if(!profile?.approved||!userData.email_confirmed_at||!allowedLoginEmail(user)||
    (!allowedEmail(user)&&!profile.allow_external_email&&!(user===supervisorEmail&&profile.role==='management'))||
    !(profile.role==='management'||(profile.role==='operator'&&accessSectors.has(profile.sector)))){
    await supabaseClient.auth.signOut({scope:'local'});
-   feedback.textContent=profileError?'Não foi possível consultar as permissões. Tente novamente.':'Seu perfil ainda não está aprovado para acessar o painel.';
+   setRememberAccess(false);
+   feedback.textContent='Seu perfil ainda não está aprovado para acessar o painel.';
    return;
   }
-  accessProfile={id:data.user.id,email:user,name:data.user.user_metadata?.name||user,role:profile.role,sector:profile.sector};
+  accessProfile={id:userData.id,email:user,name:userData.user_metadata?.name||user,role:profile.role,sector:profile.sector};
   login.reset();access.hidden=true;showHome();startScreenBackground($('#home'));$('#home-title').focus();
   const signedInProfile=accessProfile;
   if(signedInProfile.role==='operator'){
@@ -1375,8 +1403,27 @@ login.addEventListener('submit',async e=>{
    });
   }
   window.dispatchEvent(new Event('coamo:access-ready'));
+}
+login.addEventListener('submit',async e=>{
+ e.preventDefault();
+ const user=coamoEmail(email),secret=password.value;
+ if(!user||!secret){feedback.textContent='Preencha o e-mail e a senha.';return}
+ if(!allowedLoginEmail(user)){feedback.textContent='Use o e-mail vinculado à sua conta do painel.';return}
+ enter.disabled=true;
+ try{
+  if(!supabaseClient)throw new Error('Cliente indisponível');
+  setRememberAccess($('#access-remember').checked);
+  const {data,error}=await supabaseClient.auth.signInWithPassword({email:user,password:secret});
+  if(error||!data.user){
+   setRememberAccess(false);
+   feedback.textContent=error?.code==='email_not_confirmed'?'Confirme o e-mail para entrar.':
+    error?.status===429?'Muitas tentativas. Aguarde e tente novamente.':'Confira o e-mail e a senha do Supabase.';
+   return;
+  }
+  await authorizePanelUser({...data.user,email:data.user.email||user});
  }catch(error){
   await supabaseClient?.auth.signOut({scope:'local'}).catch(()=>{});
+  setRememberAccess(false);
   feedback.textContent='Não foi possível conectar ao Supabase.';
  }
  finally{enter.disabled=false}
@@ -1390,10 +1437,30 @@ function clearAccess(message=''){
 $('#access-logout').onclick=async()=>{
  clearAccess();
  await supabaseClient?.auth.signOut({scope:'local'}).catch(()=>{});
+ setRememberAccess(false);
 };
 supabaseClient?.auth.onAuthStateChange(event=>{
- if(event==='SIGNED_OUT'&&accessProfile)clearAccess('Sua sessão foi encerrada.');
+ if(event==='SIGNED_OUT'&&accessProfile){
+  setRememberAccess(false);
+  clearAccess('Sua sessão foi encerrada.');
+ }
 });
+window.addEventListener('DOMContentLoaded',async()=>{
+ if(handlingRecovery||!rememberAccess||!supabaseClient)return;
+ enter.disabled=true;
+ feedback.textContent='Restaurando sessão…';
+ try{
+  const {data,error}=await supabaseClient.auth.getUser();
+  if(!data?.user){
+   if(error&&error.name!=='AuthSessionMissingError'&&(!error.status||error.status>=500))throw error;
+   setRememberAccess(false);
+   feedback.textContent='Entre novamente para acessar o painel.';
+   return;
+  }
+  await authorizePanelUser(data.user);
+ }catch{feedback.textContent='Não foi possível restaurar a sessão. Confira a conexão ou entre novamente.'}
+ finally{enter.disabled=false}
+},{once:true});
 $('#access-logo').src=$('img.logo').src;
 })();
 
@@ -3880,6 +3947,7 @@ async function openOperationComposer(sector,date=''){
  operationForm.elements.forward.replaceChildren(new Option('Escrever um aviso novo',''));
  operationStatus.textContent='';operationLoading=true;operationSending=false;
  $('#operation-sector').textContent=AREAS[sector].name;
+ $('#operation-compose-title').textContent=date?'Agendar comunicado':'Enviar comunicado';
  drawOperationRecipients();operationAudience();
  operationCompose.showModal();
  operationForm.querySelector('.operation-fields').scrollTop=0;
