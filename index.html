@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="pt-BR" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/panel.webmanifest">
+<link rel="apple-touch-icon" href="/coamo-app-192.png">
 <title>Painel industrial • Coamo</title>
 <style>
 :root{color-scheme:light;--bg:#f3f6fb;--sf:#fff;--tx:#17243a;--mut:#6d7b90;--bd:#e5ebf3;--pri:#2864dc;--am:#e69a2d;--turn-b:#efcf28;--bl:#16a6b7;--ok:#14966c;--wa:#e69a2d;--er:#d95757;--na:#8a97aa;--sb:#101d32;--sbt:#aebbd0;--sh:0 8px 28px #17243a0c;--hd:#f8fafd;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -1060,6 +1062,11 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
    <p id="profile-password-status" role="status"></p>
   </form>
  </details>
+ <section id="profile-push" hidden>
+  <h3>Notificações no celular</h3>
+  <button type="button" id="profile-push-toggle" class="btn" disabled>Ativar neste aparelho</button>
+  <p id="profile-push-status" class="mut" role="status"></p>
+ </section>
  <h3 id="profile-inbox-title" tabindex="-1">Avisos e mensagens</h3>
  <p id="profile-inbox-status" role="status"></p><div id="profile-inbox"></div>
  <button type="button" class="btn" id="profile-inbox-more" hidden>Carregar mais</button>
@@ -1422,7 +1429,10 @@ login.addEventListener('submit',async e=>{
   }
   await authorizePanelUser({...data.user,email:data.user.email||user});
  }catch(error){
-  await supabaseClient?.auth.signOut({scope:'local'}).catch(()=>{});
+  if(typeof disablePanelPush==='function'){
+  await Promise.race([disablePanelPush().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1500))]);
+ }
+ await supabaseClient?.auth.signOut({scope:'local'}).catch(()=>{});
   setRememberAccess(false);
   feedback.textContent='Não foi possível conectar ao Supabase.';
  }
@@ -4009,4 +4019,4 @@ operationForm.onsubmit=async event=>{
  }catch{if(operationScope===scope)operationStatus.textContent='Não foi possível enviar. Confira os destinatários e tente novamente.'}
  finally{if(operationScope===scope){operationSending=false;operationAudience()}}
 };
-</script></body></html>
+</script><script src="/panel-push.js"></script></body></html>
