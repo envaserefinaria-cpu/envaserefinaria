@@ -28,6 +28,9 @@ main{min-width:0;padding:27px 32px 50px}
 .btn,button.g{border:1px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:9px;padding:10px 13px;font:600 12px inherit;cursor:pointer}
 .btn.primary,button.b{background:var(--pri);border:1px solid var(--pri);color:#fff;border-radius:9px;padding:10px 13px;font:600 12px inherit;cursor:pointer}
 .filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap;background:var(--sf);padding:14px;border:1px solid var(--bd);border-radius:12px;box-shadow:var(--sh);margin-bottom:18px}
+#dashboard #overview-period{grid-template-columns:minmax(0,1fr)}
+#overview-period select{min-height:44px;width:100%;min-width:0}
+#overview-period .field{width:min(100%,16rem)}
 .field{display:flex;flex-direction:column;gap:5px}.field label{font-size:10px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.7px}
 .plogo{display:none}.hint{margin-left:auto;color:var(--mut);font-size:11px;align-self:center}
 input,select,textarea{border:1px solid var(--bd);border-radius:8px;padding:8px 10px;color:var(--tx);background:var(--sf);font:inherit}
@@ -1043,7 +1046,11 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
   <button type="button" class="btn" data-open-inbox><svg class="profile-icon" aria-hidden="true"><use href="#profile-icon-bell"/></svg>Avisos<span class="profile-badge" data-notice-badge aria-hidden="true" hidden></span></button>
  </div>
 </div>
-<div class="filters" id="bar"></div><div id="v"></div></main>
+<div class="filters" id="bar"></div>
+<div class="filters" id="overview-period" hidden>
+ <div class="field"><label for="overview-month">Mês de referência</label><select id="overview-month" disabled></select></div>
+</div>
+<div id="v"></div></main>
 <aside id="profile-alert" class="noprint" aria-label="Aviso novo" hidden>
  <div class="profile-alert-copy"><span class="profile-icon-tile" aria-hidden="true"><svg class="profile-icon"><use href="#profile-icon-bell"/></svg></span><div><strong id="profile-alert-title">Novo aviso</strong><p id="profile-alert-text" role="status"></p></div></div>
  <div class="profile-actions"><button type="button" class="btn primary" id="profile-alert-open">Ver avisos</button><button type="button" class="btn" id="profile-alert-dismiss">Agora não</button></div>
@@ -2240,7 +2247,31 @@ function aRefMonth(){
 }
 
 /* ---------- cálculos ---------- */
-const R=()=>({a:$('#d1')?$('#d1').value:'0000',b:$('#d2')?$('#d2').value:'9999'});
+const hasMonthlyOverview=()=>AREA==='envase'&&M==='visao';
+const overviewMonthFormat=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'});
+const overviewMonthLabel=month=>overviewMonthFormat.format(new Date(month+'-01T12:00:00Z'));
+let overviewMonth='';
+function syncOverviewPeriod(){
+ const monthly=hasMonthlyOverview();
+ $('#overview-period').hidden=!monthly;
+ if(!monthly)return;
+ const months=[...new Set(dataDates().map(day=>day.slice(0,7)))].reverse();
+ if(!months.includes(overviewMonth))overviewMonth=months[0]||'';
+ const picker=$('#overview-month');
+ if(Array.from(picker.options,option=>option.value).join()!==months.join()){
+  picker.replaceChildren(...months.map(month=>new Option(overviewMonthLabel(month),month)));
+ }
+ picker.disabled=!months.length;
+ picker.value=overviewMonth;
+}
+$('#overview-month').onchange=event=>{overviewMonth=event.target.value;render()};
+function R(){
+ if(hasMonthlyOverview()&&overviewMonth){
+  const [year,month]=overviewMonth.split('-').map(Number);
+  return {a:overviewMonth+'-01',b:new Date(Date.UTC(year,month,0)).toISOString().slice(0,10)};
+ }
+ return {a:$('#d1')?$('#d1').value:'0000',b:$('#d2')?$('#d2').value:'9999'};
+}
 const dataDates=()=>[...DB.prod.map(x=>x.d),...DB.falhas.map(x=>x.d)].sort();
 function setRange(all,a,b){const ds=dataDates();bar();$('#d1').value=a||ds[0]||'';$('#d2').value=b||ds[ds.length-1]||'';}
 function calc(){const {a,b}=R(),P=DB.prod.filter(x=>x.d>=a&&x.d<=b),F=DB.falhas.filter(x=>x.d>=a&&x.d<=b),pd={};
@@ -2326,8 +2357,8 @@ function vVisao(){const pc=S.ordF?S.prodF/S.ordF*100:null,c=st(pc),nao=sum(S.np,
 const tm={};[1,2,3].forEach(t=>tm[t]=sum(S.np.filter(f=>f.t==t),'proc'));
 const ef=t=>S.nd[t]&&capT(t)?S.tt[t]/(S.nd[t]*capT(t))*100:null,best=[1,2,3].reduce((a,b)=>(ef(b)||0)>(ef(a)||0)?b:a),worst=[1,2,3].reduce((a,b)=>tm[b]>tm[a]?b:a);
 const ik=Object.values(S.ins).map(o=>({o,p:sum([{v:o.p[1]+o.p[2]+o.p[3]}],'v')/((o.c[1]+o.c[2]+o.c[3])||1)*100})).sort((a,b)=>b.p-a.p)[0];
-return `<section class="hero overview-status ${c}"><h2>${pc==null?'Sem dados no período. Importe a planilha em “Importar dados”.':`Nos ${S.fech.length} dias fechados, a linha entregou ${nf(pc,1)}% da Ordem de Produção`}</h2>
-<p>${nf(S.prodF)} de ${nf(S.ordF)} caixas, diferença de ${nf(S.prodF-S.ordF)}. Dias com algum turno sem lançamento não entram na comparação.</p></section>
+return `<section class="hero overview-status ${c}"><h2>${pc==null?(S.dias.length?'Cumprimento da meta indisponível neste mês':'Sem produção registrada neste mês'):`Nos ${S.fech.length} dias fechados, a linha entregou ${nf(pc,1)}% da Ordem de Produção`}</h2>
+<p>${pc==null?(S.dias.length?'A comparação precisa de dias com os três turnos lançados e ordem de produção registrada.':'Os indicadores serão preenchidos quando houver lançamentos.'): `${nf(S.prodF)} de ${nf(S.ordF)} caixas, diferença de ${nf(S.prodF-S.ordF)}. Dias com algum turno sem lançamento não entram na comparação.`}</p></section>
 <div class="overview">
 <div class="overview-stage-grid overview-envase-grid">${overviewStageCard('Produção total',nf(S.dias.length?S.total:null),'caixas',[['Dias com produção',nf(S.dias.length)]],S.dias.map(d=>S.pd[d].sum),'Produção diária em caixas')}
 ${overviewStageCard('Meta de produção',nf(S.ordF||null),'caixas',[['Ordem dos dias fechados','']],S.fech.map(d=>DB.ordem[d]),'Ordem diária em caixas')}
@@ -3464,6 +3495,7 @@ function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFiel
  quiet=quiet===true;
  if(viewChanged)stopPanelMotion();
  animatedView=view;
+ syncOverviewPeriod();
  clearCharts();S=calc();const TT={'custos-gestao':'Gestão de custos · '+AREAS[AREA].name,gestao:'Gestão de pessoas · '+AREAS[AREA].name,escala:'Escala e planejamento',visao:'Visão geral da operação',prod:'Produção e turnos',t1:'Desempenho do Turno A',t2:'Desempenho do Turno B',t3:'Desempenho do Turno C',ins:'Consumo e perdas',fal:'Paradas e falhas',ord:AREA==='refinaria'?'Meta de produção':'Ordem de produção',rel:'Relatório',proj:'Projeção de fechamento do mês',qual:'Qualidade dos dados',custos:'Análise de custos',imp:'Dados e importação',cfg:'Configurações'};
 const sectorMenu=AREA==='refinaria'?MENU.map(([group,items])=>[group,items.map(([key,label])=>[key,key==='ord'?'Meta de produção':label])]):MENU;
 $('#nav').innerHTML=sectorMenu.filter(([group])=>group!=='Gestão'||canOpenLeadership()).map(([group,items])=>`<div class="nav-group"><div class="navlabel">${group}</div>
@@ -3482,7 +3514,7 @@ if(AREA==='refinaria'){
  };
  V=productionViews[M]||V;
 }
-document.body.classList.toggle('rpt',M==='rel'&&REPON);$('#bar').hidden=['custos','custos-gestao','escala'].includes(M);if(M==='rel'&&REPON)pgStyle();else document.getElementById('pgs')?.remove();$('#v').innerHTML=V[0]();
+document.body.classList.toggle('rpt',M==='rel'&&REPON);$('#bar').hidden=hasMonthlyOverview()||['custos','custos-gestao','escala'].includes(M);if(M==='rel'&&REPON)pgStyle();else document.getElementById('pgs')?.remove();$('#v').innerHTML=V[0]();
  suppressChartMotion=quiet;
  try{V[1]()}finally{suppressChartMotion=false}
  bindSeg();
