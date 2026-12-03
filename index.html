@@ -2247,25 +2247,26 @@ function aRefMonth(){
 }
 
 /* ---------- cálculos ---------- */
-const hasMonthlyOverview=()=>AREA==='envase'&&M==='visao';
+const hasMonthlyOverview=()=>M==='visao';
 const overviewMonthFormat=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'});
 const overviewMonthLabel=month=>overviewMonthFormat.format(new Date(month+'-01T12:00:00Z'));
-let overviewMonth='';
+const overviewMonths={envase:'',refinaria:''};
 function syncOverviewPeriod(){
  const monthly=hasMonthlyOverview();
  $('#overview-period').hidden=!monthly;
  if(!monthly)return;
  const months=[...new Set(dataDates().map(day=>day.slice(0,7)))].reverse();
- if(!months.includes(overviewMonth))overviewMonth=months[0]||'';
+ if(!months.includes(overviewMonths[AREA]))overviewMonths[AREA]=months[0]||'';
  const picker=$('#overview-month');
  if(Array.from(picker.options,option=>option.value).join()!==months.join()){
   picker.replaceChildren(...months.map(month=>new Option(overviewMonthLabel(month),month)));
  }
  picker.disabled=!months.length;
- picker.value=overviewMonth;
+ picker.value=overviewMonths[AREA];
 }
-$('#overview-month').onchange=event=>{overviewMonth=event.target.value;render()};
+$('#overview-month').onchange=event=>{overviewMonths[AREA]=event.target.value;render()};
 function R(){
+ const overviewMonth=overviewMonths[AREA];
  if(hasMonthlyOverview()&&overviewMonth){
   const [year,month]=overviewMonth.split('-').map(Number);
   return {a:overviewMonth+'-01',b:new Date(Date.UTC(year,month,0)).toISOString().slice(0,10)};
