@@ -904,6 +904,7 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
  #dashboard .tabs .btn{flex:1 1 130px;white-space:normal;text-align:center;padding-inline:9px}
  #dashboard #bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:14px}
  #dashboard #bar .field{grid-column:span 3}
+ #dashboard #bar .shift-month-field{grid-column:1/-1}
  #dashboard #bar .btn:not(#mobile-filter-toggle){grid-column:span 2;min-width:0;padding-inline:4px;white-space:normal;line-height:1.2}
  #dashboard #mobile-filter-toggle{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding-inline:10px;font-weight:700}
  #mobile-filter-toggle .filter-chevron{transition:transform .15s}
@@ -1813,7 +1814,7 @@ else log.push(`${n}: aba não reconhecida, ignorada.`)}
 } 
 const result=await save({id:crypto.randomUUID(),payload:{t:new Date().toLocaleString('pt-BR'),a:files.map(f=>f.name).join(', '),l:log.join(' | ')}});
 if(!result)throw new Error('Falha na sincronização');
-setRange(true);
+setRange();
 return [...log,result.gravados+' registros gravados ou atualizados no Supabase.',(Number(result.identicos)+identical)+' registros idênticos ignorados.'];}
 
 /* ---------- produção da Refinaria ---------- */
@@ -2265,16 +2266,24 @@ function syncOverviewPeriod(){
  picker.value=overviewMonths[AREA];
 }
 $('#overview-month').onchange=event=>{overviewMonths[AREA]=event.target.value;render()};
+const isShiftView=()=>['t1','t2','t3'].includes(M);
+let panelRange={a:'',b:''},shiftPeriod={};
+function monthDateRange(value){
+ const [year,month]=value.split('-').map(Number);
+ return {a:value+'-01',b:value+'-'+new Date(year,month,0).getDate()};
+}
 function R(){
+ if(isShiftView())return shiftPeriod.range||monthDateRange(shiftPeriod.month||currentMonth());
  const overviewMonth=overviewMonths[AREA];
- if(hasMonthlyOverview()&&overviewMonth){
-  const [year,month]=overviewMonth.split('-').map(Number);
-  return {a:overviewMonth+'-01',b:new Date(Date.UTC(year,month,0)).toISOString().slice(0,10)};
- }
- return {a:$('#d1')?$('#d1').value:'0000',b:$('#d2')?$('#d2').value:'9999'};
+ if(hasMonthlyOverview()&&overviewMonth)return monthDateRange(overviewMonth);
+ return panelRange;
 }
 const dataDates=()=>[...DB.prod.map(x=>x.d),...DB.falhas.map(x=>x.d)].sort();
-function setRange(all,a,b){const ds=dataDates();bar();$('#d1').value=a||ds[0]||'';$('#d2').value=b||ds[ds.length-1]||'';}
+function dataRange(){
+ const dates=dataDates();
+ return {a:dates[0]||'',b:dates[dates.length-1]||''};
+}
+function setRange(){panelRange=dataRange()}
 function calc(){const {a,b}=R(),P=DB.prod.filter(x=>x.d>=a&&x.d<=b),F=DB.falhas.filter(x=>x.d>=a&&x.d<=b),pd={};
 P.filter(x=>AREA==='refinaria'?refStage(x):x.n==203).forEach(x=>{const o=pd[x.d]=pd[x.d]||{1:null,2:null,3:null,sum:0};o[x.t]=(o[x.t]||0)+x.q;o.sum+=x.q});
 const dias=Object.keys(pd).sort(),fech=dias.filter(d=>[1,2,3].every(t=>pd[d][t]!=null)),tt={1:0,2:0,3:0},nd={1:0,2:0,3:0};
@@ -2762,7 +2771,7 @@ function aCfg(){document.querySelectorAll('input[data-k]').forEach(i=>i.onchange
 
 /* ---------- custos por setor e mês ---------- */
 let COST_MONTH;
-const currentCostMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const currentMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const brl=value=>value==null?'–':money.format(value);
 const costQuantity=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:4});
@@ -3336,19 +3345,50 @@ function aCostManagement(){
 
 /* ---------- shell ---------- */
 function bar(){
- const a=$('#d1')?.value||'',b=$('#d2')?.value||'';
- const expanded=$('#mobile-filter-toggle')?.getAttribute('aria-expanded')==='true';
- $('#bar').dataset.collapsed=String(!expanded);
- $('#bar').innerHTML=`<button class="btn" id="mobile-filter-toggle" type="button" aria-expanded="${expanded}" aria-controls="d1 d2 q7 qm qa">Filtrar período <span class="filter-chevron" aria-hidden="true">⌄</span></button><div class="field"><label for="d1">Data inicial</label><input type="date" id="d1" value="${a}"></div><div class="field"><label for="d2">Data final</label><input type="date" id="d2" value="${b}"></div><button class="btn" id="q7">Última semana</button><button class="btn" id="qm">Mês</button><button class="btn" id="qa">Limpar filtros</button><span class="hint">Filtros aplicados a todos os módulos</span>`;
- const toggle=$('#mobile-filter-toggle');
- toggle.onclick=()=>{
-  const next=toggle.getAttribute('aria-expanded')!=='true';
-  toggle.setAttribute('aria-expanded',String(next));
-  $('#bar').dataset.collapsed=String(!next);
- };
-$('#d1').onchange=$('#d2').onchange=render;const ds=dataDates(),l=ds[ds.length-1];
-$('#q7').onclick=()=>{if(l){const x=new Date(l+'T12:00:00Z');x.setUTCDate(x.getUTCDate()-6);$('#d1').value=x.toISOString().slice(0,10);$('#d2').value=l;render()}};
-$('#qm').onclick=()=>{if(l){$('#d1').value=l.slice(0,8)+'01';$('#d2').value=l;render()}};$('#qa').onclick=()=>{if(l){$('#d1').value=ds[0];$('#d2').value=l;render()}}}
+ const shift=isShiftView(),toolbar=$('#bar'),view=shift?'shift':'panel';
+ if(toolbar.dataset.view!==view){
+  toolbar.dataset.view=view;
+  const expanded=$('#mobile-filter-toggle')?.getAttribute('aria-expanded')==='true';
+  toolbar.dataset.collapsed=String(!expanded);
+  const monthField=shift?'<div class="field shift-month-field"><label for="shift-month">Mês de referência</label><input type="month" id="shift-month"></div>':'';
+  toolbar.innerHTML=`<button class="btn" id="mobile-filter-toggle" type="button" aria-expanded="${expanded}" aria-controls="${shift?'shift-month ':''}d1 d2 q7 qm qa">Filtrar período <span class="filter-chevron" aria-hidden="true">⌄</span></button>${monthField}<div class="field"><label for="d1">Data inicial</label><input type="date" id="d1"></div><div class="field"><label for="d2">Data final</label><input type="date" id="d2"></div><button class="btn" id="q7">Última semana</button><button class="btn" id="qm">${shift?'Mês atual':'Mês'}</button><button class="btn" id="qa">Limpar filtros</button><span class="hint">${shift?'Filtros aplicados aos três turnos':'Filtros aplicados aos demais módulos'}</span>`;
+  const toggle=$('#mobile-filter-toggle');
+  toggle.onclick=()=>{
+   const next=toggle.getAttribute('aria-expanded')!=='true';
+   toggle.setAttribute('aria-expanded',String(next));
+   toolbar.dataset.collapsed=String(!next);
+  };
+  const applyRange=range=>{if(shift)shiftPeriod={range};else panelRange=range;render()};
+  $('#d1').onchange=$('#d2').onchange=()=>applyRange({a:$('#d1').value,b:$('#d2').value});
+  if(shift)$('#shift-month').onchange=event=>{
+   const month=event.target.value;
+   if(month&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){bar();return}
+   shiftPeriod={month};render();
+  };
+  $('#q7').onclick=()=>{
+   const {b:last}=dataRange();
+   if(!last)return;
+   const start=new Date(last+'T12:00:00Z');start.setUTCDate(start.getUTCDate()-6);
+   applyRange({a:start.toISOString().slice(0,10),b:last});
+  };
+  $('#qm').onclick=()=>{
+   if(shift){shiftPeriod={};render();return}
+   const {b:last}=dataRange();
+   if(last)applyRange({a:last.slice(0,8)+'01',b:last});
+  };
+  $('#qa').onclick=()=>applyRange(dataRange());
+ }
+ const {a,b}=shift?R():panelRange;
+ if($('#d1').value!==a)$('#d1').value=a;
+ if($('#d2').value!==b)$('#d2').value=b;
+ if(shift){
+  const month=shiftPeriod.range?'':shiftPeriod.month||currentMonth();
+  if($('#shift-month').value!==month)$('#shift-month').value=month;
+ }
+}
+function refreshShiftMonth(){
+ if(AREA&&isShiftView()&&!shiftPeriod.month&&!shiftPeriod.range&&$('#shift-month')?.value!==currentMonth())render(true);
+}
 /* ---------- projeção e qualidade ---------- */
 const dm=d=>String(d).split('-').reverse().join('/');
 let PJM=null;
@@ -3497,12 +3537,13 @@ function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFiel
  if(viewChanged)stopPanelMotion();
  animatedView=view;
  syncOverviewPeriod();
+ bar();
  clearCharts();S=calc();const TT={'custos-gestao':'Gestão de custos · '+AREAS[AREA].name,gestao:'Gestão de pessoas · '+AREAS[AREA].name,escala:'Escala e planejamento',visao:'Visão geral da operação',prod:'Produção e turnos',t1:'Desempenho do Turno A',t2:'Desempenho do Turno B',t3:'Desempenho do Turno C',ins:'Consumo e perdas',fal:'Paradas e falhas',ord:AREA==='refinaria'?'Meta de produção':'Ordem de produção',rel:'Relatório',proj:'Projeção de fechamento do mês',qual:'Qualidade dos dados',custos:'Análise de custos',imp:'Dados e importação',cfg:'Configurações'};
 const sectorMenu=AREA==='refinaria'?MENU.map(([group,items])=>[group,items.map(([key,label])=>[key,key==='ord'?'Meta de produção':label])]):MENU;
 $('#nav').innerHTML=sectorMenu.filter(([group])=>group!=='Gestão'||canOpenLeadership()).map(([group,items])=>`<div class="nav-group"><div class="navlabel">${group}</div>
 ${items.filter(([key])=>!['cfg','custos-gestao'].includes(key)||isManagement()).map(([key,label])=>`<button type="button" data-m="${key}" ${key===M?'class="on" aria-current="page"':''}><span class="ico" aria-hidden="true">${menuIcons[key]||menuIcons.ord}</span>${label}</button>`).join('')}</div>`).join('');
 $('#mobile-module-title').textContent=sectorMenu.flatMap(([,items])=>items).find(([key])=>key===M)?.[1]||'Visão geral';
-$('#pt').textContent=TT[M];{const r=R(),f=x=>x.split('-').reverse().join('/');$('#pp').textContent=M==='gestao'?'Conversas, avisos e reuniões da liderança':M==='escala'?'Escala mensal, férias e agendamentos':M==='custos'?'Custos operacionais por mês':M==='custos-gestao'?'Insumos, energia e relatórios gerenciais':S.dias.length?`Período de ${f(r.a)} a ${f(r.b)}, ${S.dias.length} dias com produção`:'Importe a planilha para começar';}
+$('#pt').textContent=TT[M];{const r=R(),f=x=>x.split('-').reverse().join('/');$('#pp').textContent=M==='gestao'?'Conversas, avisos e reuniões da liderança':M==='escala'?'Escala mensal, férias e agendamentos':M==='custos'?'Custos operacionais por mês':M==='custos-gestao'?'Insumos, energia e relatórios gerenciais':(S.dias.length||isShiftView())&&r.a&&r.b?`Período de ${f(r.a)} a ${f(r.b)}, ${S.dias.length} dias com produção`:'Importe a planilha para começar';}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{M=b.dataset.m;setModuleMenu(false);render();scrollTo(0,0);$('#pt').focus({preventScroll:true})});
 let V={gestao:[vPlanning,aPlanning],escala:[vPlanning,aPlanning],visao:[vVisao,aVisao],prod:[vProd,aProd],t1:[()=>vTurno(1),()=>aTurno(1)],t2:[()=>vTurno(2),()=>aTurno(2)],t3:[()=>vTurno(3),()=>aTurno(3)],ins:[vIns,aIns],fal:[vFal,aFal],ord:[vOrd,aOrd],rel:[vRel,aRel],proj:[vProj,aProj],qual:[vQual,aQual],imp:[vImp,aImp],custos:[vCustos,aCustos],'custos-gestao':[vCostManagement,aCostManagement],cfg:[vSettings,aSettings]}[M];
 if(AREA==='refinaria'){
@@ -3573,7 +3614,7 @@ async function openArea(key,module='visao'){
   return;
  }finally{syncBusy=false}
  status.textContent='';
- M=module;SEL=null;RK='min';INCP=false;FT='res';PS=null;PL=[];FMQ='';PJM=null;COST_MONTH=currentCostMonth();REPON=false;RC=[];
+ M=module;SEL=null;RK='min';INCP=false;FT='res';PS=null;PL=[];FMQ='';PJM=null;COST_MONTH=currentMonth();REPON=false;RC=[];shiftPeriod={};
  $('#area-brand').textContent=AREAS[key].name.toUpperCase()+' • COAMO';
  $('#area-heading').textContent=AREAS[key].heading;document.title=areaTitle();
  $('#home').hidden=true;window.dispatchEvent(new Event('coamo:sector-open'));$('.side').hidden=false;$('#dashboard').hidden=false;document.body.classList.remove('home');
@@ -3814,7 +3855,9 @@ function refreshInBackground(){
  $('#account-control')?.dispatchEvent(new Event('coamo:background-refresh'));
 }
 setInterval(refreshInBackground,5000);
+setInterval(refreshShiftMonth,60000);
 document.addEventListener('visibilitychange',refreshInBackground);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshShiftMonth()});
 profilePassword.onsubmit=async event=>{
  event.preventDefault();
  const profile=accessProfile;
