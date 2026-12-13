@@ -992,11 +992,12 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
   background:#e6f0ea;color:#315447;font-size:.72rem;letter-spacing:.025em
  }
  #dashboard #quality-turn-comparison th:first-child{width:44%}
- #dashboard #quality-pending-list th:nth-child(1){width:13%}
- #dashboard #quality-pending-list th:nth-child(2){width:9%}
- #dashboard #quality-pending-list th:nth-child(3){width:9%}
- #dashboard #quality-pending-list th:nth-child(4){width:16%}
- #dashboard #quality-pending-list th:nth-child(6){width:25%}
+ #dashboard #quality-pending-list th:nth-child(1){width:9%}
+ #dashboard #quality-pending-list th:nth-child(2){width:8%}
+ #dashboard #quality-pending-list th:nth-child(3){width:7%}
+ #dashboard #quality-pending-list th:nth-child(4){width:13%}
+ #dashboard #quality-pending-list th:nth-child(5){width:18%}
+ #dashboard #quality-pending-list th:nth-child(7){width:23%}
  #dashboard #quality-pending-list :is(th,td):nth-child(2),
  #dashboard #quality-pending-list :is(th,td):nth-child(3){text-align:center}
  #dashboard #quality-pending-list tr:nth-child(even)>td{background:#f0f7f2}
@@ -1906,9 +1907,15 @@ if(k.includes('ordem')&&AREA==='refinaria'){log.push(n+': aba ignorada. A Refina
 if(k.includes('ordem')&&!isManagement()){log.push(n+': só gestores podem importar ordens.');continue}
 if(k.includes('ordem')){let c=0,bad=0,dmin='',dmax='';rows.forEach(r=>{const d=dt(r['Data']),q=num(r['Produção']);if(!d||isNaN(q)){bad++;return}if(!dmin||d<dmin)dmin=d;if(!dmax||d>dmax)dmax=d;if(DB.ordem[d]===q){identical++;return}DB.ordem[d]=q;c++});log.push(`${n}: ${c} ordens gravadas, ${bad} linhas inválidas.`+rgd(dmin,dmax))}
 else if(k.includes('relato')){const m=new Map(DB.falhas.map(x=>[x.id,x]));let nw=0,up=0,bad=0,nc=0,dmin='',dmax='';
+const operatorColumn=Object.keys(rows[0]||{}).find(column=>refText(column)==='REGISTRO');
 rows.forEach(r=>{const d=dt(r['DT INICIO']),id=r['RELATO'];if(!d||id==null){bad++;return}if(!dmin||d<dmin)dmin=d;if(!dmax||d>dmax)dmax=d;const t=turnoN(r['TURNO']);
 const o={id:String(id),d,t:isNaN(t)?null:t,fator:r['FATOR CAUSAL']||'SEM CLASSIFICAÇÃO',etapa:r['ETAPA'],eq:r['EQUIPAMENTO'],prob:r['PROBLEMA'],obs:r['OBSERVAÇÃO RELATO'],proc:num(r['QT PERDA PROC'])||0,eqp:num(r['QT PERDA EQUIP'])||0,sit:r['SITUAÇÃO'],ini:r['DT INICIO']instanceof Date?r['DT INICIO'].toISOString():null,pos:r['NOME POSIÇÃO'],sec:r['FATOR CAUSAL SEC.'],comp:pkv(r,/^COMPONENTE/),caus:r['CAUSA'],grau:r['GRAU IMPACTO'],rei:r['REINCIDENTE'],acao:r['AÇÃO CORRETIVA']};
 if(AREA==='refinaria')o.processName=r['PROCESSO'];
+const rawOperator=operatorColumn?r[operatorColumn]:null;
+const operatorName=typeof rawOperator==='string'?clean(rawOperator):'';
+const savedOperator=m.get(o.id)?.operatorName;
+if(/^\p{L}[\p{L}\p{M} .’'-]*$/u.test(operatorName))o.operatorName=operatorName;
+else if(savedOperator)o.operatorName=savedOperator;
 o.nome=[o.fator,o.etapa,o.eq].filter(Boolean).join(' / ');if(clean(o.comp))nc++;if(m.has(o.id)&&samePayload(JSON.parse(JSON.stringify(m.get(o.id))),JSON.parse(JSON.stringify(o)))){identical++;return}m.has(o.id)?up++:nw++;m.set(o.id,o)});DB.falhas=[...m.values()];log.push(`${n}: ${nw} novos, ${up} atualizados, ${bad} inválidos.`+rgd(dmin,dmax)+' Componente preenchido em '+nc+' relatos.')}
 else if(k.includes('prod')){const m=new Map(DB.prod.map(x=>[x.id,x]));let nw=0,up=0,bad=0,ig=0,sv=0,dmin='',dmax='',ex=[];
 rows.forEach((r,ri)=>{const nat=num(r['NATOP']);if(![203,599,603,650].includes(nat)){ig++;return}const d=dt(r['DT.PRODUCAO']),t=turnoN(r['TURNO']),q=num(r['QUANTIDADE']);
@@ -2692,7 +2699,7 @@ const gr=fn=>{const g={};F.forEach(f=>{const k=fn(f),o=g[k]=g[k]||{k,n:0,min:0};
 const gray=['SEM COMPONENTE','NÃO INFORMADO','Sem turno'],bars=L=>{const mx=L.length?Math.max(...L.map(x=>x.min))||1:1;return L.map(x=>`<div style="display:flex;align-items:center;gap:8px;margin:7px 0"><span style="flex:0 0 38%;white-space:normal">${esc(x.k)}</span><div style="flex:1;height:10px;background:var(--hd);border-radius:5px"><div style="width:${x.min/mx*100}%;height:10px;border-radius:5px;background:${gray.includes(x.k)?'var(--na)':'var(--pri)'}"></div></div><span class="mut" style="flex:0 0 27%;text-align:right">${x.n} · ${nf(x.min)} min</span></div>`).join('')||'<p class="mut">Sem registros.</p>'};
 const tl={1:'Turno A',2:'Turno B',3:'Turno C',0:'Sem turno'},R=F.slice().sort((a,b)=>a.d<b.d?1:-1);
 const kp=`<div class="grid">${kpi('Ocorrências',F.length,'relatos de material')}${kpi('Minutos de processo',nf(mn),'no período')}${kpi('Perda estimada',nf(mn*CFG.vel),'caixas (teórica)','','Minutos × velocidade nominal')}${kpi('Das não programadas',nf(mn/np*100,1)+'%','dos minutos não programados')}</div>`+seg('mat',[['res','Resumo'],['rel','Relatos']]);
-if(v==='rel')return kp+`<div class="card"><h3>Relatos de material</h3><div class="bar noprint">${limSel('mat',10)}<span class="mut">${rowsInfo(R,'mat',10)}, do mais recente ao mais antigo</span></div><table><tr><th>Data</th><th>Turno</th><th>Min</th><th>Material</th><th>Fabricante</th><th>Lote</th><th>Nº do relato</th><th>Relato</th></tr>${cut(R,'mat',10).map(f=>`<tr><td>${fd(f.d)}</td><td>${f.t?TN[f.t]:'N/I'}</td><td>${f.proc}</td><td class="rel">${cl(matKey(f))}</td><td class="rel">${cl(MF(txt(f)))}</td><td>${esc(ML(txt(f))||'–')}</td><td>${esc(f.id??'–')}</td><td class="rel">${txt(f)?`<details><summary>Ver</summary>${esc(txt(f))}</details>`:'–'}</td></tr>`).join('')||'<tr><td colspan="8">Sem registros</td></tr>'}</table></div>`;
+if(v==='rel')return kp+`<div class="card"><h3>Relatos de material</h3><div class="bar noprint">${limSel('mat',10)}<span class="mut">${rowsInfo(R,'mat',10)}, do mais recente ao mais antigo</span></div><table><tr><th>Data</th><th>Turno</th><th>Min</th><th>Material</th><th>Fabricante</th><th>Lote</th><th>Nº do relato</th><th>Operador</th><th>Relato</th></tr>${cut(R,'mat',10).map(f=>`<tr><td>${fd(f.d)}</td><td>${f.t?TN[f.t]:'N/I'}</td><td>${f.proc}</td><td class="rel">${cl(matKey(f))}</td><td class="rel">${cl(MF(txt(f)))}</td><td>${esc(ML(txt(f))||'–')}</td><td>${esc(f.id??'–')}</td><td class="rel">${esc(f.operatorName||'Não informado')}</td><td class="rel">${txt(f)?`<details><summary>Ver</summary>${esc(txt(f))}</details>`:'–'}</td></tr>`).join('')||'<tr><td colspan="9">Sem registros</td></tr>'}</table></div>`;
 return kp+`<div class="cols"><div class="card"><h3>Por material (pelo componente do relato)</h3>${bars(gr(f=>matKey(f)))}<p class="mut">O material vem da coluna componente do relato. Relatos sem componente aparecem como SEM COMPONENTE.</p></div>
 <div class="card"><h3>Por fabricante</h3>${bars(gr(f=>MF(txt(f))))}<h3 style="margin-top:14px">Por turno</h3>${bars(gr(f=>tl[f.t||0]))}</div></div>
 <div class="card"><h3>Minutos por dia</h3>${cv('c1',260)}</div>`}
@@ -3508,8 +3515,8 @@ function qualityPendingReports(failures,gaps){
  const missingLabels={turno:'Turno não informado',componente:'Componente do material',detalhe:'Detalhe da ocorrência'};
  const rows=cut(shown,'quality-pending',20).map(({f,g})=>`<tr>
   <td>${fd(f.d)}</td><td>${TN[f.t]||'N/I'}</td><td>${nf(f.proc)}</td>
-  <td>${esc(f.id??'–')}</td><td class="rel">${esc(f.nome)}</td>
-  <td class="rel">${g.map(key=>missingLabels[key]).join(' · ')}</td>
+  <td>${esc(f.id??'–')}</td><td class="rel">${esc(f.operatorName||'Não informado')}</td>
+  <td class="rel">${esc(f.nome)}</td><td class="rel">${g.map(key=>missingLabels[key]).join(' · ')}</td>
  </tr>`);
  const options=[['all','Todos os turnos'],...turns].map(([key,label])=>
   `<option value="${key}"${qualityTurnFilter===key?' selected':''}>${label}</option>`).join('');
@@ -3530,7 +3537,7 @@ function qualityPendingReports(failures,gaps){
    </label>
   </div>
   <p class="mut" id="quality-pending-count" role="status">${rowsInfo(shown,'quality-pending',20)} · ${qualityTurnLabels[qualityTurnFilter]||'Todos os turnos'}</p>
-  <div id="quality-pending-list">${tb(['Data','Turno','Min','Nº do relato','Fator causal','O que falta'],rows,'Nenhum relato com pendência para este filtro.')}</div>
+  <div id="quality-pending-list">${tb(['Data','Turno','Min','Nº do relato','Operador','Fator causal','O que falta'],rows,'Nenhum relato com pendência para este filtro.')}</div>
  </section>`;
 }
 
