@@ -1,6 +1,6 @@
 {
-  "name": "Painel Coamo",
-  "short_name": "Envase",
+  "name": "Painel Gerencial de Envase e Refinaria",
+  "short_name": "Painel Coamo",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
