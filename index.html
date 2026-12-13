@@ -1630,6 +1630,7 @@ for(const sector of Object.keys(AREAS)){
 }
 function normalizeAreaData(area,state){
  const db=state?.DB||emptyData();
+ if(Array.isArray(db.falhas))db.falhas=db.falhas.map(normalizeFailureReport);
  delete db.acoes;
  if(area==='refinaria')return {DB:db,CFG:undefined};
  const {resps,...stored}=state?.CFG||{},cfg={...CFG0,...stored};
@@ -1889,10 +1890,52 @@ function refOrderColumns(sheet){
  return new Map(headers.filter(h=>h!=null).map(h=>[refText(h),h]));
 }
 const stripReportFormatting=value=>value.replace(/[\u200b-\u200d\u2060\ufeff]/g,'');
-function reportDay(value){
- if(!(value instanceof Date))return dt(value);
- if(!Number.isFinite(value.getTime()))return null;
- return [value.getFullYear(),value.getMonth()+1,value.getDate()].map((part,index)=>String(part).padStart(index===0?4:2,'0')).join('-');
+const reportDayStartsAt=5;
+const reportPlantClock=new Intl.DateTimeFormat('en-CA',{
+ timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'
+});
+const reportCalendarDate=(year,month,day)=>[
+ String(year).padStart(4,'0'),String(month).padStart(2,'0'),String(day).padStart(2,'0')
+].join('-');
+function reportClockFromInstant(value){
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(value))return null;
+ const instant=new Date(value);
+ if(!Number.isFinite(instant.getTime()))return null;
+ const parts=Object.fromEntries(reportPlantClock.formatToParts(instant).map(({type,value})=>[type,value]));
+ return {day:reportCalendarDate(parts.year,parts.month,parts.day),hour:Number(parts.hour)};
+}
+function reportSourceClock(value,display,date1904){
+ const hasDisplayedTime=/\d{1,2}:\d{2}/.test(display??'');
+ if(value instanceof Date){
+  if(!Number.isFinite(value.getTime()))return {day:null,hour:null};
+  const day=reportCalendarDate(value.getFullYear(),value.getMonth()+1,value.getDate());
+  const hasTime=hasDisplayedTime||value.getHours()||value.getMinutes()||value.getSeconds()||value.getMilliseconds();
+  return {day,hour:hasTime?value.getHours():null};
+ }
+ const text=String(value??'').trim();
+ if(typeof value==='number'||/^\d{5}(?:\.\d+)?$/.test(text)){
+  const serial=Number(value),parsed=XLSX.SSF.parse_date_code(serial,{date1904});
+  if(!parsed)return {day:null,hour:null};
+  return {day:reportCalendarDate(parsed.y,parsed.m,parsed.d),hour:hasDisplayedTime||!Number.isInteger(serial)?parsed.H:null};
+ }
+ const instantClock=reportClockFromInstant(text);
+ if(instantClock)return instantClock;
+ const time=text.match(/(?:^\d{4}-\d{2}-\d{2}|^\d{1,2}\/\d{1,2}\/\d{4})[ T]+(\d{1,2}):[0-5]\d/i);
+ const hour=time?Number(time[1]):null;
+ return {day:dt(value),hour:hour!==null&&hour<24?hour:null};
+}
+function operationalReportDay(day,hour){
+ if(!day||!Number.isInteger(hour)||hour<0||hour>=reportDayStartsAt)return day;
+ const midnight=Date.parse(day+'T00:00:00Z');
+ return Number.isFinite(midnight)?new Date(midnight-86400000).toISOString().slice(0,10):day;
+}
+function normalizeFailureReport(report){
+ const clock=report.reportCalendarDay
+  ? {day:report.reportCalendarDay,hour:report.reportStartHour}
+  : reportClockFromInstant(report.ini);
+ if(!clock)return report;
+ const day=operationalReportDay(clock.day,clock.hour);
+ return day===report.d?report:{...report,d:day};
 }
 function reportOperatorName(value){
  if(typeof value!=='string')return '';
@@ -1922,14 +1965,29 @@ else if(k.includes('relato')){
  const reports=new Map(DB.falhas.map(row=>[row.id,row]));
  const openedByInAA=refText(stripReportFormatting(String(sheet.AA1?.v??'')))==='FEITO POR';
  const openedByColumn=headers.get('FEITO POR');
+ const startedAtHeader=headers.get('DT INICIO');
+ const date1904=Boolean(wb.Workbook?.WBProps?.date1904);
+ const range=sheet['!ref']?XLSX.utils.decode_range(sheet['!ref']):null;
+ let startColumn=-1;
+ if(range){
+  for(let column=range.s.c;column<=range.e.c;column++){
+   const address=XLSX.utils.encode_cell({r:range.s.r,c:column});
+   if(refText(stripReportFormatting(String(sheet[address]?.v??'')))==='DT INICIO'){
+    startColumn=column;
+    break;
+   }
+  }
+ }
  let created=0,updated=0,invalid=0,withComponent=0,withOperator=0,firstDay='',lastDay='';
  for(const r of rows){
-  const startedAt=r[headers.get('DT INICIO')];
-  const d=reportDay(startedAt),id=r[headers.get('RELATO')],t=turnoN(r['TURNO']);
+  const startedAt=r[startedAtHeader];
+  const startCell=startedAtHeader&&startColumn>=0?sheet[XLSX.utils.encode_cell({r:r.__rowNum__,c:startColumn})]:null;
+  const clock=reportSourceClock(startedAt,startCell?.w,date1904);
+  const d=operationalReportDay(clock.day,clock.hour),id=r[headers.get('RELATO')],t=turnoN(r['TURNO']);
   if(!d||id==null){invalid++;continue}
   if(!firstDay||d<firstDay)firstDay=d;
   if(!lastDay||d>lastDay)lastDay=d;
-  const o={id:String(id),d,t:isNaN(t)?null:t,fator:r['FATOR CAUSAL']||'SEM CLASSIFICAÇÃO',etapa:r['ETAPA'],eq:r['EQUIPAMENTO'],prob:r['PROBLEMA'],obs:r['OBSERVAÇÃO RELATO'],proc:num(r['QT PERDA PROC'])||0,eqp:num(r['QT PERDA EQUIP'])||0,sit:r['SITUAÇÃO'],ini:startedAt instanceof Date?startedAt.toISOString():null,pos:r['NOME POSIÇÃO'],sec:r['FATOR CAUSAL SEC.'],comp:pkv(r,/^COMPONENTE/),caus:r['CAUSA'],grau:r['GRAU IMPACTO'],rei:r['REINCIDENTE'],acao:r['AÇÃO CORRETIVA']};
+  const o={id:String(id),d,reportCalendarDay:clock.day,reportStartHour:clock.hour,t:isNaN(t)?null:t,fator:r['FATOR CAUSAL']||'SEM CLASSIFICAÇÃO',etapa:r['ETAPA'],eq:r['EQUIPAMENTO'],prob:r['PROBLEMA'],obs:r['OBSERVAÇÃO RELATO'],proc:num(r['QT PERDA PROC'])||0,eqp:num(r['QT PERDA EQUIP'])||0,sit:r['SITUAÇÃO'],ini:startedAt instanceof Date?startedAt.toISOString():null,pos:r['NOME POSIÇÃO'],sec:r['FATOR CAUSAL SEC.'],comp:pkv(r,/^COMPONENTE/),caus:r['CAUSA'],grau:r['GRAU IMPACTO'],rei:r['REINCIDENTE'],acao:r['AÇÃO CORRETIVA']};
   if(AREA==='refinaria')o.processName=r['PROCESSO'];
   const rawOperator=openedByInAA
    ? sheet['AA'+(r.__rowNum__+1)]?.v
@@ -2865,7 +2923,7 @@ function aImp(){
   for(const key of ['prod','falhas']){
    if(incoming[key].some(row=>!row||typeof row!=='object'||row.id==null||!String(row.id).trim()))throw new Error();
    const merged=new Map(DB[key].map(row=>[String(row.id),row]));
-   incoming[key].forEach(row=>merged.set(String(row.id),row));
+   incoming[key].forEach(row=>merged.set(String(row.id),key==='falhas'?normalizeFailureReport(row):row));
    DB[key]=[...merged.values()];
   }
   const validDay=day=>/^\d{4}-\d{2}-\d{2}$/.test(day);
