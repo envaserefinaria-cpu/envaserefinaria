@@ -513,11 +513,13 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
   #home.coamo-test-theme .home-options button:hover{transform:none;translate:0 -2px}
  }
  #home.coamo-test-theme .home-options button:active{translate:0 1px}
- @media(max-width:720px){
-  .side .nav-toggle[aria-expanded=true]+#nav{animation:coamo-menu-in 190ms var(--motion-ease) both}
- }
- @keyframes coamo-menu-in{from{opacity:.5;translate:0 -5px}to{opacity:1;translate:0 0}}
 }
+@media screen and (max-width:720px){
+ :root[data-panel-motion="on"] .side .nav-toggle[aria-expanded=true]+#nav{
+  animation:coamo-menu-in 300ms var(--motion-ease) both
+ }
+}
+@keyframes coamo-menu-in{from{opacity:.5;translate:0 -7px}to{opacity:1;translate:0 0}}
 @media print{.side nav{animation:none!important}}
 
 @media screen and (max-width:720px){
@@ -599,14 +601,17 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
  #dashboard :is(.overview-lead .kpi:first-child,.overview-stage:first-child) .kpi-trend{color:#b8ebcd}
  #dashboard .kpi-trend polyline{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 }
-@media screen and (prefers-reduced-motion:no-preference){
- #dashboard .kpi-trend polyline{stroke-dasharray:100;animation:panel-trend-in 500ms ease-out 500ms both}
- #dashboard .cv canvas.panel-chart-pending{opacity:0}
- #dashboard .cv canvas.panel-chart-motion{animation:panel-chart-in 700ms cubic-bezier(.24,.74,.24,1) both}
+@media screen{
+ :root[data-panel-motion="on"] #dashboard.panel-view-motion .kpi-trend polyline{
+  stroke-dasharray:100;animation:panel-trend-in 650ms cubic-bezier(.2,0,0,1) both
+ }
+ :root[data-panel-motion="on"] #dashboard .cv canvas.panel-chart-motion{
+  animation:panel-chart-in 640ms cubic-bezier(.24,.74,.24,1) both
+ }
 }
 @media print{.kpi-trend{width:100%;height:25px}.kpi-trend polyline{fill:none;stroke:#17674d;stroke-width:2}}
 @keyframes panel-trend-in{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
-@keyframes panel-chart-in{from{clip-path:inset(100% 0 0);opacity:.62}to{clip-path:inset(0);opacity:1}}
+@keyframes panel-chart-in{from{clip-path:inset(36% 0 0);opacity:.56}to{clip-path:inset(0);opacity:1}}
 @media screen{
  #coamo-access #access-dock{position:static;display:block;height:auto;min-height:0;margin:16px 0 0}
  #coamo-access #access-submit{position:static;transform:none;width:100%;min-height:44px}
@@ -1059,6 +1064,14 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
 <dialog id="profile-dialog" class="profile-dialog noprint" aria-labelledby="profile-title">
  <header><h2 id="profile-title" tabindex="-1">Minha conta</h2><form method="dialog"><button class="btn">Fechar</button></form></header>
  <div class="profile-identity"><span class="profile-avatar" data-profile-avatar aria-hidden="true"></span><div><strong class="profile-name" data-profile-name></strong><p id="profile-email" class="mut"></p></div></div>
+ <label for="profile-motion">Animações do painel
+  <select id="profile-motion" aria-describedby="profile-motion-help">
+   <option value="system">Seguir o aparelho</option>
+   <option value="on">Sempre ativadas</option>
+   <option value="off">Desativadas</option>
+  </select>
+ </label>
+ <p id="profile-motion-help" class="mut">A preferência fica salva neste navegador.</p>
  <details id="profile-password"><summary>Alterar senha</summary>
   <form id="profile-password-form">
    <label>Senha atual<input type="password" name="current" autocomplete="current-password" required></label>
@@ -1147,19 +1160,38 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
 /* ---------- movimento compartilhado ---------- */
 const prefersReducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const panelMotion=new Set();
+const motionSelect=document.getElementById('profile-motion');
+const panelMotionKey='coamo-panel-motion';
+try{
+ const saved=localStorage.getItem(panelMotionKey);
+ if(saved==='on'||saved==='off')motionSelect.value=saved;
+}catch{}
+function canAnimatePanel(){
+ return document.documentElement.dataset.panelMotion==='on'&&!matchMedia('print').matches;
+}
+function updatePanelMotionPreference(){
+ const enabled=motionSelect.value==='on'||(motionSelect.value==='system'&&!prefersReducedMotion.matches);
+ document.documentElement.dataset.panelMotion=enabled?'on':'off';
+ if(!enabled)stopPanelMotion();
+}
+motionSelect.addEventListener('change',()=>{
+ try{localStorage.setItem(panelMotionKey,motionSelect.value)}catch{}
+ updatePanelMotionPreference();
+});
 function stopPanelMotion(){
  for(const motion of panelMotion)motion.cancel();
  panelMotion.clear();
 }
 function animatePanel(element,{duration=240,distance=8,delay=0,opacity=.52}={}){
- if(!element?.animate||prefersReducedMotion.matches||matchMedia('print').matches)return;
+ if(!element?.animate||!canAnimatePanel())return;
  const motion=element.animate([{opacity,translate:'0 '+distance+'px'},{opacity:1,translate:'0 0'}],{
   duration,delay,fill:'backwards',easing:'cubic-bezier(.2,0,0,1)'
  });
  panelMotion.add(motion);
  motion.onfinish=motion.oncancel=()=>panelMotion.delete(motion);
 }
-prefersReducedMotion.addEventListener('change',event=>{if(event.matches)stopPanelMotion()});
+updatePanelMotionPreference();
+prefersReducedMotion.addEventListener('change',updatePanelMotionPreference);
 window.addEventListener('beforeprint',stopPanelMotion);
 /* ---------- autenticação do painel ---------- */
 let accessProfile=null;
@@ -2296,27 +2328,8 @@ const sum=(a,k)=>a.reduce((s,x)=>s+(x[k]||0),0);
 const grp=F=>{const g={};F.forEach(f=>{const o=g[f.nome]=g[f.nome]||{nome:f.nome,n:0,min:0,l:[]};o.n++;o.min+=f.proc;o.l.push(f)});return Object.values(g)};
 const kpi=(l,v,s,c,tip)=>`<div class="kpi ${c&&c.trim()||''}" title="${esc(tip||'')}"><div class="kpihead">${l}</div><strong>${v}</strong><small>${s||''}</small></div>`;
 let animatedView=null;
-const pendingChartAnimations=new Map();
-const chartAnimationTimers=new Set();
 function revealChart(canvas){
- const pending=pendingChartAnimations.get(canvas);
- pendingChartAnimations.delete(canvas);
- if(!pending||!canvas.isConnected)return;
- if(prefersReducedMotion.matches||matchMedia('print').matches){
-  canvas.classList.remove('panel-chart-pending');
-  return;
- }
- const {chart,animation}=pending;
- const timer=setTimeout(()=>{
-  chartAnimationTimers.delete(timer);
-  canvas.classList.remove('panel-chart-pending');
-  if(!canvas.isConnected||prefersReducedMotion.matches||matchMedia('print').matches)return;
-  canvas.classList.add('panel-chart-motion');
-  chart.reset();
-  chart.config.options.animation=animation;
-  chart.update('default');
- },500);
- chartAnimationTimers.add(timer);
+ if(canvas.isConnected&&canAnimatePanel())canvas.classList.add('panel-chart-motion');
 }
 const chartObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
  for(const entry of entries){
@@ -2327,9 +2340,6 @@ const chartObserver=typeof IntersectionObserver==='function'?new IntersectionObs
 },{threshold:0.05}):null;
 function clearCharts(){
  chartObserver?.disconnect();
- pendingChartAnimations.clear();
- for(const timer of chartAnimationTimers)clearTimeout(timer);
- chartAnimationTimers.clear();
  CH.forEach(chart=>chart.destroy());
  CH=[];
 }
@@ -2337,7 +2347,7 @@ let suppressChartMotion=false;
 const ch=(id,type,data,opt)=>{
  const canvas=document.getElementById(id);
  if(!canvas||!window.Chart)return;
- const {animation={duration:700,easing:'easeOutCubic'},...overrides}=opt||{};
+ const {animation,...overrides}=opt||{};
  const options={
   responsive:true,
   maintainAspectRatio:false,
@@ -2352,9 +2362,7 @@ const ch=(id,type,data,opt)=>{
  const chart=new Chart(canvas,{type,data,options});
  CH.push(chart);
  if(options.plugins?.refineryValues?.details)showChartValues(canvas,data,options.plugins.refineryValues);
- if(suppressChartMotion||animation===false||prefersReducedMotion.matches||matchMedia('print').matches)return;
- canvas.classList.add('panel-chart-pending');
- pendingChartAnimations.set(canvas,{chart,animation});
+ if(suppressChartMotion||animation===false||!canAnimatePanel())return;
  if(chartObserver)chartObserver.observe(canvas);else revealChart(canvas);
 };
 const cv=(id,h)=>`<div class="cv"${h?` style="height:${h}px"`:''}><canvas id="${id}"></canvas></div>`;
@@ -3557,15 +3565,13 @@ if(AREA==='refinaria'){
  V=productionViews[M]||V;
 }
 document.body.classList.toggle('rpt',M==='rel'&&REPON);$('#bar').hidden=hasMonthlyOverview()||['custos','custos-gestao','escala'].includes(M);if(M==='rel'&&REPON)pgStyle();else document.getElementById('pgs')?.remove();$('#v').innerHTML=V[0]();
+ $('#dashboard').classList.toggle('panel-view-motion',!quiet);
  suppressChartMotion=quiet;
  try{V[1]()}finally{suppressChartMotion=false}
  bindSeg();
- if(viewChanged){
-  animatePanel($('#pt'),{duration:220,distance:5});
-  animatePanel($('#v'),{duration:280,distance:9,opacity:.68});
-  $('#v').querySelectorAll('.kpi').forEach((item,index)=>{
-   if(index<4)animatePanel(item,{duration:240,distance:5,delay:index*28,opacity:.68});
-  });
+ if(viewChanged&&!quiet){
+  animatePanel($('#pt'),{duration:420,distance:8,opacity:.65});
+  animatePanel($('#v'),{duration:500,distance:14,opacity:.58});
  }
 }
 if(window.Chart){Chart.defaults.color=css('--mut');Chart.defaults.font.size=innerWidth<720?10:12;}let printCharts=[];
@@ -3638,9 +3644,9 @@ function showHome(){
 }
 function animateHome(){
  if(!accessProfile||$('#home').hidden)return;
- animatePanel($('.home-panel'),{duration:320,distance:12});
+ animatePanel($('.home-panel'),{duration:480,distance:15,opacity:.64});
  [...document.querySelectorAll('.home-options button:not([hidden])')].forEach((button,index)=>{
-  animatePanel(button,{duration:260,distance:8,delay:70+index*45});
+  animatePanel(button,{duration:400,distance:9,delay:65+index*65,opacity:.76});
  });
 }
 window.addEventListener('coamo:home-revealed',animateHome);
