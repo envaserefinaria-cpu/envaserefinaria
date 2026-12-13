@@ -1888,6 +1888,19 @@ function refOrderColumns(sheet){
  const [headers=[]]=XLSX.utils.sheet_to_json(sheet,{header:1,defval:null,range:0});
  return new Map(headers.filter(h=>h!=null).map(h=>[refText(h),h]));
 }
+const stripReportFormatting=value=>value.replace(/[\u200b-\u200d\u2060\ufeff]/g,'');
+function reportDay(value){
+ if(!(value instanceof Date))return dt(value);
+ if(!Number.isFinite(value.getTime()))return null;
+ return [value.getFullYear(),value.getMonth()+1,value.getDate()].map((part,index)=>String(part).padStart(index===0?4:2,'0')).join('-');
+}
+function reportOperatorName(value){
+ if(typeof value!=='string')return '';
+ const name=clean(stripReportFormatting(value))
+  .replace(/^(?:\(\d+\)|\d+)\s*[-–—:]\s*/,'')
+  .replace(/\s+\(\d+\)$/,'').trim();
+ return /^\p{L}[\p{L}\p{M} .’'-]*$/u.test(name)?name:'';
+}
 async function imp(files){const log=[];let identical=0;
 for(const f of files){let wb;try{
  wb=/\.csv$/i.test(f.name)?XLSX.read(await f.text(),{type:'string',raw:true}):XLSX.read(await f.arrayBuffer(),{cellDates:true});
@@ -1897,29 +1910,52 @@ if(AREA==='envase'&&wb.SheetNames.some(name=>refText(name).includes('ORDEM')&&RE
 }
 for(const n of wb.SheetNames){const sheet=wb.Sheets[n],rows=XLSX.utils.sheet_to_json(sheet,{defval:null});
 let k=n.toLowerCase();
-if(/\.csv$/i.test(f.name)){
- const headers=rows[0]||{};
- if(Object.hasOwn(headers,'NATOP'))k='producao (prod)';
- else if(Object.hasOwn(headers,'RELATO'))k='relato';
- else if(Object.keys(headers).some(header=>refText(header)==='DATA'))k='ordem';
-}
+const headers=new Map(Object.keys(rows[0]||{}).map(column=>[refText(stripReportFormatting(column)),column]));
+const csv=/\.csv$/i.test(f.name);
+if(csv&&headers.has('NATOP'))k='producao (prod)';
+else if(headers.has('RELATO')&&(csv||headers.has('DT INICIO')))k='relato';
+else if(csv&&headers.has('DATA'))k='ordem';
 if(k.includes('ordem')&&AREA==='refinaria'){log.push(n+': aba ignorada. A Refinaria usa a meta fixa por processo.');continue}
 if(k.includes('ordem')&&!isManagement()){log.push(n+': só gestores podem importar ordens.');continue}
 if(k.includes('ordem')){let c=0,bad=0,dmin='',dmax='';rows.forEach(r=>{const d=dt(r['Data']),q=num(r['Produção']);if(!d||isNaN(q)){bad++;return}if(!dmin||d<dmin)dmin=d;if(!dmax||d>dmax)dmax=d;if(DB.ordem[d]===q){identical++;return}DB.ordem[d]=q;c++});log.push(`${n}: ${c} ordens gravadas, ${bad} linhas inválidas.`+rgd(dmin,dmax))}
-else if(k.includes('relato')){const m=new Map(DB.falhas.map(x=>[x.id,x]));let nw=0,up=0,bad=0,nc=0,dmin='',dmax='';
-const openedByInAA=refText(sheet.AA1?.v)==='FEITO POR';
-const openedByColumn=Object.keys(rows[0]||{}).find(column=>refText(column)==='FEITO POR');
-rows.forEach(r=>{const d=dt(r['DT INICIO']),id=r['RELATO'];if(!d||id==null){bad++;return}if(!dmin||d<dmin)dmin=d;if(!dmax||d>dmax)dmax=d;const t=turnoN(r['TURNO']);
-const o={id:String(id),d,t:isNaN(t)?null:t,fator:r['FATOR CAUSAL']||'SEM CLASSIFICAÇÃO',etapa:r['ETAPA'],eq:r['EQUIPAMENTO'],prob:r['PROBLEMA'],obs:r['OBSERVAÇÃO RELATO'],proc:num(r['QT PERDA PROC'])||0,eqp:num(r['QT PERDA EQUIP'])||0,sit:r['SITUAÇÃO'],ini:r['DT INICIO']instanceof Date?r['DT INICIO'].toISOString():null,pos:r['NOME POSIÇÃO'],sec:r['FATOR CAUSAL SEC.'],comp:pkv(r,/^COMPONENTE/),caus:r['CAUSA'],grau:r['GRAU IMPACTO'],rei:r['REINCIDENTE'],acao:r['AÇÃO CORRETIVA']};
-if(AREA==='refinaria')o.processName=r['PROCESSO'];
-const rawOperator=openedByInAA
- ? sheet['AA'+(r.__rowNum__+1)]?.v
- : openedByColumn?r[openedByColumn]:null;
-const openedByName=typeof rawOperator==='string'?clean(rawOperator):'';
-const savedOperator=m.get(o.id)?.openedByName;
-if(/^\p{L}[\p{L}\p{M} .’'-]*$/u.test(openedByName))o.openedByName=openedByName;
-else if(savedOperator)o.openedByName=savedOperator;
-o.nome=[o.fator,o.etapa,o.eq].filter(Boolean).join(' / ');if(clean(o.comp))nc++;if(m.has(o.id)&&samePayload(JSON.parse(JSON.stringify(m.get(o.id))),JSON.parse(JSON.stringify(o)))){identical++;return}m.has(o.id)?up++:nw++;m.set(o.id,o)});DB.falhas=[...m.values()];log.push(`${n}: ${nw} novos, ${up} atualizados, ${bad} inválidos.`+rgd(dmin,dmax)+' Componente preenchido em '+nc+' relatos.')}
+else if(k.includes('relato')){
+ const reports=new Map(DB.falhas.map(row=>[row.id,row]));
+ const openedByInAA=refText(stripReportFormatting(String(sheet.AA1?.v??'')))==='FEITO POR';
+ const openedByColumn=headers.get('FEITO POR');
+ let created=0,updated=0,invalid=0,withComponent=0,withOperator=0,firstDay='',lastDay='';
+ for(const r of rows){
+  const startedAt=r[headers.get('DT INICIO')];
+  const d=reportDay(startedAt),id=r[headers.get('RELATO')],t=turnoN(r['TURNO']);
+  if(!d||id==null){invalid++;continue}
+  if(!firstDay||d<firstDay)firstDay=d;
+  if(!lastDay||d>lastDay)lastDay=d;
+  const o={id:String(id),d,t:isNaN(t)?null:t,fator:r['FATOR CAUSAL']||'SEM CLASSIFICAÇÃO',etapa:r['ETAPA'],eq:r['EQUIPAMENTO'],prob:r['PROBLEMA'],obs:r['OBSERVAÇÃO RELATO'],proc:num(r['QT PERDA PROC'])||0,eqp:num(r['QT PERDA EQUIP'])||0,sit:r['SITUAÇÃO'],ini:startedAt instanceof Date?startedAt.toISOString():null,pos:r['NOME POSIÇÃO'],sec:r['FATOR CAUSAL SEC.'],comp:pkv(r,/^COMPONENTE/),caus:r['CAUSA'],grau:r['GRAU IMPACTO'],rei:r['REINCIDENTE'],acao:r['AÇÃO CORRETIVA']};
+  if(AREA==='refinaria')o.processName=r['PROCESSO'];
+  const rawOperator=openedByInAA
+   ? sheet['AA'+(r.__rowNum__+1)]?.v
+   : openedByColumn?r[openedByColumn]:null;
+  const previous=reports.get(o.id);
+  const importedOperator=reportOperatorName(rawOperator);
+  if(importedOperator)withOperator++;
+  const openedByName=importedOperator||previous?.openedByName;
+  if(openedByName)o.openedByName=openedByName;
+  o.nome=[o.fator,o.etapa,o.eq].filter(Boolean).join(' / ');
+  if(clean(o.comp))withComponent++;
+  if(previous&&samePayload(JSON.parse(JSON.stringify(previous)),JSON.parse(JSON.stringify(o)))){
+   identical++;
+   continue;
+  }
+  if(previous)updated++;
+  else created++;
+  reports.set(o.id,o);
+ }
+ DB.falhas=[...reports.values()];
+ const operatorSummary=openedByInAA||openedByColumn
+  ? ' FEITO POR preenchido em '+withOperator+' de '+(rows.length-invalid)+' relatos válidos.'
+  : ' A coluna FEITO POR não foi encontrada.';
+ log.push(n+': '+created+' novos, '+updated+' atualizados, '+invalid+' inválidos.'+
+  rgd(firstDay,lastDay)+' Componente preenchido em '+withComponent+' relatos.'+operatorSummary);
+}
 else if(k.includes('prod')){const m=new Map(DB.prod.map(x=>[x.id,x]));let nw=0,up=0,bad=0,ig=0,sv=0,dmin='',dmax='',ex=[];
 rows.forEach((r,ri)=>{const nat=num(r['NATOP']);if(![203,599,603,650].includes(nat)){ig++;return}const d=dt(r['DT.PRODUCAO']),t=turnoN(r['TURNO']),q=num(r['QUANTIDADE']);
 if(!d||isNaN(t)||isNaN(q)){bad++;if(ex.length<5)ex.push('linha '+(ri+2)+': '+why(d,t,q)+' (data='+r['DT.PRODUCAO']+', turno='+r['TURNO']+', qtd='+r['QUANTIDADE']+')');return}if(!dmin||d<dmin)dmin=d;if(!dmax||d>dmax)dmax=d;const id=String(r['ID.MOVTO.PRODUÇÃO']??'').trim();if(!id){bad++;if(ex.length<5)ex.push('linha '+(ri+2)+': identificador de movimento ausente');return}
