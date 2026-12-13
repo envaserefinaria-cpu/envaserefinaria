@@ -2621,7 +2621,7 @@ const gr=fn=>{const g={};F.forEach(f=>{const k=fn(f),o=g[k]=g[k]||{k,n:0,min:0};
 const gray=['SEM COMPONENTE','NÃO INFORMADO','Sem turno'],bars=L=>{const mx=L.length?Math.max(...L.map(x=>x.min))||1:1;return L.map(x=>`<div style="display:flex;align-items:center;gap:8px;margin:7px 0"><span style="flex:0 0 38%;white-space:normal">${esc(x.k)}</span><div style="flex:1;height:10px;background:var(--hd);border-radius:5px"><div style="width:${x.min/mx*100}%;height:10px;border-radius:5px;background:${gray.includes(x.k)?'var(--na)':'var(--pri)'}"></div></div><span class="mut" style="flex:0 0 27%;text-align:right">${x.n} · ${nf(x.min)} min</span></div>`).join('')||'<p class="mut">Sem registros.</p>'};
 const tl={1:'Turno A',2:'Turno B',3:'Turno C',0:'Sem turno'},R=F.slice().sort((a,b)=>a.d<b.d?1:-1);
 const kp=`<div class="grid">${kpi('Ocorrências',F.length,'relatos de material')}${kpi('Minutos de processo',nf(mn),'no período')}${kpi('Perda estimada',nf(mn*CFG.vel),'caixas (teórica)','','Minutos × velocidade nominal')}${kpi('Das não programadas',nf(mn/np*100,1)+'%','dos minutos não programados')}</div>`+seg('mat',[['res','Resumo'],['rel','Relatos']]);
-if(v==='rel')return kp+`<div class="card"><h3>Relatos de material</h3><div class="bar noprint">${limSel('mat',10)}<span class="mut">${rowsInfo(R,'mat',10)}, do mais recente ao mais antigo</span></div><table><tr><th>Data</th><th>Turno</th><th>Min</th><th>Material</th><th>Fabricante</th><th>Lote</th><th>Relato</th></tr>${cut(R,'mat',10).map(f=>`<tr><td>${fd(f.d)}</td><td>${f.t?TN[f.t]:'N/I'}</td><td>${f.proc}</td><td class="rel">${cl(matKey(f))}</td><td class="rel">${cl(MF(txt(f)))}</td><td>${esc(ML(txt(f))||'–')}</td><td class="rel">${txt(f)?`<details><summary>Ver</summary>${esc(txt(f))}</details>`:'–'}</td></tr>`).join('')||'<tr><td>Sem registros</td></tr>'}</table></div>`;
+if(v==='rel')return kp+`<div class="card"><h3>Relatos de material</h3><div class="bar noprint">${limSel('mat',10)}<span class="mut">${rowsInfo(R,'mat',10)}, do mais recente ao mais antigo</span></div><table><tr><th>Data</th><th>Turno</th><th>Min</th><th>Material</th><th>Fabricante</th><th>Lote</th><th>Nº do relato</th><th>Relato</th></tr>${cut(R,'mat',10).map(f=>`<tr><td>${fd(f.d)}</td><td>${f.t?TN[f.t]:'N/I'}</td><td>${f.proc}</td><td class="rel">${cl(matKey(f))}</td><td class="rel">${cl(MF(txt(f)))}</td><td>${esc(ML(txt(f))||'–')}</td><td>${esc(f.id??'–')}</td><td class="rel">${txt(f)?`<details><summary>Ver</summary>${esc(txt(f))}</details>`:'–'}</td></tr>`).join('')||'<tr><td colspan="8">Sem registros</td></tr>'}</table></div>`;
 return kp+`<div class="cols"><div class="card"><h3>Por material (pelo componente do relato)</h3>${bars(gr(f=>matKey(f)))}<p class="mut">O material vem da coluna componente do relato. Relatos sem componente aparecem como SEM COMPONENTE.</p></div>
 <div class="card"><h3>Por fabricante</h3>${bars(gr(f=>MF(txt(f))))}<h3 style="margin-top:14px">Por turno</h3>${bars(gr(f=>tl[f.t||0]))}</div></div>
 <div class="card"><h3>Minutos por dia</h3>${cv('c1',260)}</div>`}
@@ -3417,7 +3417,47 @@ return `<div class="card"><h3>Projeção de fechamento do mês</h3>${sel}<div cl
 function chProj(id,P=projData()){if(!P||!P.L)return;let a=0,o=0;const pr=P.days.map(d=>d<=P.L?(P.closed.includes(d)?(a+=P.pd[d].sum):a):null),pj=P.days.map(d=>{if(d<P.L)return null;if(d===P.L)return P.pc;return P.pc+P.av*P.rp.filter(x=>x<=d).length}),od=P.days.map(d=>o+=P.ord(d));
 ch(id,'line',{labels:P.days.map(fd),datasets:[{label:'Produção acumulada',data:pr,borderColor:css('--pri'),backgroundColor:css('--pri'),borderWidth:2.5,pointRadius:2},{label:'Projeção',data:pj,borderColor:css('--pri'),borderDash:[6,4],borderWidth:2,pointRadius:0},...(P.om?[{label:'Ordem do mês',data:od,borderColor:css('--er'),backgroundColor:css('--er'),borderWidth:1.6,pointRadius:0}]:[])]},{interaction:{mode:'index',intersect:false},layout:{padding:{right:88}},plugins:{legend:{position:'bottom'},projectionEnds:{on:true},ac:{on:!!P.om,orderIndex:2,onlyDelay:true,closed:P.days.map(d=>P.closed.includes(d))}}})}
 function aProj(){const P=projData();if(!P)return;if($('#pjm'))$('#pjm').onchange=e=>{PJM=e.target.value;render()};chProj('c1',P)}
-function vQual(){const F=S.F,n=F.length,Mt=F.filter(f=>f.fator==='MATERIAL'),pc=(a,b)=>b?a/b*100:null;
+const qualityTurnLabels={1:'Turno A',2:'Turno B',3:'Turno C',unassigned:'Sem turno informado'};
+const qualityTurn=f=>Object.hasOwn(TN,f.t)?String(f.t):'unassigned';
+let qualityTurnFilter='all';
+
+function qualityPendingReports(failures,gaps){
+ const turns=Object.entries(qualityTurnLabels);
+ const counts=Object.fromEntries(turns.map(([key])=>[key,{total:0,pending:0}]));
+ for(const failure of failures)counts[qualityTurn(failure)].total++;
+ for(const {f} of gaps)counts[qualityTurn(f)].pending++;
+
+ const highest=Math.max(counts[1].pending,counts[2].pending,counts[3].pending);
+ const comparisonRows=turns.map(([key,label])=>{
+  const {total,pending}=counts[key];
+  const leading=key!=='unassigned'&&pending>0&&pending===highest;
+  return `<tr><td>${label}</td><td>${nf(total)}</td><td>${leading?'<strong>'+nf(pending)+'</strong>':nf(pending)}</td></tr>`;
+ });
+ const shown=qualityTurnFilter==='all'?gaps:gaps.filter(({f})=>qualityTurn(f)===qualityTurnFilter);
+ const missingLabels={turno:'Turno não informado',componente:'Componente do material',detalhe:'Detalhe da ocorrência'};
+ const rows=cut(shown,'quality-pending',20).map(({f,g})=>`<tr>
+  <td>${fd(f.d)}</td><td>${TN[f.t]||'N/I'}</td><td>${nf(f.proc)}</td>
+  <td>${esc(f.id??'–')}</td><td class="rel">${esc(f.nome)}</td>
+  <td class="rel">${g.map(key=>missingLabels[key]).join(' · ')}</td>
+ </tr>`);
+ const options=[['all','Todos os turnos'],...turns].map(([key,label])=>
+  `<option value="${key}"${qualityTurnFilter===key?' selected':''}>${label}</option>`).join('');
+ return `<section class="card" id="quality-turn-comparison"><h3>Qualidade dos relatos por turno</h3>
+  ${tb(['Turno','Relatos no período','Relatos para corrigir'],comparisonRows)}
+ </section>
+ <section class="card" id="quality-pending-reports"><h3>Relatos para corrigir (${nf(shown.length)})</h3>
+  <div class="bar noprint">
+   <div class="field"><label for="quality-turn-filter">Filtrar por turno</label>
+    <select id="quality-turn-filter" aria-controls="quality-pending-list" aria-describedby="quality-pending-count">${options}</select>
+   </div>
+   <label>Linhas exibidas ${limSel('quality-pending',20)}</label>
+  </div>
+  <p class="mut" id="quality-pending-count" role="status">${rowsInfo(shown,'quality-pending',20)} · ${qualityTurnLabels[qualityTurnFilter]||'Todos os turnos'}</p>
+  <div id="quality-pending-list">${tb(['Data','Turno','Min','Nº do relato','Fator causal','O que falta'],rows,'Nenhum relato com pendência para este filtro.')}</div>
+ </section>`;
+}
+
+function vQual(interactive=false){const F=S.F,n=F.length,Mt=F.filter(f=>f.fator==='MATERIAL'),pc=(a,b)=>b?a/b*100:null;
 const stages=AREA==='refinaria'?refProduction():null;
 const dates=stages?[...new Set(stages.flatMap(stage=>stage.rows.map(row=>row.date)))].sort():S.dias;
 const missingTurns=day=>[1,2,3].filter(turn=>day?.[turn]==null).map(turn=>'Turno '+TN[turn]);
@@ -3430,8 +3470,16 @@ const gaps=F.map(f=>({f,g:[!f.t&&'turno',f.fator==='MATERIAL'&&!clean(f.comp)&&'
 return `<div class="card"><h3>Qualidade dos dados no período</h3>${it.map(([l,a,b,r])=>{const p=pc(a,b);return`<div style="display:flex;align-items:center;gap:8px;margin:9px 0"><span style="flex:0 0 34%;white-space:normal">${l}</span><div style="flex:1;height:10px;background:var(--hd);border-radius:5px"><div style="width:${p||0}%;height:10px;border-radius:5px;background:${col(p)}"></div></div><span class="mut" style="flex:0 0 28%;text-align:right">${a} de ${b} (${nf(p,0)}%) · ${r}</span></div>`}).join('')}<p class="mut">Verde a partir de 90%, amarelo a partir de 70%. A área ao lado é quem costuma corrigir o preenchimento.</p></div>
 <div class="grid">${kpi('Relatos no período',n)}${kpi('Sem classificação',F.filter(f=>f.fator==='SEM CLASSIFICAÇÃO').length,'sem fator causal')}${kpi('Sem tempo informado',F.filter(f=>!f.proc).length,'minutos de processo zerados')}${kpi('Última importação',DB.hist&&DB.hist[0]?DB.hist[0].t:'–',DB.hist&&DB.hist[0]?esc(DB.hist[0].a):'')}</div>
 ${pending.length?`<div class="card"><h3>Dias com turno sem lançamento</h3><table><tr><th>Dia</th><th>Falta lançar</th></tr>${pending.map(row=>`<tr><td>${dm(row.date)}</td><td>${esc(row.missing.join(' / '))}</td></tr>`).join('')}</table></div>`:''}
-<div class="card"><h3>Relatos para corrigir (${gaps.length}${gaps.length>40?', mostrando os 40 de maior tempo':''})</h3><table><tr><th>Data</th><th>Turno</th><th>Min</th><th>Fator causal</th><th>Falta</th></tr>${gaps.slice(0,40).map(({f,g})=>`<tr><td>${fd(f.d)}</td><td>${f.t?TN[f.t]:'N/I'}</td><td>${nf(f.proc)}</td><td class="rel">${esc(f.nome)}</td><td class="rel">${g.join(', ')}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum relato com pendência.</td></tr>'}</table></div>`}
-function aQual(){}
+${interactive?qualityPendingReports(F,gaps):`<div class="card"><h3>Relatos para corrigir (${gaps.length}${gaps.length>40?', mostrando os 40 de maior tempo':''})</h3><table><tr><th>Data</th><th>Turno</th><th>Min</th><th>Fator causal</th><th>Falta</th></tr>${gaps.slice(0,40).map(({f,g})=>`<tr><td>${fd(f.d)}</td><td>${f.t?TN[f.t]:'N/I'}</td><td>${nf(f.proc)}</td><td class="rel">${esc(f.nome)}</td><td class="rel">${g.join(', ')}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum relato com pendência.</td></tr>'}</table></div>`}`}
+function aQual(){
+ const filter=$('#quality-turn-filter');
+ if(!filter)return;
+ filter.onchange=()=>{
+  qualityTurnFilter=filter.value;
+  render();
+  $('#quality-turn-filter').focus({preventScroll:true});
+ };
+}
 /* ---------- relatório ---------- */
 const REPL=[['Resumo',[['kpi','Indicadores gerais'],['tur','Comparativo dos turnos A, B e C']]],
 ['Produção',[['gdia','Gráfico: produção diária por turno'],['gacu','Gráfico: evolução acumulada'],['tdet','Tabela: detalhe por data'],['tacu','Tabela: acumulado por dia'],['tsem','Tabela: por semana'],['tord','Tabela: ordem planejada × realizada']]],
@@ -3555,7 +3603,7 @@ ${items.filter(([key])=>!['cfg','custos-gestao'].includes(key)||isManagement()).
 $('#mobile-module-title').textContent=sectorMenu.flatMap(([,items])=>items).find(([key])=>key===M)?.[1]||'Visão geral';
 $('#pt').textContent=TT[M];{const r=R(),f=x=>x.split('-').reverse().join('/');$('#pp').textContent=M==='gestao'?'Conversas, avisos e reuniões da liderança':M==='escala'?'Escala mensal, férias e agendamentos':M==='custos'?'Custos operacionais por mês':M==='custos-gestao'?'Insumos, energia e relatórios gerenciais':(S.dias.length||isShiftView())&&r.a&&r.b?`Período de ${f(r.a)} a ${f(r.b)}, ${S.dias.length} dias com produção`:'Importe a planilha para começar';}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{M=b.dataset.m;setModuleMenu(false);render();scrollTo(0,0);$('#pt').focus({preventScroll:true})});
-let V={gestao:[vPlanning,aPlanning],escala:[vPlanning,aPlanning],visao:[vVisao,aVisao],prod:[vProd,aProd],t1:[()=>vTurno(1),()=>aTurno(1)],t2:[()=>vTurno(2),()=>aTurno(2)],t3:[()=>vTurno(3),()=>aTurno(3)],ins:[vIns,aIns],fal:[vFal,aFal],ord:[vOrd,aOrd],rel:[vRel,aRel],proj:[vProj,aProj],qual:[vQual,aQual],imp:[vImp,aImp],custos:[vCustos,aCustos],'custos-gestao':[vCostManagement,aCostManagement],cfg:[vSettings,aSettings]}[M];
+let V={gestao:[vPlanning,aPlanning],escala:[vPlanning,aPlanning],visao:[vVisao,aVisao],prod:[vProd,aProd],t1:[()=>vTurno(1),()=>aTurno(1)],t2:[()=>vTurno(2),()=>aTurno(2)],t3:[()=>vTurno(3),()=>aTurno(3)],ins:[vIns,aIns],fal:[vFal,aFal],ord:[vOrd,aOrd],rel:[vRel,aRel],proj:[vProj,aProj],qual:[()=>vQual(true),aQual],imp:[vImp,aImp],custos:[vCustos,aCustos],'custos-gestao':[vCostManagement,aCostManagement],cfg:[vSettings,aSettings]}[M];
 if(AREA==='refinaria'){
  const productionViews={
   visao:[()=>refScreen('visao'),()=>drawRefScreen('visao')],
@@ -3623,6 +3671,7 @@ async function openArea(key,module='visao'){
  }finally{syncBusy=false}
  status.textContent='';
  M=module;SEL=null;RK='min';INCP=false;FT='res';PS=null;PL=[];FMQ='';PJM=null;COST_MONTH=currentMonth();REPON=false;RC=[];shiftPeriod={};
+ qualityTurnFilter='all';
  $('#area-brand').textContent=AREAS[key].name.toUpperCase()+' • COAMO';
  $('#area-heading').textContent=AREAS[key].heading;document.title=areaTitle();
  $('#home').hidden=true;window.dispatchEvent(new Event('coamo:sector-open'));$('.side').hidden=false;$('#dashboard').hidden=false;document.body.classList.remove('home');
