@@ -1671,7 +1671,10 @@ async function refreshAreaSilently(){
    const planning=['escala','gestao'].includes(M);
    if(!planning&&(document.querySelector('dialog[open]')||$('#v').contains(document.activeElement)||
     [...pendingDashboardFields].some(field=>field.isConnected)||!samePayload(syncSnapshot(),baseline)))return;
+   const previousRange=dataRange();
+   const followsDataRange=panelRange.a===previousRange.a&&panelRange.b===previousRange.b;
    loadAreaData(next);
+   if(followsDataRange)setRange();
    syncedState=syncSnapshot();
    if(!planning)render(true);
   }
@@ -2493,11 +2496,14 @@ function dataRange(){
  return {a:dates[0]||'',b:dates[dates.length-1]||''};
 }
 function setRange(){panelRange=dataRange()}
-function calc(){const {a,b}=R(),P=DB.prod.filter(x=>x.d>=a&&x.d<=b),F=DB.falhas.filter(x=>x.d>=a&&x.d<=b),pd={};
+function classifiedFailures(failures){
+ const planned=new Set(CFG.prog.split(',').map(cause=>cause.trim().toUpperCase()));
+ return failures.map(failure=>({...failure,pg:planned.has(String(failure.fator).toUpperCase())}));
+}
+function calc(){const {a,b}=R(),P=DB.prod.filter(x=>x.d>=a&&x.d<=b),F=classifiedFailures(DB.falhas.filter(x=>x.d>=a&&x.d<=b)),pd={};
 P.filter(x=>AREA==='refinaria'?refStage(x):x.n==203).forEach(x=>{const o=pd[x.d]=pd[x.d]||{1:null,2:null,3:null,sum:0};o[x.t]=(o[x.t]||0)+x.q;o.sum+=x.q});
 const dias=Object.keys(pd).sort(),fech=dias.filter(d=>[1,2,3].every(t=>pd[d][t]!=null)),tt={1:0,2:0,3:0},nd={1:0,2:0,3:0};
 dias.forEach(d=>[1,2,3].forEach(t=>{if(pd[d][t]!=null){tt[t]+=pd[d][t];nd[t]++}}));
-const prog=CFG.prog.split(',').map(s=>s.trim().toUpperCase());DB.falhas.forEach(f=>f.pg=prog.includes(String(f.fator).toUpperCase()));
 const ins={};P.filter(x=>x.n!=203&&x.n!=650&&!isRefOilProduct(x.p)&&!(x.n==599&&noLoss(x.p))).forEach(x=>{const u=displayUnit(x.u),k=x.p+'|'+u,o=ins[k]=ins[k]||{nome:x.p,u,c:{1:0,2:0,3:0},p:{1:0,2:0,3:0},dc:{},dp:{}};
 const g=x.n==603?o.c:o.p,h=x.n==603?o.dc:o.dp;const q=displayAmount(x.q,x.u);g[x.t]+=q;h[x.d]=(h[x.d]||0)+q});
 return{P,F,pd,dias,fech,tt,nd,total:tt[1]+tt[2]+tt[3],prodF:fech.reduce((s,d)=>s+pd[d].sum,0),ordF:fech.reduce((s,d)=>s+(DB.ordem[d]||0),0),np:F.filter(f=>!f.pg),ins,last:dias[dias.length-1]}}
@@ -2780,7 +2786,7 @@ const plab=(k,key)=>k=='w'?'Sem. '+fd(key):key.slice(5)+'/'+key.slice(0,4);
 const clean=s=>String(s==null?'':s).replace(/\s+/g,' ').trim();
 const SD='SEM DETALHE NO RELATO';
 function plabel(f){const a=clean(f.prob)||clean(f.comp)||clean(f.sec);if(a)return a.toUpperCase();const o=clean(f.obs).toUpperCase();return !o||o.startsWith('RELATO GERADO')?SD:o.slice(0,60)}
-function perData(k){const g={};DB.falhas.forEach(f=>{const key=PER(f,k),o=g[key]=g[key]||{key,n:0,np:0,pg:0,F:[]};o.n++;o.F.push(f);if(f.pg)o.pg+=f.proc;else o.np+=f.proc});return Object.values(g).sort((a,b)=>a.key<b.key?-1:1)}
+function perData(k){const g={};classifiedFailures(DB.falhas).forEach(f=>{const key=PER(f,k),o=g[key]=g[key]||{key,n:0,np:0,pg:0,F:[]};o.n++;o.F.push(f);if(f.pg)o.pg+=f.proc;else o.np+=f.proc});return Object.values(g).sort((a,b)=>a.key<b.key?-1:1)}
 function topF(F,n){const m={};F.filter(f=>!f.pg).forEach(f=>{const o=m[f.nome]=m[f.nome]||{nome:f.nome,n:0,min:0};o.n++;o.min+=f.proc});return Object.values(m).sort((a,b)=>b.min-a.min).slice(0,n)}
 const relT=l=>`<table><tr><th>Data</th><th>Turno</th><th>Min proc.</th><th>Min equip.</th><th>Relato original</th></tr>${l.map(x=>`<tr><td>${fd(x.d)}</td><td>${x.t?TN[x.t]:'N/I'}</td><td>${x.proc}</td><td>${x.eqp}</td><td class="rel">${esc([x.nome,x.pos,x.prob,x.caus,x.obs].map(clean).filter(Boolean).join(' — '))}</td></tr>`).join('')}</table>`;
 let FMQ='';
@@ -4104,6 +4110,7 @@ setInterval(refreshInBackground,5000);
 setInterval(refreshShiftMonth,60000);
 document.addEventListener('visibilitychange',refreshInBackground);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshShiftMonth()});
+window.addEventListener('pageshow',event=>{if(event.persisted)refreshInBackground()});
 profilePassword.onsubmit=async event=>{
  event.preventDefault();
  const profile=accessProfile;
