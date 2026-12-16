@@ -2826,7 +2826,7 @@ return `<div class="card"><div class="bar"><label class="mut">Máquina</label><s
 const MC=t=>{t=clean(t).toUpperCase();if(/PR[EÉ]-?\s?FORMA/.test(t))return'PRÉ-FORMA';if(/CART[AÃ]|ENCANOAD|DELAMIN/.test(t))return'CARTÃO';if(/FILME|STRETCH/.test(t))return'FILME';if(/R[OÓ]TULO/.test(t))return'RÓTULO';if(/TAMPA/.test(t))return'TAMPA';if(/ADESIVO|HOTMELT/.test(t))return'ADESIVO';if(/ENROSC/.test(t))return'ENROSCOS (material não citado)';return'SEM DETALHE'};
 const unlistedSupplier='Não informado';
 const materialSupplierAliases=[
- ['INGEPAC',/\bINGE[\s-]*PACK?\b/],
+ ['Engipack',/\b(?:ENGI|INGE)[\s-]*PACK?\b/],
  ['CONVERPLAST',/\bCONVER[\s-]*PLAST\b/],
  ['KLABIN',/\bKLABIN\b/],
  ['SMURFIT WESTROCK',/\b(?:SMURFIT|WEST[\s-]*ROCK|WESTROK|WESTR|WESTT)\b/]
@@ -2843,6 +2843,7 @@ function labeledMaterialSupplier(observation,pattern){
  if(!entry||/^(?:N\/?I|N\/A|NAO INFORMAD[OA]|SEM INFORMACAO|DESCONHECID[OA]|NAO IDENTIFICAD[OA])$/.test(refText(entry)))return unlistedSupplier;
  const known=knownMaterialSupplier(entry);
  if(known)return known;
+ if(/^(?:EN)?ROSCOS?\b/.test(refText(entry)))return unlistedSupplier;
  return field[1]&&/\p{L}/u.test(entry)?entry.toLocaleUpperCase('pt-BR'):null;
 }
 function materialSupplier(observation){
