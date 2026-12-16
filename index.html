@@ -1945,11 +1945,14 @@ function operationalReportDay(day,hour){
 }
 const automaticShiftCauses=new Set([
  'RESTRICAO DE PROCESSO','MANUTENCAO PREVENTIVA','FALTA DE ESCOAMENTO LOGISTICO',
- 'TESTE','TESTES','MEDICAO','MEDICOES','AJUSTE','AJUSTES','MANUTENCAO ANUAL'
+ 'TESTE','TESTES','MEDICAO','MEDICOES','AJUSTE','AJUSTES','MANUTENCAO ANUAL',
+ 'LIMPEZA','REUNIAO','REUNIOES','TREINAMENTO','TREINAMENTOS','SETUP','SET UP','SET-UP'
 ]);
 function usesOpeningTimeForShift(cause){
- const normalized=refText(cause);
- return automaticShiftCauses.has(normalized)||/^TESTES?\s*(?:[/,]| E )\s*MEDIC(?:AO|OES)$/.test(normalized);
+ const normalized=refText(cause).replace(/\s*[/,]\s*|\s+E\s+/g,' / ');
+ return automaticShiftCauses.has(normalized)
+  ||/^TESTES? \/ MEDIC(?:AO|OES)$/.test(normalized)
+  ||/^REUNI(?:AO|OES) \/ TREINAMENTOS?$/.test(normalized);
 }
 function reportShift(cause,clock,reportedShift){
  if(!usesOpeningTimeForShift(cause)||!Number.isInteger(clock?.hour))return reportedShift;
@@ -2825,9 +2828,40 @@ function perData(k){const g={};classifiedFailures(DB.falhas).forEach(f=>{const k
 function topF(F,n){const m={};F.filter(f=>!f.pg).forEach(f=>{const o=m[f.nome]=m[f.nome]||{nome:f.nome,n:0,min:0};o.n++;o.min+=f.proc});return Object.values(m).sort((a,b)=>b.min-a.min).slice(0,n)}
 const relT=l=>`<table><tr><th>Data</th><th>Turno</th><th>Min proc.</th><th>Min equip.</th><th>Relato original</th></tr>${l.map(x=>`<tr><td>${fd(x.d)}</td><td>${x.t?TN[x.t]:'N/I'}</td><td>${x.proc}</td><td>${x.eqp}</td><td class="rel">${esc([x.nome,x.pos,x.prob,x.caus,x.obs].map(clean).filter(Boolean).join(' — '))}</td></tr>`).join('')}</table>`;
 let FMQ='';
-function FQ(F){return !FMQ?F:F.filter(f=>FMQ==='__sem'?!f.eq:f.eq===FMQ)}
-function fqBar(){const m={};S.Fall.forEach(f=>{const k=f.eq?String(f.eq):'';m[k]=(m[k]||0)+1});const ks=Object.keys(m).filter(Boolean).sort();
-return `<div class="card"><div class="bar"><label class="mut">Máquina</label><select id="fq" style="max-width:100%"><option value="">Todas as máquinas</option>${ks.map(k=>`<option value="${esc(k)}" ${k===FMQ?'selected':''}>${esc(k)} (${m[k]})</option>`).join('')}${m['']?`<option value="__sem" ${FMQ==='__sem'?'selected':''}>Sem máquina informada (${m['']})</option>`:''}</select><span class="mut">${S.F.length} de ${S.Fall.length} relatos</span></div></div>`}
+let restrictProcessGroup=false;
+function FQ(failures){
+ return failures.filter(failure=>{
+  const machine=String(failure.eq??'');
+  const matchesMachine=!FMQ||(FMQ==='__sem'?!machine:machine===FMQ);
+  return matchesMachine&&(!restrictProcessGroup||usesOpeningTimeForShift(failure.fator));
+ });
+}
+function fqBar(){
+ const machines=new Map();
+ let groupCount=0;
+ for(const failure of S.Fall){
+  const machine=String(failure.eq??'');
+  machines.set(machine,(machines.get(machine)||0)+1);
+  if(usesOpeningTimeForShift(failure.fator))groupCount++;
+ }
+ const options=[...machines.keys()].filter(Boolean).sort().map(machine=>
+  `<option value="${esc(machine)}"${machine===FMQ?' selected':''}>${esc(machine)} (${machines.get(machine)})</option>`
+ ).join('');
+ const withoutMachine=machines.get('')||0;
+ return `<div class="card noprint"><div class="bar">
+  <div class="field"><label for="failure-process-group">Grupo de fatores</label>
+   <select id="failure-process-group"><option value="">Todos os fatores</option>
+    <option value="restricao"${restrictProcessGroup?' selected':''}>Restrição de processo e relacionados (${groupCount})</option>
+   </select>
+  </div>
+  <div class="field"><label for="fq">Máquina</label>
+   <select id="fq" style="max-width:100%"><option value="">Todas as máquinas</option>${options}
+    ${withoutMachine?`<option value="__sem"${FMQ==='__sem'?' selected':''}>Sem máquina informada (${withoutMachine})</option>`:''}
+   </select>
+  </div>
+  <span class="mut">${S.F.length} de ${S.Fall.length} relatos</span>
+ </div></div>`;
+}
 const MC=t=>{t=clean(t).toUpperCase();if(/PR[EÉ]-?\s?FORMA/.test(t))return'PRÉ-FORMA';if(/CART[AÃ]|ENCANOAD|DELAMIN/.test(t))return'CARTÃO';if(/FILME|STRETCH/.test(t))return'FILME';if(/R[OÓ]TULO/.test(t))return'RÓTULO';if(/TAMPA/.test(t))return'TAMPA';if(/ADESIVO|HOTMELT/.test(t))return'ADESIVO';if(/ENROSC/.test(t))return'ENROSCOS (material não citado)';return'SEM DETALHE'};
 const unlistedSupplier='Não informado';
 const materialSupplierAliases=[
@@ -2860,10 +2894,21 @@ function materialSupplier(observation){
 const ML=t=>{const m=clean(t).match(/LOTE\s*[:\-]*\s*(\d[\d\-]*)/i);return m?m[1]:''};
 const materialTurnLabels={1:'Turno A',2:'Turno B',3:'Turno C'};
 let materialSupplierFilter='';
+const materialComponent=report=>clean(report.comp).toUpperCase()||'SEM COMPONENTE';
+function refineryMaterialManufacturer(observation){
+ const text=refText(observation);
+ if(text.includes('KLABIN'))return 'KLABIN';
+ if(/SMURFIT|WESTR|WESTT/.test(text))return 'SMURFIT WESTROCK';
+ return unlistedSupplier;
+}
+const materialFieldHeaders=()=>AREA==='envase'?['Fornecedor']:['Material','Fabricante'];
+const materialFieldValues=({report,supplier})=>AREA==='envase'?[supplier]:[materialComponent(report),supplier];
 function materialEntries(){
- return S.F.filter(report=>refText(report.fator)==='MATERIAL').map(report=>({
-  report,observation:txtF(report),supplier:materialSupplier(report.obs)
- }));
+ return S.F.filter(report=>refText(report.fator)==='MATERIAL').map(report=>{
+  const observation=txtF(report);
+  const supplier=AREA==='envase'?materialSupplier(report.obs):refineryMaterialManufacturer(observation);
+  return {report,observation,supplier};
+ });
 }
 function materialBreakdown(entries,labelFor){
  const groups=new Map();
@@ -2892,7 +2937,7 @@ function materialBars(groups){
   <div style="display:flex;align-items:center;gap:8px;margin:7px 0">
    <span style="flex:0 0 38%;overflow-wrap:anywhere">${esc(label)}</span>
    <div style="flex:1;height:10px;background:var(--hd);border-radius:5px">
-    <div style="width:${minutes/maxMinutes*100}%;height:10px;border-radius:5px;background:${[unlistedSupplier,'Sem turno'].includes(label)?'var(--na)':'var(--pri)'}"></div>
+    <div style="width:${minutes/maxMinutes*100}%;height:10px;border-radius:5px;background:${[unlistedSupplier,'SEM COMPONENTE','Sem turno'].includes(label)?'var(--na)':'var(--pri)'}"></div>
    </div>
    <span class="mut" style="flex:0 0 27%;text-align:right">${count} · ${nf(minutes)} min</span>
   </div>`).join('')||'<p class="mut">Sem registros.</p>';
@@ -2907,32 +2952,40 @@ function vMat(){
  if(materialSupplierFilter&&!suppliers.includes(materialSupplierFilter))materialSupplierFilter='';
  const entries=materialSupplierFilter?allEntries.filter(entry=>entry.supplier===materialSupplierFilter):allEntries;
  const options=suppliers.map(supplier=>`<option value="${esc(supplier)}"${supplier===materialSupplierFilter?' selected':''}>${esc(supplier)}</option>`).join('');
- const filters=`<div class="card noprint"><div class="field" style="width:min(100%,19rem)">
+ const filters=AREA==='envase'?`<div class="card noprint"><div class="field" style="width:min(100%,19rem)">
   <label for="material-supplier-filter">Fornecedor</label>
   <select id="material-supplier-filter"><option value="">Todos os fornecedores</option>${options}</select>
- </div></div>`;
+ </div></div>`:'';
  const summary=filters+materialKpis(entries)+seg('mat',[['res','Resumo'],['rel','Relatos']]);
  if(VS.mat==='rel'){
   const records=sortMaterialReports(entries);
-  const rows=cut(records,'mat',10).map(({report,observation,supplier})=>`<tr>
-   <td>${fd(report.d)}</td><td>${TN[report.t]||'N/I'}</td><td>${report.proc}</td>
-   <td class="rel">${cl(supplier)}</td><td>${esc(ML(observation)||'–')}</td>
-   <td>${esc(report.id??'–')}</td><td class="rel">${esc(report.openedByName||'Não informado')}</td>
-   <td class="rel">${observation?`<details><summary>Ver</summary>${esc(observation)}</details>`:'–'}</td>
-  </tr>`);
+  const rows=cut(records,'mat',10).map(entry=>{
+   const {report,observation}=entry;
+   const fields=materialFieldValues(entry).map(value=>`<td class="rel">${cl(value)}</td>`).join('');
+   return `<tr>
+    <td>${fd(report.d)}</td><td>${TN[report.t]||'N/I'}</td><td>${report.proc}</td>
+    ${fields}<td>${esc(ML(observation)||'–')}</td>
+    <td>${esc(report.id??'–')}</td><td class="rel">${esc(report.openedByName||'Não informado')}</td>
+    <td class="rel">${observation?`<details><summary>Ver</summary>${esc(observation)}</details>`:'–'}</td>
+   </tr>`;
+  });
   return summary+`<div class="card"><h3>Relatos de material</h3>
    <div class="bar noprint">${limSel('mat',10)}<span class="mut">${rowsInfo(records,'mat',10)}, do mais recente ao mais antigo</span></div>
-   ${tb(['Data','Turno','Min','Fornecedor','Lote','Nº do relato','Operador','Relato'],rows,'Sem relatos para o fornecedor selecionado.')}
+   ${tb(['Data','Turno','Min',...materialFieldHeaders(),'Lote','Nº do relato','Operador','Relato'],rows,'Sem relatos para o filtro selecionado.')}
   </div>`;
  }
- return summary+`<div class="cols">
-  <div class="card"><h3>Por fornecedor</h3>${materialBars(materialBreakdown(entries,entry=>entry.supplier))}</div>
-  <div class="card"><h3>Por turno</h3>${materialBars(materialBreakdown(entries,({report})=>materialTurnLabels[report.t]||'Sem turno'))}</div>
- </div><div class="card"><h3>Minutos por dia</h3>${cv('c1',260)}</div>`;
+ const suppliersByMinutes=materialBars(materialBreakdown(entries,entry=>entry.supplier));
+ const shiftsByMinutes=materialBars(materialBreakdown(entries,({report})=>materialTurnLabels[report.t]||'Sem turno'));
+ const breakdown=AREA==='envase'
+  ?`<div class="card"><h3>Por fornecedor</h3>${suppliersByMinutes}</div>
+     <div class="card"><h3>Por turno</h3>${shiftsByMinutes}</div>`
+  :`<div class="card"><h3>Por material (pelo componente do relato)</h3>${materialBars(materialBreakdown(entries,({report})=>materialComponent(report)))}</div>
+     <div class="card"><h3>Por fabricante</h3>${suppliersByMinutes}<h3 style="margin-top:14px">Por turno</h3>${shiftsByMinutes}</div>`;
+ return summary+`<div class="cols">${breakdown}</div><div class="card"><h3>Minutos por dia</h3>${cv('c1',260)}</div>`;
 }
 function aMat(){
  const filter=$('#material-supplier-filter');
- filter.onchange=()=>{
+ if(filter)filter.onchange=()=>{
   materialSupplierFilter=filter.value;
   render();
   $('#material-supplier-filter').focus({preventScroll:true});
@@ -2950,7 +3003,16 @@ function aMat(){
 }
 function vFal(){S.Fall=S.F;if(FT=='fat'||FT=='pro')S.F=FQ(S.Fall);const T=[['res','Resumo'],['w','Semanal'],['m','Mensal'],['fat','Fator causal'],['pro','Problemas'],['mat','Materiais']];
 return `<div class="bar tabs">${T.map(([k,l])=>`<button class="${FT==k?'btn primary':'btn'}" data-ft="${k}">${l}</button>`).join('')}</div>`+(FT=='w'||FT=='m'?vPer(FT):FT=='fat'?fqBar()+fatTab():FT=='pro'?fqBar()+vPro():FT=='mat'?vMat():vFalRes())}
-function aFal(){document.querySelectorAll('[data-ft]').forEach(b=>b.onclick=()=>{FT=b.dataset.ft;PS=null;render()});if($('#fq'))$('#fq').onchange=e=>{FMQ=e.target.value;render()};if(FT=='w'||FT=='m')aPer();else if(FT=='pro')aPro();else if(FT=='mat')aMat();else aFalRes()}
+function aFal(){
+ document.querySelectorAll('[data-ft]').forEach(button=>button.onclick=()=>{FT=button.dataset.ft;PS=null;render()});
+ const machineFilter=$('#fq'),groupFilter=$('#failure-process-group');
+ if(machineFilter)machineFilter.onchange=event=>{FMQ=event.target.value;render()};
+ if(groupFilter)groupFilter.onchange=event=>{restrictProcessGroup=event.target.value==='restricao';render()};
+ if(FT==='w'||FT==='m')aPer();
+ else if(FT==='pro')aPro();
+ else if(FT==='mat')aMat();
+ else aFalRes();
+}
 function vPer(k){const L=perData(k);if(!L.length)return '<div class="card">Sem relatos importados.</div>';if(!PS||!L.find(x=>x.key==PS))PS=L[L.length-1].key;
 const i=L.findIndex(x=>x.key==PS),c=L[i],p=L[i-1],dl=(a,b)=>b?((a>=b?'+':'')+nf((a-b)/b*100,0)+'% vs '+(k=='w'?'semana':'mês')+' anterior'):'sem base anterior',cl=(a,b)=>p?(a>b?'er':'ok'):'';
 const tp=topF(c.F,5),pp=p?Object.fromEntries(topF(p.F,999).map(x=>[x.nome,x.min])):{};
@@ -3867,14 +3929,20 @@ tmat:()=>{
  const groupRows=groups=>groups.map(({label,count,minutes})=>`<tr><td>${esc(label)}</td><td>${count}</td><td>${nf(minutes)}</td></tr>`);
  const suppliers=groupRows(materialBreakdown(entries,entry=>entry.supplier));
  const turns=groupRows(materialBreakdown(entries,({report})=>materialTurnLabels[report.t]||'Sem turno'));
- const rows=sortMaterialReports(entries).map(({report,observation,supplier})=>`<tr>
-  <td>${fd(report.d)}</td><td>${TN[report.t]||'N/I'}</td><td>${report.proc}</td>
-  <td class="rel">${esc(supplier)}</td><td>${esc(ML(observation)||'–')}</td>
-  <td class="rel">${esc(observation||'–')}</td>
- </tr>`);
+ const rows=sortMaterialReports(entries).map(entry=>{
+  const {report,observation}=entry;
+  const fields=materialFieldValues(entry).map(value=>`<td class="rel">${esc(value)}</td>`).join('');
+  return `<tr>
+   <td>${fd(report.d)}</td><td>${TN[report.t]||'N/I'}</td><td>${report.proc}</td>
+   ${fields}<td>${esc(ML(observation)||'–')}</td><td class="rel">${esc(observation||'–')}</td>
+  </tr>`;
+ });
+ const category=AREA==='envase'?'Fornecedor':'Fabricante';
+ const componentSummary=AREA==='refinaria'
+  ?`<div>${tb(['Material (componente)','Ocorr.','Min'],groupRows(materialBreakdown(entries,({report})=>materialComponent(report))))}</div>`:'';
  return sec('Materiais',materialKpis(entries)+`<div class="cols">
-  <div>${tb(['Fornecedor','Ocorr.','Min'],suppliers)}</div><div>${tb(['Turno','Ocorr.','Min'],turns)}</div>
- </div>`+tb(['Data','Turno','Min','Fornecedor','Lote','Relato'],rows));
+  ${componentSummary}<div>${tb([category,'Ocorr.','Min'],suppliers)}</div><div>${tb(['Turno','Ocorr.','Min'],turns)}</div>
+ </div>`+tb(['Data','Turno','Min',...materialFieldHeaders(),'Lote','Relato'],rows));
 },
 trel:()=>sec('Relatos de falha',tb(['Data','Turno','Fator causal','Máquina / etapa','Problema','Min proc.','Min equip.','Relato'],S.F.slice().sort((a,b)=>a.d<b.d?1:-1).map(f=>`<tr><td>${fd(f.d)}</td><td>${f.t?TN[f.t]:'N/I'}</td><td>${esc(f.fator)}</td><td class="rel">${esc([f.etapa,f.eq].filter(Boolean).join(' / ')||'–')}</td><td class="rel">${esc(plabel(f))}</td><td>${f.proc}</td><td>${f.eqp}</td><td class="rel">${esc(txtF(f)||'–')}</td></tr>`))),
 proj:()=>{const P=projData();if(!P||!P.L)return sec('Projeção de fechamento do mês','<p class="mut">Sem dia fechado no mês.</p>');const pp=P.om?P.pj/P.om*100:null,ah=P.pc-P.oa;return sec('Projeção de fechamento do mês ('+PJM.slice(5)+'/'+PJM.slice(0,4)+')',`<div class="grid">${kpi('Projeção de fechamento',nf(P.pj),P.om?nf(pp,1)+'% da ordem ('+nf(P.om)+')':'sem ordem cadastrada',st(pp))}${kpi('Ritmo necessário',P.rt==null?'–':nf(P.rt)+'/dia','média dos últimos '+P.l7.length+' dias: '+nf(P.av),P.rt==null?'':(P.rt<=P.av?'ok':'er'))}${kpi('Produzido até '+dm(P.L).slice(0,5),nf(P.pc),P.om?nf(P.pc/P.om*100,1)+'% da ordem do mês':'')}${kpi(ah>=0?'À frente da ordem':'Atrás da ordem',(ah>=0?'+':'−')+nf(Math.abs(ah)),'ordem acumulada: '+nf(P.oa),ah>=0?'ok':'er')}</div>`+rcv(chProj,320)+'<p class="mut">A projeção repete a média dos últimos dias fechados nos dias restantes com ordem. É uma estimativa.</p>')},
@@ -4021,6 +4089,7 @@ async function openArea(key,module='visao'){
  M=module;SEL=null;RK='min';INCP=false;FT='res';PS=null;PL=[];FMQ='';PJM=null;COST_MONTH=currentMonth();REPON=false;RC=[];shiftPeriod={};
  qualityTurnFilter='all';
  materialSupplierFilter='';
+ restrictProcessGroup=false;
  $('#area-brand').textContent=AREAS[key].name.toUpperCase()+' • COAMO';
  $('#area-heading').textContent=AREAS[key].heading;document.title=areaTitle();
  $('#home').hidden=true;window.dispatchEvent(new Event('coamo:sector-open'));$('.side').hidden=false;$('#dashboard').hidden=false;document.body.classList.remove('home');
