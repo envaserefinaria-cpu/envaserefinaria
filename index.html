@@ -1944,10 +1944,15 @@ function operationalReportDay(day,hour){
  return Number.isFinite(midnight)?new Date(midnight-86400000).toISOString().slice(0,10):day;
 }
 const automaticShiftCauses=new Set([
- 'RESTRICAO DE PROCESSO','MANUTENCAO PREVENTIVA','FALTA DE ESCOAMENTO LOGISTICO'
+ 'RESTRICAO DE PROCESSO','MANUTENCAO PREVENTIVA','FALTA DE ESCOAMENTO LOGISTICO',
+ 'TESTE','TESTES','MEDICAO','MEDICOES','AJUSTE','AJUSTES','MANUTENCAO ANUAL'
 ]);
+function usesOpeningTimeForShift(cause){
+ const normalized=refText(cause);
+ return automaticShiftCauses.has(normalized)||/^TESTES?\s*(?:[/,]| E )\s*MEDIC(?:AO|OES)$/.test(normalized);
+}
 function reportShift(cause,clock,reportedShift){
- if(!automaticShiftCauses.has(refText(cause))||!Number.isInteger(clock?.hour))return reportedShift;
+ if(!usesOpeningTimeForShift(cause)||!Number.isInteger(clock?.hour))return reportedShift;
  const {hour,minute}=clock;
  if(!Number.isInteger(minute)&&(hour===13||hour===21))return reportedShift;
  const openingMinutes=hour*60+(minute??0);
@@ -1959,7 +1964,7 @@ function normalizeFailureReport(report){
   ? {day:report.reportCalendarDay,hour:report.reportStartHour,minute:report.reportStartMinute}
   : reportClockFromInstant(report.ini);
  if(!clock)return report;
- if(Number.isInteger(clock.hour)&&!Number.isInteger(clock.minute)&&automaticShiftCauses.has(refText(report.fator))){
+ if(Number.isInteger(clock.hour)&&!Number.isInteger(clock.minute)&&usesOpeningTimeForShift(report.fator)){
   const savedClock=reportClockFromInstant(report.ini);
   if(savedClock?.day===clock.day&&savedClock.hour===clock.hour)clock={...clock,minute:savedClock.minute};
  }
