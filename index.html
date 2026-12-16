@@ -1895,7 +1895,7 @@ function refOrderColumns(sheet){
 const stripReportFormatting=value=>value.replace(/[\u200b-\u200d\u2060\ufeff]/g,'');
 const reportDayStartsAt=5;
 const reportPlantClock=new Intl.DateTimeFormat('en-CA',{
- timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'
+ timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
 });
 const reportCalendarDate=(year,month,day)=>[
  String(year).padStart(4,'0'),String(month).padStart(2,'0'),String(day).padStart(2,'0')
@@ -1905,40 +1905,67 @@ function reportClockFromInstant(value){
  const instant=new Date(value);
  if(!Number.isFinite(instant.getTime()))return null;
  const parts=Object.fromEntries(reportPlantClock.formatToParts(instant).map(({type,value})=>[type,value]));
- return {day:reportCalendarDate(parts.year,parts.month,parts.day),hour:Number(parts.hour)};
+ return {day:reportCalendarDate(parts.year,parts.month,parts.day),hour:Number(parts.hour),minute:Number(parts.minute)};
+}
+function displayedReportTime(display){
+ const match=String(display??'').match(/(?:^|[\sT])(\d{1,2}):([0-5]\d)(?::[0-5]\d(?:[.,]\d+)?)?(?:\s*(AM|PM))?(?=$|\s)/i);
+ if(!match)return null;
+ const hour=Number(match[1]),period=match[3]?.toUpperCase();
+ if(period?(hour===0||hour>12):hour>=24)return null;
+ return {hour:period?hour%12+(period==='PM'?12:0):hour,minute:Number(match[2])};
 }
 function reportSourceClock(value,display,date1904){
- const hasDisplayedTime=/\d{1,2}:\d{2}/.test(display??'');
+ const displayedTime=displayedReportTime(display);
  if(value instanceof Date){
-  if(!Number.isFinite(value.getTime()))return {day:null,hour:null};
-  const day=reportCalendarDate(value.getFullYear(),value.getMonth()+1,value.getDate());
-  const hasTime=hasDisplayedTime||value.getHours()||value.getMinutes()||value.getSeconds()||value.getMilliseconds();
-  return {day,hour:hasTime?value.getHours():null};
+  if(!Number.isFinite(value.getTime()))return {day:null,hour:null,minute:null};
+  const clock=new Date(value);
+  if(displayedTime?.hour===23&&clock.getHours()===0)clock.setDate(clock.getDate()-1);
+  else if(displayedTime?.hour===0&&clock.getHours()===23)clock.setDate(clock.getDate()+1);
+  const day=reportCalendarDate(clock.getFullYear(),clock.getMonth()+1,clock.getDate());
+  const hasTime=displayedTime||clock.getHours()||clock.getMinutes()||clock.getSeconds()||clock.getMilliseconds();
+  return {day,hour:hasTime?(displayedTime?.hour??clock.getHours()):null,minute:hasTime?(displayedTime?.minute??clock.getMinutes()):null};
  }
  const text=String(value??'').trim();
  if(typeof value==='number'||/^\d{5}(?:\.\d+)?$/.test(text)){
   const serial=Number(value),parsed=XLSX.SSF.parse_date_code(serial,{date1904});
-  if(!parsed)return {day:null,hour:null};
-  return {day:reportCalendarDate(parsed.y,parsed.m,parsed.d),hour:hasDisplayedTime||!Number.isInteger(serial)?parsed.H:null};
+  if(!parsed)return {day:null,hour:null,minute:null};
+  const hasTime=displayedTime||!Number.isInteger(serial);
+  return {day:reportCalendarDate(parsed.y,parsed.m,parsed.d),hour:hasTime?parsed.H:null,minute:hasTime?parsed.M:null};
  }
  const instantClock=reportClockFromInstant(text);
  if(instantClock)return instantClock;
- const time=text.match(/(?:^\d{4}-\d{2}-\d{2}|^\d{1,2}\/\d{1,2}\/\d{4})[ T]+(\d{1,2}):[0-5]\d/i);
- const hour=time?Number(time[1]):null;
- return {day:dt(value),hour:hour!==null&&hour<24?hour:null};
+ const day=dt(value);
+ const time=day?displayedReportTime(text):null;
+ return {day,hour:time?.hour??null,minute:time?.minute??null};
 }
 function operationalReportDay(day,hour){
  if(!day||!Number.isInteger(hour)||hour<0||hour>=reportDayStartsAt)return day;
  const midnight=Date.parse(day+'T00:00:00Z');
  return Number.isFinite(midnight)?new Date(midnight-86400000).toISOString().slice(0,10):day;
 }
+const automaticShiftCauses=new Set([
+ 'RESTRICAO DE PROCESSO','MANUTENCAO PREVENTIVA','FALTA DE ESCOAMENTO LOGISTICO'
+]);
+function reportShift(cause,clock,reportedShift){
+ if(!automaticShiftCauses.has(refText(cause))||!Number.isInteger(clock?.hour))return reportedShift;
+ const {hour,minute}=clock;
+ if(!Number.isInteger(minute)&&(hour===13||hour===21))return reportedShift;
+ const openingMinutes=hour*60+(minute??0);
+ if(openingMinutes<6*60||openingMinutes>=21*60+35)return 3;
+ return openingMinutes<13*60+20?1:2;
+}
 function normalizeFailureReport(report){
- const clock=report.reportCalendarDay
-  ? {day:report.reportCalendarDay,hour:report.reportStartHour}
+ let clock=report.reportCalendarDay
+  ? {day:report.reportCalendarDay,hour:report.reportStartHour,minute:report.reportStartMinute}
   : reportClockFromInstant(report.ini);
  if(!clock)return report;
+ if(Number.isInteger(clock.hour)&&!Number.isInteger(clock.minute)&&automaticShiftCauses.has(refText(report.fator))){
+  const savedClock=reportClockFromInstant(report.ini);
+  if(savedClock?.day===clock.day&&savedClock.hour===clock.hour)clock={...clock,minute:savedClock.minute};
+ }
  const day=operationalReportDay(clock.day,clock.hour);
- return day===report.d?report:{...report,d:day};
+ const shift=reportShift(report.fator,clock,report.t);
+ return day===report.d&&shift===report.t?report:{...report,d:day,t:shift};
 }
 function reportOperatorName(value){
  if(typeof value!=='string')return '';
@@ -1986,11 +2013,14 @@ else if(k.includes('relato')){
   const startedAt=r[startedAtHeader];
   const startCell=startedAtHeader&&startColumn>=0?sheet[XLSX.utils.encode_cell({r:r.__rowNum__,c:startColumn})]:null;
   const clock=reportSourceClock(startedAt,startCell?.w,date1904);
-  const d=operationalReportDay(clock.day,clock.hour),id=r[headers.get('RELATO')],t=turnoN(r['TURNO']);
+  const d=operationalReportDay(clock.day,clock.hour),id=r[headers.get('RELATO')];
   if(!d||id==null){invalid++;continue}
+  const cause=r['FATOR CAUSAL']||'SEM CLASSIFICAÇÃO';
+  const reportedShift=turnoN(r['TURNO']);
+  const shift=reportShift(cause,clock,Number.isNaN(reportedShift)?null:reportedShift);
   if(!firstDay||d<firstDay)firstDay=d;
   if(!lastDay||d>lastDay)lastDay=d;
-  const o={id:String(id),d,reportCalendarDay:clock.day,reportStartHour:clock.hour,t:isNaN(t)?null:t,fator:r['FATOR CAUSAL']||'SEM CLASSIFICAÇÃO',etapa:r['ETAPA'],eq:r['EQUIPAMENTO'],prob:r['PROBLEMA'],obs:r['OBSERVAÇÃO RELATO'],proc:num(r['QT PERDA PROC'])||0,eqp:num(r['QT PERDA EQUIP'])||0,sit:r['SITUAÇÃO'],ini:startedAt instanceof Date?startedAt.toISOString():null,pos:r['NOME POSIÇÃO'],sec:r['FATOR CAUSAL SEC.'],comp:pkv(r,/^COMPONENTE/),caus:r['CAUSA'],grau:r['GRAU IMPACTO'],rei:r['REINCIDENTE'],acao:r['AÇÃO CORRETIVA']};
+  const o={id:String(id),d,reportCalendarDay:clock.day,reportStartHour:clock.hour,reportStartMinute:clock.minute,t:shift,fator:cause,etapa:r['ETAPA'],eq:r['EQUIPAMENTO'],prob:r['PROBLEMA'],obs:r['OBSERVAÇÃO RELATO'],proc:num(r['QT PERDA PROC'])||0,eqp:num(r['QT PERDA EQUIP'])||0,sit:r['SITUAÇÃO'],ini:startedAt instanceof Date?startedAt.toISOString():null,pos:r['NOME POSIÇÃO'],sec:r['FATOR CAUSAL SEC.'],comp:pkv(r,/^COMPONENTE/),caus:r['CAUSA'],grau:r['GRAU IMPACTO'],rei:r['REINCIDENTE'],acao:r['AÇÃO CORRETIVA']};
   if(AREA==='refinaria')o.processName=r['PROCESSO'];
   const rawOperator=openedByInAA
    ? sheet['AA'+(r.__rowNum__+1)]?.v
@@ -2794,19 +2824,124 @@ function FQ(F){return !FMQ?F:F.filter(f=>FMQ==='__sem'?!f.eq:f.eq===FMQ)}
 function fqBar(){const m={};S.Fall.forEach(f=>{const k=f.eq?String(f.eq):'';m[k]=(m[k]||0)+1});const ks=Object.keys(m).filter(Boolean).sort();
 return `<div class="card"><div class="bar"><label class="mut">Máquina</label><select id="fq" style="max-width:100%"><option value="">Todas as máquinas</option>${ks.map(k=>`<option value="${esc(k)}" ${k===FMQ?'selected':''}>${esc(k)} (${m[k]})</option>`).join('')}${m['']?`<option value="__sem" ${FMQ==='__sem'?'selected':''}>Sem máquina informada (${m['']})</option>`:''}</select><span class="mut">${S.F.length} de ${S.Fall.length} relatos</span></div></div>`}
 const MC=t=>{t=clean(t).toUpperCase();if(/PR[EÉ]-?\s?FORMA/.test(t))return'PRÉ-FORMA';if(/CART[AÃ]|ENCANOAD|DELAMIN/.test(t))return'CARTÃO';if(/FILME|STRETCH/.test(t))return'FILME';if(/R[OÓ]TULO/.test(t))return'RÓTULO';if(/TAMPA/.test(t))return'TAMPA';if(/ADESIVO|HOTMELT/.test(t))return'ADESIVO';if(/ENROSC/.test(t))return'ENROSCOS (material não citado)';return'SEM DETALHE'};
-const MF=t=>{t=clean(t).toUpperCase();return t.includes('KLABIN')?'KLABIN':/SMURFIT|WESTR|WESTT/.test(t)?'SMURFIT WESTROCK':'NÃO INFORMADO'};
-const matKey=f=>clean(f.comp).toUpperCase()||'SEM COMPONENTE';
+const unlistedSupplier='Não informado';
+const materialSupplierAliases=[
+ ['INGEPAC',/\bINGE[\s-]*PACK?\b/],
+ ['CONVERPLAST',/\bCONVER[\s-]*PLAST\b/],
+ ['KLABIN',/\bKLABIN\b/],
+ ['SMURFIT WESTROCK',/\b(?:SMURFIT|WEST[\s-]*ROCK|WESTROK|WESTR|WESTT)\b/]
+];
+const supplierEntryEnd=/(?:^|[\s,.;|]+)(?:LOTE|DATA|VALIDADE|ORIGEM|NF|NOTA FISCAL|TOTAL|QTD|QUANTIDADE|PROBLEMA|RELATO|OBSERVA[CÇ][AÃ]O|MATERIAL|COMPONENTE|FORNECEDOR|FABRICANTE)\b|[\r\n;|]/i;
+function knownMaterialSupplier(value){
+ const key=refText(value);
+ return materialSupplierAliases.find(([,alias])=>alias.test(key))?.[0]??null;
+}
+function labeledMaterialSupplier(observation,pattern){
+ const field=observation.match(pattern);
+ if(!field)return null;
+ const entry=clean(field[2].split(supplierEntryEnd,1)[0]).replace(/^[\s'"“”]+|[\s:.,'"“”]+$/g,'');
+ if(!entry||/^(?:N\/?I|N\/A|NAO INFORMAD[OA]|SEM INFORMACAO|DESCONHECID[OA]|NAO IDENTIFICAD[OA])$/.test(refText(entry)))return unlistedSupplier;
+ const known=knownMaterialSupplier(entry);
+ if(known)return known;
+ return field[1]&&/\p{L}/u.test(entry)?entry.toLocaleUpperCase('pt-BR'):null;
+}
+function materialSupplier(observation){
+ const text=String(observation??'').trim();
+ return labeledMaterialSupplier(text,/\bFORNECEDOR(?:A)?(?:[ \t]+(?:DO MATERIAL|DA EMBALAGEM))?[ \t]*([:=–—-])?\s*([\s\S]*)/i)
+  ??labeledMaterialSupplier(text,/\bFABRICANTE[ \t]*([:=–—-])?\s*([\s\S]*)/i)
+  ??knownMaterialSupplier(text)??unlistedSupplier;
+}
 const ML=t=>{const m=clean(t).match(/LOTE\s*[:\-]*\s*(\d[\d\-]*)/i);return m?m[1]:''};
-function vMat(){const F=S.F.filter(f=>f.fator==='MATERIAL'),np=sum(S.np,'proc')||1,mn=sum(F,'proc'),txt=f=>f.obs&&!/^RELATO GERADO/i.test(clean(f.obs))?clean(f.obs):'',v=VS.mat;
-const gr=fn=>{const g={};F.forEach(f=>{const k=fn(f),o=g[k]=g[k]||{k,n:0,min:0};o.n++;o.min+=f.proc});return Object.values(g).sort((a,b)=>b.min-a.min)};
-const gray=['SEM COMPONENTE','NÃO INFORMADO','Sem turno'],bars=L=>{const mx=L.length?Math.max(...L.map(x=>x.min))||1:1;return L.map(x=>`<div style="display:flex;align-items:center;gap:8px;margin:7px 0"><span style="flex:0 0 38%;white-space:normal">${esc(x.k)}</span><div style="flex:1;height:10px;background:var(--hd);border-radius:5px"><div style="width:${x.min/mx*100}%;height:10px;border-radius:5px;background:${gray.includes(x.k)?'var(--na)':'var(--pri)'}"></div></div><span class="mut" style="flex:0 0 27%;text-align:right">${x.n} · ${nf(x.min)} min</span></div>`).join('')||'<p class="mut">Sem registros.</p>'};
-const tl={1:'Turno A',2:'Turno B',3:'Turno C',0:'Sem turno'},R=F.slice().sort((a,b)=>a.d<b.d?1:-1);
-const kp=`<div class="grid">${kpi('Ocorrências',F.length,'relatos de material')}${kpi('Minutos de processo',nf(mn),'no período')}${kpi('Perda estimada',nf(mn*CFG.vel),'caixas (teórica)','','Minutos × velocidade nominal')}${kpi('Das não programadas',nf(mn/np*100,1)+'%','dos minutos não programados')}</div>`+seg('mat',[['res','Resumo'],['rel','Relatos']]);
-if(v==='rel')return kp+`<div class="card"><h3>Relatos de material</h3><div class="bar noprint">${limSel('mat',10)}<span class="mut">${rowsInfo(R,'mat',10)}, do mais recente ao mais antigo</span></div><table><tr><th>Data</th><th>Turno</th><th>Min</th><th>Material</th><th>Fabricante</th><th>Lote</th><th>Nº do relato</th><th>Operador</th><th>Relato</th></tr>${cut(R,'mat',10).map(f=>`<tr><td>${fd(f.d)}</td><td>${f.t?TN[f.t]:'N/I'}</td><td>${f.proc}</td><td class="rel">${cl(matKey(f))}</td><td class="rel">${cl(MF(txt(f)))}</td><td>${esc(ML(txt(f))||'–')}</td><td>${esc(f.id??'–')}</td><td class="rel">${esc(f.openedByName||'Não informado')}</td><td class="rel">${txt(f)?`<details><summary>Ver</summary>${esc(txt(f))}</details>`:'–'}</td></tr>`).join('')||'<tr><td colspan="9">Sem registros</td></tr>'}</table></div>`;
-return kp+`<div class="cols"><div class="card"><h3>Por material (pelo componente do relato)</h3>${bars(gr(f=>matKey(f)))}<p class="mut">O material vem da coluna componente do relato. Relatos sem componente aparecem como SEM COMPONENTE.</p></div>
-<div class="card"><h3>Por fabricante</h3>${bars(gr(f=>MF(txt(f))))}<h3 style="margin-top:14px">Por turno</h3>${bars(gr(f=>tl[f.t||0]))}</div></div>
-<div class="card"><h3>Minutos por dia</h3>${cv('c1',260)}</div>`}
-function aMat(){const F=S.F.filter(f=>f.fator==='MATERIAL'),ds=[...new Set(F.map(f=>f.d))].sort();ch('c1','bar',{labels:ds.map(fd),datasets:[{label:'Min de processo',data:ds.map(d=>sum(F.filter(f=>f.d==d),'proc')),backgroundColor:css('--pri')}]},{layout:{padding:{top:36}},scales:{y:{grace:'8%'}},plugins:{legend:{display:false},vl:{on:1}}})}
+const materialTurnLabels={1:'Turno A',2:'Turno B',3:'Turno C'};
+let materialSupplierFilter='';
+function materialEntries(){
+ return S.F.filter(report=>refText(report.fator)==='MATERIAL').map(report=>({
+  report,observation:txtF(report),supplier:materialSupplier(report.obs)
+ }));
+}
+function materialBreakdown(entries,labelFor){
+ const groups=new Map();
+ for(const entry of entries){
+  const label=labelFor(entry);
+  const group=groups.get(label)??{label,count:0,minutes:0};
+  group.count++;
+  group.minutes+=entry.report.proc;
+  groups.set(label,group);
+ }
+ return [...groups.values()].sort((a,b)=>b.minutes-a.minutes||b.count-a.count||a.label.localeCompare(b.label,'pt-BR'));
+}
+function materialKpis(entries){
+ const minutes=entries.reduce((total,entry)=>total+entry.report.proc,0);
+ const unplannedMinutes=sum(S.np,'proc');
+ return `<div class="grid">
+  ${kpi('Ocorrências',entries.length,'relatos de material')}
+  ${kpi('Minutos de processo',nf(minutes),'no período')}
+  ${kpi('Perda estimada',nf(minutes*CFG.vel),'caixas (teórica)','','Minutos × velocidade nominal')}
+  ${kpi('Das não programadas',nf(unplannedMinutes?minutes/unplannedMinutes*100:0,1)+'%','dos minutos não programados')}
+ </div>`;
+}
+function materialBars(groups){
+ const maxMinutes=Math.max(1,...groups.map(group=>group.minutes));
+ return groups.map(({label,count,minutes})=>`
+  <div style="display:flex;align-items:center;gap:8px;margin:7px 0">
+   <span style="flex:0 0 38%;overflow-wrap:anywhere">${esc(label)}</span>
+   <div style="flex:1;height:10px;background:var(--hd);border-radius:5px">
+    <div style="width:${minutes/maxMinutes*100}%;height:10px;border-radius:5px;background:${[unlistedSupplier,'Sem turno'].includes(label)?'var(--na)':'var(--pri)'}"></div>
+   </div>
+   <span class="mut" style="flex:0 0 27%;text-align:right">${count} · ${nf(minutes)} min</span>
+  </div>`).join('')||'<p class="mut">Sem registros.</p>';
+}
+function sortMaterialReports(entries){
+ return entries.slice().sort((a,b)=>b.report.d.localeCompare(a.report.d)||
+  String(b.report.ini??'').localeCompare(String(a.report.ini??'')));
+}
+function vMat(){
+ const allEntries=materialEntries();
+ const suppliers=[...new Set(allEntries.map(entry=>entry.supplier))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+ if(materialSupplierFilter&&!suppliers.includes(materialSupplierFilter))materialSupplierFilter='';
+ const entries=materialSupplierFilter?allEntries.filter(entry=>entry.supplier===materialSupplierFilter):allEntries;
+ const options=suppliers.map(supplier=>`<option value="${esc(supplier)}"${supplier===materialSupplierFilter?' selected':''}>${esc(supplier)}</option>`).join('');
+ const filters=`<div class="card noprint"><div class="field" style="width:min(100%,19rem)">
+  <label for="material-supplier-filter">Fornecedor</label>
+  <select id="material-supplier-filter"><option value="">Todos os fornecedores</option>${options}</select>
+ </div></div>`;
+ const summary=filters+materialKpis(entries)+seg('mat',[['res','Resumo'],['rel','Relatos']]);
+ if(VS.mat==='rel'){
+  const records=sortMaterialReports(entries);
+  const rows=cut(records,'mat',10).map(({report,observation,supplier})=>`<tr>
+   <td>${fd(report.d)}</td><td>${TN[report.t]||'N/I'}</td><td>${report.proc}</td>
+   <td class="rel">${cl(supplier)}</td><td>${esc(ML(observation)||'–')}</td>
+   <td>${esc(report.id??'–')}</td><td class="rel">${esc(report.openedByName||'Não informado')}</td>
+   <td class="rel">${observation?`<details><summary>Ver</summary>${esc(observation)}</details>`:'–'}</td>
+  </tr>`);
+  return summary+`<div class="card"><h3>Relatos de material</h3>
+   <div class="bar noprint">${limSel('mat',10)}<span class="mut">${rowsInfo(records,'mat',10)}, do mais recente ao mais antigo</span></div>
+   ${tb(['Data','Turno','Min','Fornecedor','Lote','Nº do relato','Operador','Relato'],rows,'Sem relatos para o fornecedor selecionado.')}
+  </div>`;
+ }
+ return summary+`<div class="cols">
+  <div class="card"><h3>Por fornecedor</h3>${materialBars(materialBreakdown(entries,entry=>entry.supplier))}</div>
+  <div class="card"><h3>Por turno</h3>${materialBars(materialBreakdown(entries,({report})=>materialTurnLabels[report.t]||'Sem turno'))}</div>
+ </div><div class="card"><h3>Minutos por dia</h3>${cv('c1',260)}</div>`;
+}
+function aMat(){
+ const filter=$('#material-supplier-filter');
+ filter.onchange=()=>{
+  materialSupplierFilter=filter.value;
+  render();
+  $('#material-supplier-filter').focus({preventScroll:true});
+ };
+ if(VS.mat==='rel')return;
+ const minutesByDay=new Map();
+ for(const {report,supplier} of materialEntries()){
+  if(materialSupplierFilter&&supplier!==materialSupplierFilter)continue;
+  minutesByDay.set(report.d,(minutesByDay.get(report.d)||0)+report.proc);
+ }
+ const days=[...minutesByDay.keys()].sort();
+ ch('c1','bar',{labels:days.map(fd),datasets:[{
+  label:'Min de processo',data:days.map(day=>minutesByDay.get(day)),backgroundColor:css('--pri')
+ }]},{layout:{padding:{top:36}},scales:{y:{grace:'8%'}},plugins:{legend:{display:false},vl:{on:1}}});
+}
 function vFal(){S.Fall=S.F;if(FT=='fat'||FT=='pro')S.F=FQ(S.Fall);const T=[['res','Resumo'],['w','Semanal'],['m','Mensal'],['fat','Fator causal'],['pro','Problemas'],['mat','Materiais']];
 return `<div class="bar tabs">${T.map(([k,l])=>`<button class="${FT==k?'btn primary':'btn'}" data-ft="${k}">${l}</button>`).join('')}</div>`+(FT=='w'||FT=='m'?vPer(FT):FT=='fat'?fqBar()+fatTab():FT=='pro'?fqBar()+vPro():FT=='mat'?vMat():vFalRes())}
 function aFal(){document.querySelectorAll('[data-ft]').forEach(b=>b.onclick=()=>{FT=b.dataset.ft;PS=null;render()});if($('#fq'))$('#fq').onchange=e=>{FMQ=e.target.value;render()};if(FT=='w'||FT=='m')aPer();else if(FT=='pro')aPro();else if(FT=='mat')aMat();else aFalRes()}
@@ -3721,8 +3856,20 @@ gfat:()=>sec('Minutos por fator causal e turno',rcv(chFat,Math.max(260,Math.min(
 tpro:()=>{const G={};S.F.forEach(f=>{const l=plabel(f),k=f.fator+'|'+l,o=G[k]=G[k]||{fator:f.fator,l,n:0,min:0};o.n++;o.min+=f.proc});const L=Object.values(G).sort((a,b)=>b.min-a.min),tot=sum(S.F,'proc')||1;return sec('Problemas por fator causal',tb(['Problema','Fator causal','Ocorr.','Min','% total','Caixas (est.)'],L.map(x=>`<tr><td>${esc(x.l)}</td><td>${esc(x.fator)}</td><td>${x.n}</td><td>${nf(x.min)}</td><td>${nf(x.min/tot*100,1)}%</td><td>${nf(x.min*CFG.vel)}</td></tr>`)))},
 teq:()=>sec('Etapa e equipamento',eqTab()),
 tpos:()=>{const pos={};S.F.filter(f=>f.pos).forEach(f=>{const o=pos[f.pos]=pos[f.pos]||{n:0,min:0,eq:f.eq};o.n++;o.min+=f.proc});return sec('Posição do equipamento (TAG)',tb(['Posição','Equipamento','Ocorr.','Min'],Object.entries(pos).sort((a,b)=>b[1].min-a[1].min).map(([k,o])=>`<tr><td>${esc(k)}</td><td>${esc(o.eq||'–')}</td><td>${o.n}</td><td>${nf(o.min)}</td></tr>`),'Sem posição informada.'))},
-tmat:()=>{const F=S.F.filter(f=>f.fator==='MATERIAL'),np=sum(S.np,'proc')||1,mn=sum(F,'proc'),gr=fn=>{const g={};F.forEach(f=>{const k=fn(f),o=g[k]=g[k]||{k,n:0,min:0};o.n++;o.min+=f.proc});return Object.values(g).sort((a,b)=>b.min-a.min).map(x=>`<tr><td>${esc(x.k)}</td><td>${x.n}</td><td>${nf(x.min)}</td></tr>`)},tl={1:'Turno A',2:'Turno B',3:'Turno C',0:'Sem turno'};
-return sec('Materiais',`<div class="grid">${kpi('Ocorrências',F.length,'relatos de material')}${kpi('Minutos de processo',nf(mn),'no período')}${kpi('Perda estimada',nf(mn*CFG.vel),'caixas (teórica)')}${kpi('Das não programadas',nf(mn/np*100,1)+'%','')}</div><div class="cols"><div>${tb(['Material (componente)','Ocorr.','Min'],gr(f=>matKey(f)))}</div><div>${tb(['Fabricante','Ocorr.','Min'],gr(f=>MF(txtF(f))))}${tb(['Turno','Ocorr.','Min'],gr(f=>tl[f.t||0]))}</div></div>`+tb(['Data','Turno','Min','Material','Fabricante','Lote','Relato'],F.slice().sort((a,b)=>a.d<b.d?1:-1).map(f=>`<tr><td>${fd(f.d)}</td><td>${f.t?TN[f.t]:'N/I'}</td><td>${f.proc}</td><td>${esc(matKey(f))}</td><td>${esc(MF(txtF(f)))}</td><td>${esc(ML(txtF(f))||'–')}</td><td class="rel">${esc(txtF(f)||'–')}</td></tr>`)))},
+tmat:()=>{
+ const entries=materialEntries();
+ const groupRows=groups=>groups.map(({label,count,minutes})=>`<tr><td>${esc(label)}</td><td>${count}</td><td>${nf(minutes)}</td></tr>`);
+ const suppliers=groupRows(materialBreakdown(entries,entry=>entry.supplier));
+ const turns=groupRows(materialBreakdown(entries,({report})=>materialTurnLabels[report.t]||'Sem turno'));
+ const rows=sortMaterialReports(entries).map(({report,observation,supplier})=>`<tr>
+  <td>${fd(report.d)}</td><td>${TN[report.t]||'N/I'}</td><td>${report.proc}</td>
+  <td class="rel">${esc(supplier)}</td><td>${esc(ML(observation)||'–')}</td>
+  <td class="rel">${esc(observation||'–')}</td>
+ </tr>`);
+ return sec('Materiais',materialKpis(entries)+`<div class="cols">
+  <div>${tb(['Fornecedor','Ocorr.','Min'],suppliers)}</div><div>${tb(['Turno','Ocorr.','Min'],turns)}</div>
+ </div>`+tb(['Data','Turno','Min','Fornecedor','Lote','Relato'],rows));
+},
 trel:()=>sec('Relatos de falha',tb(['Data','Turno','Fator causal','Máquina / etapa','Problema','Min proc.','Min equip.','Relato'],S.F.slice().sort((a,b)=>a.d<b.d?1:-1).map(f=>`<tr><td>${fd(f.d)}</td><td>${f.t?TN[f.t]:'N/I'}</td><td>${esc(f.fator)}</td><td class="rel">${esc([f.etapa,f.eq].filter(Boolean).join(' / ')||'–')}</td><td class="rel">${esc(plabel(f))}</td><td>${f.proc}</td><td>${f.eqp}</td><td class="rel">${esc(txtF(f)||'–')}</td></tr>`))),
 proj:()=>{const P=projData();if(!P||!P.L)return sec('Projeção de fechamento do mês','<p class="mut">Sem dia fechado no mês.</p>');const pp=P.om?P.pj/P.om*100:null,ah=P.pc-P.oa;return sec('Projeção de fechamento do mês ('+PJM.slice(5)+'/'+PJM.slice(0,4)+')',`<div class="grid">${kpi('Projeção de fechamento',nf(P.pj),P.om?nf(pp,1)+'% da ordem ('+nf(P.om)+')':'sem ordem cadastrada',st(pp))}${kpi('Ritmo necessário',P.rt==null?'–':nf(P.rt)+'/dia','média dos últimos '+P.l7.length+' dias: '+nf(P.av),P.rt==null?'':(P.rt<=P.av?'ok':'er'))}${kpi('Produzido até '+dm(P.L).slice(0,5),nf(P.pc),P.om?nf(P.pc/P.om*100,1)+'% da ordem do mês':'')}${kpi(ah>=0?'À frente da ordem':'Atrás da ordem',(ah>=0?'+':'−')+nf(Math.abs(ah)),'ordem acumulada: '+nf(P.oa),ah>=0?'ok':'er')}</div>`+rcv(chProj,320)+'<p class="mut">A projeção repete a média dos últimos dias fechados nos dias restantes com ordem. É uma estimativa.</p>')},
 qual:()=>sec('Qualidade dos dados',vQual()),
@@ -3867,6 +4014,7 @@ async function openArea(key,module='visao'){
  status.textContent='';
  M=module;SEL=null;RK='min';INCP=false;FT='res';PS=null;PL=[];FMQ='';PJM=null;COST_MONTH=currentMonth();REPON=false;RC=[];shiftPeriod={};
  qualityTurnFilter='all';
+ materialSupplierFilter='';
  $('#area-brand').textContent=AREAS[key].name.toUpperCase()+' • COAMO';
  $('#area-heading').textContent=AREAS[key].heading;document.title=areaTitle();
  $('#home').hidden=true;window.dispatchEvent(new Event('coamo:sector-open'));$('.side').hidden=false;$('#dashboard').hidden=false;document.body.classList.remove('home');
