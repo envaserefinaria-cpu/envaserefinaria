@@ -1010,6 +1010,21 @@ body:has(#checklist-page[open]){overflow:hidden}
 @media screen and (max-width:420px){
  .quality-filter-grid{grid-template-columns:minmax(0,1fr);gap:10px}
 }
+
+/* Layout local: aba Produção do Envase */
+.side .skip-link:not(:focus){width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.side .skip-link:focus{position:fixed;inset:8px auto auto 8px;z-index:9999;transform:none;outline:2px solid currentColor}
+.prod-charts .prod-cv{height:274px;min-width:0}
+.prod-charts .prod-accum-cv{height:246px}
+.prod-chart-control{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+.prod-chart-control select{min-height:44px;max-width:100%}
+.prod-chart-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.prod-chart-values div{min-width:0;border:1px solid var(--bd);border-radius:10px;padding:9px}
+.prod-chart-values dt{font-size:.82rem;line-height:1.25}
+.prod-chart-values dd{margin:3px 0 0;font-size:1.06rem;font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.prod-chart-turns{margin:4px 0 0;font-size:.92rem}
+@media(max-width:600px){.prod-charts .prod-cv{height:228px}.prod-charts .prod-accum-cv{height:198px}.prod-chart-values{gap:4px}.prod-chart-values div{padding:6px}.prod-chart-values dd{font-size:.98rem}}
+@media print{.side .skip-link{display:none!important}}
 </style><link rel="stylesheet" href="./painel-glass.css?v=a5fe9a49eaee">
 </head><body class="home coamo-glass">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -2842,15 +2857,65 @@ function vProd(){
 }
 function vProdContent(){const wk={};S.fech.forEach(d=>{const w=wk[mon(d)]=wk[mon(d)]||{p:0,o:0,n:0};w.p+=S.pd[d].sum;w.o+=DB.ordem[d]||0;w.n++});
 const ords=[...new Set(S.dias.map(d=>DB.ordem[d]))],oneO=ords.length===1,v=VS.prod,sg=seg('prod',[['graf','Gráficos'],['acum','Acumulado por dia'],['det','Detalhe por data'],['sem','Por semana']]);
-if(v==='graf')return sg+`<div class="card performance-chart"><h2>Produção diária por turno</h2>${cv('c1',380)}</div><div class="card performance-chart"><h2>Evolução acumulada</h2>${cv('c2',350)}</div>`;
+if(v==='graf')return sg+prodCharts();
 if(v==='acum')return sg+accTab();
 if(v==='det')return sg+`<div class="card"><h3>Detalhe por data</h3><div class="bar noprint">${limSel('det',7)}<span class="mut">${oneO?'Ordem diária: '+nf(ords[0])+' cx':'A ordem muda de um dia para outro'}. ${rowsInfo(S.dias,'det',7)}</span></div><table><tr><th>Dia</th><th>A</th><th>B</th><th>C</th><th>Total</th>${oneO?'':'<th>Ordem</th>'}<th>Cumprimento</th></tr>${cutEnd(S.dias,'det',7).map(d=>{const f=S.fech.includes(d),p=f&&DB.ordem[d]?S.pd[d].sum/DB.ordem[d]*100:null,o=S.pd[d];return`<tr><td>${fd(d)}</td><td>${nf(o[1])}</td><td>${nf(o[2])}</td><td>${nf(o[3])}</td><td style="font-weight:600">${nf(o.sum)}</td>${oneO?'':'<td>'+nf(DB.ordem[d])+'</td>'}<td><span class="pill ${st(p)}">${p==null?'parcial':nf(p,1)+'%'}</span></td></tr>`}).join('')}</table></div>`;
 return sg+`<div class="card"><h3>Por semana (dias fechados, semana iniciando na segunda)</h3><table><tr><th>Semana</th><th>Dias</th><th>Produção</th><th>Ordem</th><th>Cumprimento</th></tr>${Object.keys(wk).sort().map(k=>{const w=wk[k],p=w.o?w.p/w.o*100:null;return`<tr><td>${fd(k)}</td><td>${w.n}</td><td>${nf(w.p)}</td><td>${nf(w.o)}</td><td><span class="pill ${st(p)}">${nf(p,1)}%</span></td></tr>`}).join('')}</table></div>`}
 function accTab(){let a=0,b=0;const R=S.dias.map(d=>{a+=S.pd[d].sum;b+=DB.ordem[d]||0;return{d,p:a,o:b,f:S.fech.includes(d)}}),mg=R.reduce((m,x)=>x.o-x.p>m.v?{v:x.o-x.p,d:x.d}:m,{v:0,d:null});
 return `<div class="card"><h3>Acumulado por dia</h3><div class="bar noprint">${limSel('acum',10)}<span class="mut">${rowsInfo(R,'acum',10)}</span></div><table><tr><th>Dia</th><th>Produção</th><th>Ordem</th><th>Diferença</th><th>Cumprimento</th></tr>${cutEnd(R,'acum',10).map(x=>{const df=x.p-x.o,p=x.o?x.p/x.o*100:null;return`<tr><td>${fd(x.d)}${x.f?'':' (parcial)'}</td><td>${nf(x.p)}</td><td>${nf(x.o)}</td><td style="color:var(--${df<0?'er':'ok'})${x.d===mg.d?';font-weight:700':''}">${df<0?'−'+nf(-df):'+'+nf(df)}</td><td>${nf(p,1)}%</td></tr>`}).join('')}</table><p class="mut">Valores acumulados desde o início do período. A ordem soma só os dias que têm produção lançada. O maior atraso fica em negrito.</p></div>`}
-function aProd(){const T=TC();
-ch('c1','bar',{labels:S.dias.map(fd),datasets:[1,2,3].map(t=>({label:'Turno '+TN[t],data:S.dias.map(d=>S.pd[d][t]),backgroundColor:T[t]}))},{layout:{padding:{top:30}},scales:{x:{stacked:true},y:{stacked:true,grace:'6%'}},plugins:{legend:{position:'bottom'},vl:{on:1,stack:true,total:true,inside:['#fff','#412402','#04342C']}}});
-let a=0,b=0;ch('c2','line',{labels:S.dias.map(fd),datasets:[{label:'Produção acumulada',data:S.dias.map(d=>a+=S.pd[d].sum),borderColor:T[1],backgroundColor:T[1],borderWidth:2.5,pointRadius:3},{label:'Ordem acumulada',data:S.dias.map(d=>b+=DB.ordem[d]||0),borderColor:css('--er'),backgroundColor:css('--er'),borderDash:[5,4],borderWidth:1.8,pointRadius:2}]},{layout:{padding:{right:innerWidth<720?92:112}},interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom'},ac:{on:1}}})}
+const prodDiff=(a,b)=>b==null?'–':(a>b?'+':a<b?'−':'')+nf(Math.abs(a-b));
+const prodValues=(a,b)=>`<dl class="prod-chart-values"><div><dt>Realizado</dt><dd>${nf(a)}</dd></div><div><dt>Ordem</dt><dd>${nf(b)}</dd></div><div><dt>Diferença</dt><dd>${prodDiff(a,b)}</dd></div></dl>`;
+function prodCharts(){
+ if(!S.dias.length)return '<div class="card"><p>Sem produção registrada no período selecionado.</p></div>';
+ const hasOrder=S.dias.some(d=>DB.ordem[d]!=null);
+ const actual=S.dias.reduce((n,d)=>n+S.pd[d].sum,0), order=hasOrder?S.dias.reduce((n,d)=>n+(DB.ordem[d]||0),0):null;
+ return `<div class="prod-charts">
+ <section class="card performance-chart"><h2>Produção diária por turno</h2>
+ <p class="mut">Caixas. Toque numa barra ou selecione uma data abaixo.${hasOrder?' O traço indica a ordem do dia.':''}</p>
+ <div class="cv prod-cv"><canvas id="c1" role="img" aria-label="Barras de produção diária por turno"></canvas></div>
+ <div class="prod-chart-control"><label for="prod-chart-day">Data</label><select id="prod-chart-day" aria-controls="prod-chart-detail">${S.dias.map(d=>`<option value="${esc(d)}">${esc(fd(d))}</option>`).join('')}</select></div>
+ <div id="prod-chart-detail" role="status" aria-atomic="true"></div></section>
+ <section class="card performance-chart"><h2>Evolução acumulada</h2>${prodValues(actual,order)}
+ <p class="mut">Em caixas, para os dias com produção registrada no período.</p>
+ <div class="cv prod-cv prod-accum-cv"><canvas id="c2" role="img" aria-label="Evolução acumulada da produção em caixas"></canvas></div></section></div>`;
+}
+function aProd(){
+ const picker=$('#prod-chart-day'), detail=$('#prod-chart-detail');
+ if(!picker||!detail||!S.dias.length)return;
+ const days=S.dias.slice(), T=TC(), orders=days.map(d=>DB.ordem[d]??null), hasOrder=orders.some(x=>x!=null);
+ const selectDay=d=>{
+  const day=S.pd[d];if(!day)return;
+  picker.value=d;
+  detail.innerHTML=prodValues(day.sum,DB.ordem[d]??null)+
+   '<p class="prod-chart-turns">'+[1,2,3].map(t=>'Turno '+esc(TN[t])+': '+(day[t]!=null?nf(day[t]):'–')).join(' · ')+'</p>';
+ };
+ picker.addEventListener('change',()=>selectDay(picker.value));
+ selectDay(days.at(-1));
+ const compact=innerWidth<600;
+ const axes={x:{ticks:{autoSkip:true,maxRotation:0,maxTicksLimit:compact?5:12}},y:{beginAtZero:true,ticks:{maxTicksLimit:5}}};
+ const orderMarkers={id:'envaseDailyOrder',afterDatasetsDraw(chart){
+  const {ctx,scales:{x,y}}=chart;
+  if(!hasOrder)return;
+  const half=Math.min(22,(x.right-x.left)/Math.max(days.length,1)*.36);
+  ctx.save();ctx.strokeStyle=css('--er');ctx.lineWidth=2;ctx.setLineDash([4,3]);
+  for(let i=0;i<orders.length;i++){if(orders[i]==null)continue;const px=x.getPixelForValue(i),py=y.getPixelForValue(orders[i]);ctx.beginPath();ctx.moveTo(px-half,py);ctx.lineTo(px+half,py);ctx.stroke();}
+  ctx.restore();
+ }};
+ const c1=$('#c1');
+ if(window.Chart&&c1){
+  const chart=new Chart(c1,{type:'bar',data:{labels:days.map(fd),datasets:[1,2,3].map(t=>({label:'Turno '+TN[t],data:days.map(d=>S.pd[d][t]),backgroundColor:T[t],maxBarThickness:46}))},plugins:[orderMarkers],options:{
+   responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},
+   onClick:(event,hits,instance)=>{const index=hits[0]?.index??Math.round(instance.scales.x.getValueForPixel(event.x));if(days[index])selectDay(days[index]);},
+   scales:{x:{...axes.x,stacked:true},y:{...axes.y,stacked:true,grace:'8%',suggestedMax:orders.reduce((m,n)=>Math.max(m,n??0),0)}},
+   plugins:{legend:{position:'bottom',labels:{boxWidth:10}},tooltip:{enabled:false}}
+  }});CH.push(chart);
+ }
+ let a=0,b=0;
+ ch('c2','line',{labels:days.map(fd),datasets:[
+  {label:'Realizado',data:days.map(d=>a+=S.pd[d].sum),borderColor:T[1],backgroundColor:T[1],borderWidth:2.5,pointRadius:days.length>12?0:2},
+  ...(hasOrder?[{label:'Ordem',data:orders.map(o=>b+=o??0),borderColor:css('--er'),backgroundColor:css('--er'),borderDash:[5,4],borderWidth:2,pointRadius:0}]:[])
+ ]},{scales:axes,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:12}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+nf(c.parsed.y)+' caixas'}}}});
+}
 function vTurno(t){const nd=S.nd[t],cp=nd*capT(t),p=cp?S.tt[t]/cp*100:null,F=S.F.filter(f=>f.t==t),np=F.filter(f=>!f.pg),min=sum(np,'proc'),g=grp(np).sort((a,b)=>b.min-a.min).slice(0,5);
 const meta=CFG.dividir?S.fech.reduce((s,d)=>s+(DB.ordem[d]||0),0)/3:null,rf=CFG.dividir?S.fech.reduce((s,d)=>s+(S.pd[d][t]||0),0):0;
 return `<div class="performance"><div class="grid performance-lead">${kpi('Produção',nf(S.tt[t]),nd+' turnos lançados')}${kpi('Média por turno',nf(nd?S.tt[t]/nd:null),'caixas')}
