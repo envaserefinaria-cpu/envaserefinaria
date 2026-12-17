@@ -1012,8 +1012,8 @@ body:has(#checklist-page[open]){overflow:hidden}
 }
 
 /* Layout local: aba Produção do Envase */
-.side .skip-link:not(:focus){width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.side .skip-link:focus{position:fixed;inset:8px auto auto 8px;z-index:9999;transform:none;outline:2px solid currentColor}
+.side .skip-link.skip-link:not(:focus-visible){width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.side .skip-link.skip-link:focus-visible{position:fixed;inset:8px auto auto 8px;z-index:9999;transform:none;outline:2px solid currentColor}
 .prod-charts .prod-cv{height:274px;min-width:0}
 .prod-charts .prod-accum-cv{height:246px}
 .prod-chart-control{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
@@ -1025,6 +1025,43 @@ body:has(#checklist-page[open]){overflow:hidden}
 .prod-chart-turns{margin:4px 0 0;font-size:.92rem}
 @media(max-width:600px){.prod-charts .prod-cv{height:228px}.prod-charts .prod-accum-cv{height:198px}.prod-chart-values{gap:4px}.prod-chart-values div{padding:6px}.prod-chart-values dd{font-size:.98rem}}
 @media print{.side .skip-link{display:none!important}}
+
+/* Consumo e perdas / Turnos: visualização móvel sem alterar os indicadores. */
+.mobile-metric .cv{height:276px!important}
+.mobile-metric h3,.mobile-metric h2{margin:0 0 8px}
+.mobile-metric .chart-day{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.mobile-metric .chart-day select,.mobile-metric .chart-day button{min-height:44px}
+.mobile-metric .chart-day button{white-space:normal}
+.mobile-metric .chart-range{width:100%;display:none}
+.mobile-metric .chart-range:not(:empty){display:block}
+.mobile-metric .chart-readout{margin:8px 0 4px;display:flex;flex-wrap:wrap;gap:5px 14px;padding:10px;border:1px solid var(--bd);border-radius:10px;min-height:42px}
+.mobile-metric .chart-readout strong{font-variant-numeric:tabular-nums}
+.ins-filter .ins-selected{display:block;overflow-wrap:anywhere;margin:8px 0;line-height:1.35}
+.ins-filter #fi{width:100%;min-width:0;display:block}
+.ins-rank{display:grid;gap:8px}
+#dashboard .btn.ins-rank-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(56px,max-content);justify-items:stretch;align-items:start;gap:7px 12px;width:100%;text-align:left;min-height:52px}
+.ins-rank-item span{min-width:0;overflow-wrap:anywhere;line-height:1.32;text-align:left}
+.ins-rank-item strong{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.ins-rank-item .ins-rank-track{grid-column:1/-1;display:block;height:5px;background:var(--hd);border-radius:5px;overflow:hidden}
+.ins-rank-track i{display:block;height:100%;background:var(--pri)}
+.ins-rank-item[aria-pressed="true"]{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
+.shift-mobile-tabs{display:none}
+@media(max-width:640px){
+ .mobile-metric .cv{height:215px!important}
+ .ins-filter #fi{font-size:16px}
+ #dashboard .ins-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #dashboard .ins-tabs .btn{min-width:0;padding-inline:5px}
+ #dashboard.shift-mobile #shift-picker{grid-template-columns:minmax(0,1fr)}
+ #dashboard.shift-mobile .shift-mobile-tabs button{width:100%;white-space:nowrap}
+ #dashboard.shift-mobile #shift-picker .field{width:100%;padding:0}
+ #dashboard.shift-mobile #shift-picker label{margin-bottom:6px}
+ #dashboard.shift-mobile #shift-selection{display:none}
+ #dashboard.shift-mobile .shift-mobile-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ #dashboard.shift-mobile .shift-lead{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #dashboard.shift-mobile .shift-lead .kpi{min-width:0;padding:10px;overflow-wrap:anywhere}
+ #dashboard.shift-mobile .shift-lead .kpi strong{font-size:clamp(1rem,5vw,1.4rem)}
+ #dashboard.shift-mobile .shift-lead .kpihead{line-height:1.2}
+}
 </style><link rel="stylesheet" href="./painel-glass.css?v=a5fe9a49eaee">
 </head><body class="home coamo-glass">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1153,7 +1190,7 @@ body:has(#checklist-page[open]){overflow:hidden}
 </div>
 <header class="top"><div class="dashboard-heading"><div class="eyebrow" id="area-heading">Controle industrial / linha PET 900 ml</div><h1 id="pt" tabindex="-1">Visão geral da operação</h1><p id="pp"></p></div><div class="actions"><button type="button" class="btn" onclick="window.print()"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z"/></svg><span>Imprimir / PDF</span></button><button type="button" class="btn" id="ib"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5"/></svg><span>Importar planilha</span></button><button type="button" class="btn primary" id="gr"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9zm0 0v6h6M8 13h8m-8 4h6"/></svg><span>Gerar relatório</span></button></div><img class="plogo" id="pl" alt="Coamo"></header>
 <div class="filters noprint" id="shift-picker" hidden>
- <div class="field"><label for="shift-selection">Turno</label><select id="shift-selection"><option value="1">Turno A</option><option value="2">Turno B</option><option value="3">Turno C</option></select></div>
+ <div class="field"><label for="shift-selection">Turno</label><select id="shift-selection"><option value="1">Turno A</option><option value="2">Turno B</option><option value="3">Turno C</option></select><div class="shift-mobile-tabs" role="group" aria-label="Selecionar turno"><button type="button" class="btn" data-shift-mobile="1">Turno A</button><button type="button" class="btn" data-shift-mobile="2">Turno B</button><button type="button" class="btn" data-shift-mobile="3">Turno C</button></div></div>
 </div>
 <div class="filters" id="bar"></div>
 <div class="filters" id="overview-period" hidden>
@@ -2837,7 +2874,7 @@ const chartColors=['--overview-a','--overview-b','--overview-c'].map(css);
 }
 
 const VS={prod:'graf',ins:'ins',pro:'par',fat:'tab',mat:'res'},LIM={};
-const seg=(k,o)=>`<div class="bar tabs noprint">${o.map(([v,l])=>`<button class="${VS[k]===v?'btn primary':'btn'}" data-seg="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+const seg=(k,o)=>`<div class="bar tabs noprint${k==='ins'&&AREA==='envase'?' ins-tabs':''}">${o.map(([v,l])=>`<button class="${VS[k]===v?'btn primary':'btn'}" data-seg="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
 const lim=(k,d)=>LIM[k]==null?d:LIM[k];
 const limSel=(k,d)=>`<select class="lim noprint" data-k="${k}">${[5,10,20,50,'Todos'].map(x=>`<option value="${x}" ${String(lim(k,d))===String(x)?'selected':''}>${x==='Todos'?'Mostrar todos':'Mostrar '+x}</option>`).join('')}</select>`;
 const cut=(L,k,d)=>{const n=lim(k,d);return n==='Todos'?L:L.slice(0,Number(n))};
@@ -2918,21 +2955,105 @@ function aProd(){
 }
 function vTurno(t){const nd=S.nd[t],cp=nd*capT(t),p=cp?S.tt[t]/cp*100:null,F=S.F.filter(f=>f.t==t),np=F.filter(f=>!f.pg),min=sum(np,'proc'),g=grp(np).sort((a,b)=>b.min-a.min).slice(0,5);
 const meta=CFG.dividir?S.fech.reduce((s,d)=>s+(DB.ordem[d]||0),0)/3:null,rf=CFG.dividir?S.fech.reduce((s,d)=>s+(S.pd[d][t]||0),0):0;
-return `<div class="performance"><div class="grid performance-lead">${kpi('Produção',nf(S.tt[t]),nd+' turnos lançados')}${kpi('Média por turno',nf(nd?S.tt[t]/nd:null),'caixas')}
+return `<div class="performance"><div class="grid performance-lead shift-lead">${kpi('Produção',nf(S.tt[t]),nd+' turnos lançados')}${kpi('Média por turno',nf(nd?S.tt[t]/nd:null),'caixas')}
 ${kpi('Eficiência do turno',refPercent(p),nf(CFG['d'+t])+' min disponíveis × '+nf(CFG.vel,1)+' cx/min',st(p),'Produção ÷ (turnos lançados × tempo disponível × velocidade)')}
 ${CFG.dividir?kpi('Meta (ordem ÷ 3)',nf(meta),nf(meta?rf/meta*100:null,1)+'% cumprido',st(meta?rf/meta*100:null),'Divisão igual ativada em Configurações'):kpi('Meta por turno','Sem meta','a ordem é diária, não por turno','','Ative a divisão em Configurações se a gerência autorizar')}
 ${kpi('Paradas não programadas',nf(min)+' min',np.length+' ocorrências')}${kpi('Perda estimada',nf(min*CFG.vel),'caixas (teórica)')}</div>
-<div class="cols performance-pair"><div class="card performance-chart"><h2>Produção por dia</h2>${cv('c1',310)}<p class="mut">Barra mais escura: maior produção. Barra mais clara: menor produção (só dias fechados).</p></div><div class="card"><h2>Principais motivos de parada</h2>${g.map(x=>`<div style="padding:9px 0;border-bottom:1px solid var(--bd)"><div style="font-weight:600">${esc(x.nome)}</div><div class="mut">${x.n} ocorrências, ${nf(x.min)} min, média de ${nf(x.min/x.n,1)} min por parada</div><div style="display:flex;align-items:center;gap:8px;margin-top:5px"><div style="flex:1;height:8px;background:var(--hd);border-radius:4px"><div style="width:${min?x.min/min*100:0}%;height:8px;background:var(--pri);border-radius:4px"></div></div><span class="mut" style="width:56px;text-align:right">${nf(min?x.min/min*100:null,1)}%</span></div></div>`).join('')||'<p class="mut">Sem registros.</p>'}<p class="mut">% sobre as paradas não programadas do turno.</p></div></div>
+<div class="cols performance-pair"><div class="card performance-chart"><h2>Produção por dia</h2><div class="mobile-metric">${cv('c1',310)}${metricDay('turno',S.dias)}<p class="mut">Barra mais escura: maior produção. Barra mais clara: menor produção (só dias fechados).</p></div></div><div class="card"><h2>Principais motivos de parada</h2>${g.map(x=>`<div style="padding:9px 0;border-bottom:1px solid var(--bd)"><div style="font-weight:600">${esc(x.nome)}</div><div class="mut">${x.n} ocorrências, ${nf(x.min)} min, média de ${nf(x.min/x.n,1)} min por parada</div><div style="display:flex;align-items:center;gap:8px;margin-top:5px"><div style="flex:1;height:8px;background:var(--hd);border-radius:4px"><div style="width:${min?x.min/min*100:0}%;height:8px;background:var(--pri);border-radius:4px"></div></div><span class="mut" style="width:56px;text-align:right">${nf(min?x.min/min*100:null,1)}%</span></div></div>`).join('')||'<p class="mut">Sem registros.</p>'}<p class="mut">% sobre as paradas não programadas do turno.</p></div></div>
 <div class="card shift-materials"><h2>Insumos do turno</h2>${shiftMaterialTable(t)}</div></div>`}
-function aTurno(t){ch('c1','bar',{labels:S.dias.map(fd),datasets:[{label:'Caixas',data:S.dias.map(d=>S.pd[d][t]),backgroundColor:hl(S.dias.map(d=>S.pd[d][t]),i=>S.fech.includes(S.dias[i]),TC()[t])}]},{layout:{padding:{top:38}},scales:{y:{grace:'6%'}},plugins:{legend:{position:'bottom'},vl:{on:1,ds:[0]}}})}
+function aTurno(t){const read=metricBinder('turno','c1',S.dias,d=>[['Produção',S.pd[d][t]==null?'–':nf(S.pd[d][t])+' caixas']]);ch('c1','bar',{labels:S.dias.map(fd),datasets:[{label:'Caixas',data:S.dias.map(d=>S.pd[d][t]),backgroundColor:hl(S.dias.map(d=>S.pd[d][t]),i=>S.fech.includes(S.dias[i]),TC()[t])}]},{locale:'pt-BR',onClick:read,scales:metricAxes(),layout:{padding:{top:18}},interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{enabled:false},envaseReadableLabels:{input:'metric-turno'}}})}
 
-function vIns(){const L=Object.values(S.ins).sort((a,b)=>a.nome.localeCompare(b.nome)),box=S.total;if(SEL&&!S.ins[SEL])SEL='';
+function metricAxes(){return {x:{ticks:{autoSkip:true,maxRotation:0,maxTicksLimit:innerWidth<640?6:12}},y:{beginAtZero:true,grace:'8%',ticks:{maxTicksLimit:6}}};}
+function metricDay(id,days){return days.length?`<div class="chart-day"><label for="metric-${id}">Data</label><select id="metric-${id}">${days.map(d=>`<option value="${esc(d)}">${esc(fd(d))}</option>`).join('')}</select>${days.length>7?`<button type="button" class="btn" id="metric-window-${id}" aria-pressed="false">Ver 7 registros</button><span class="mut chart-range" id="metric-range-${id}" role="status"></span>`:''}</div><div class="chart-readout" id="metric-value-${id}" role="status" aria-atomic="true"></div>`:'<p class="mut">Sem lançamentos no período.</p>';}
+const envaseReadableLabels={
+ id:'envaseReadableLabels',
+ afterDatasetsDraw(chart,args,options){
+  if(!options?.input||!chart.isDatasetVisible(0))return;
+  const {ctx,chartArea:area,scales:{x}}=chart,meta=chart.getDatasetMeta(0),numbers=chart.data.datasets[0].data;
+  const chosen=document.getElementById(options.input)?.selectedIndex??-1;
+  if(!area||!x||!numbers.length)return;
+  const first=Math.max(0,Math.ceil(x.min)),last=Math.min(numbers.length-1,Math.floor(x.max)),count=last-first+1;
+  if(count<=0)return;
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+  const used=[], width=area.right-area.left;
+  const format=n=>nf(n,Number.isInteger(Number(n))?0:2);
+  let size=chart.width<345?10:11;
+  ctx.font='600 '+size+'px system-ui';
+  if(count<=7){
+   const visible=numbers.slice(first,last+1).filter(n=>n!=null);
+   const widest=()=>visible.reduce((m,n)=>Math.max(m,ctx.measureText(format(n)).width),0);
+   while(size>8&&widest()+6>width/count){ctx.font='600 '+(--size)+'px system-ui';}
+  }
+  const stride=count<=7?1:Math.max(1,Math.ceil(count/Math.max(1,Math.floor(width/47))));
+  const indices=[chosen,...Array.from({length:Math.ceil(count/stride)},(_,i)=>first+i*stride),last];
+  let rendered=0;
+  for(const i of new Set(indices)){
+   if(i<first||i>last||numbers[i]==null||!meta.data[i])continue;
+   const pt=meta.data[i].getProps(['x','y'],true);
+   if(!Number.isFinite(pt.x)||!Number.isFinite(pt.y)||pt.x<area.left||pt.x>area.right)continue;
+   const label=format(numbers[i]);
+   const half=ctx.measureText(label).width/2+(count<=7?2:4);
+   const px=Math.max(half+1,Math.min(chart.width-half-1,pt.x));
+   const py=Math.max(9,Math.min(area.bottom-9,pt.y-10)), left=px-half,right=px+half;
+   if(used.some(([l,r,y])=>left<r+2&&right>l-2&&Math.abs(y-py)<15))continue;
+   used.push([left,right,py]);rendered++;
+   ctx.fillStyle=i===chosen?css('--hd'):css('--sf');
+   ctx.fillRect(left,py-7,2*half,14);ctx.fillStyle=css('--tx');ctx.fillText(label,px,py);
+  }
+  chart.$envaseLabelCount=rendered;
+  ctx.restore();
+ }
+};
+window.Chart?.register(envaseReadableLabels);
+function metricBinder(id,chartId,days,values){
+ const el=$('#metric-'+id), output=$('#metric-value-'+id), toggle=$('#metric-window-'+id), range=$('#metric-range-'+id);
+ if(!el||!output||!days.length)return ()=>{};
+ let compact=false;
+ function refresh(){
+  const chart=window.Chart?.getChart(chartId);if(!chart)return;
+  const axis=chart.options.scales.x;
+  if(compact){
+   const start=Math.max(0,Math.min(days.length-7,el.selectedIndex-3));
+   axis.min=start;axis.max=Math.min(days.length-1,start+6);
+   if(range)range.textContent=fd(days[axis.min])+' a '+fd(days[axis.max])+' · escolha uma data para mudar a janela.';
+  }else{
+   delete axis.min;delete axis.max;
+   if(range)range.textContent='';
+  }
+  chart.update('none');
+ }
+ const pick=d=>{if(!d)return;el.value=d;output.innerHTML=values(d).map(([label,value])=>`<span>${esc(label)}: <strong>${esc(value)}</strong></span>`).join('');refresh();};
+ el.addEventListener('change',()=>pick(el.value));pick(days.at(-1));
+ toggle?.addEventListener('click',()=>{compact=!compact;toggle.setAttribute('aria-pressed',String(compact));toggle.textContent=compact?'Ver período completo':'Ver 7 registros';refresh();});
+ return (ev,els,chart)=>{const i=els[0]?.index??Math.round(chart.scales.x.getValueForPixel(ev.x));pick(days[i]);};
+}
+const insDays=o=>[...new Set([...Object.keys(o.dc),...Object.keys(o.dp)])].sort();
+function insRank(items){
+ const rows=items.map(o=>{const consumed=o.c[1]+o.c[2]+o.c[3], lost=o.p[1]+o.p[2]+o.p[3];return {k:o.nome+'|'+o.u,n:o.nome,p:consumed>0?lost/consumed*100:null};}).filter(x=>x.p>0).sort((a,b)=>b.p-a.p);
+ return rows.length?`<div class="ins-rank">${rows.map(x=>`<button class="btn ins-rank-item" type="button" data-ins-rank="${esc(x.k)}" aria-pressed="${x.k===SEL}"><span>${esc(x.n)}</span><strong>${nf(x.p,2)}%</strong><span class="ins-rank-track" aria-hidden="true"><i style="width:${x.p/rows[0].p*100}%"></i></span></button>`).join('')}</div>`:'<p class="mut">Sem percentual de perda calculável no período.</p>';
+}
+function vInsLegacy(){const L=Object.values(S.ins).sort((a,b)=>a.nome.localeCompare(b.nome)),box=S.total;if(SEL&&!S.ins[SEL])SEL='';
 const nm=SEL?S.ins[SEL].nome:'Geral (todos os insumos)',nr=L.filter(o=>o.p[1]+o.p[2]+o.p[3]>0).length,v=VS.ins;
 const filt=`<div class="card"><h3>Filtro por insumo</h3><div class="bar"><select id="fi" style="max-width:100%"><option value="">Geral (todos os insumos)</option>${L.map(o=>{const k=o.nome+'|'+o.u;return`<option value="${esc(k)}" ${k===SEL?'selected':''}>${esc(o.nome)} (${esc(o.u)})</option>`}).join('')}</select><span class="mut">Gráficos e motivos de perda seguem este filtro. Você também pode clicar em uma linha da tabela ou em uma barra do ranking. Clicar de novo volta ao geral.</span></div></div>`;
 const sg=seg('ins',[['ins','Por insumo'],['graf','Gráficos'],['mot','Motivos de perda'],['rep','Reprocesso (NATOP 650)']]);
 if(v==='graf')return filt+sg+`<div class="card"><h3>Consumo diário: ${esc(nm)}</h3>${cv('c1',320)}<p class="mut">${SEL?'Quantidade consumida por dia, na unidade do insumo.':'Cada linha é um insumo, com o consumo do dia em relação à média do período (média = 100). Toque na legenda para ocultar ou mostrar um insumo.'}</p></div>
 <div class="card"><h3>Perdas diárias: ${esc(nm)}</h3>${cv('c3',320)}<p class="mut">${SEL?'Barras: quantidade perdida no dia. Linha: % de perda do dia (perda ÷ consumo).':'Cada linha é um insumo, com o % de perda do dia (perda ÷ consumo). Toque na legenda para ocultar ou mostrar um insumo.'}</p></div>
 <div class="card"><h3>% de perda por insumo (clique na barra para filtrar)</h3>${cv('c2',Math.max(260,nr*50))}</div>`;
+if(v==='mot')return filt+sg+motTab();
+if(v==='rep')return filt+sg+repTab();
+return filt+sg+`<div class="card"><h3>Consumo e perdas por insumo</h3><div class="bar noprint">${limSel('ins',10)}<span class="mut">${rowsInfo(L,'ins',10)}</span></div><table><tr><th>Insumo</th><th>Un.</th><th>Cons. A</th><th>Cons. B</th><th>Cons. C</th><th>Consumo</th><th>Perda</th><th>% perda</th>${AREA==='envase'?'<th>Consumo/caixa</th>':''}</tr>
+${cut(L,'ins',10).map(o=>{const c=o.c[1]+o.c[2]+o.c[3],p=o.p[1]+o.p[2]+o.p[3],k=o.nome+'|'+o.u;return`<tr class="cl" data-k="${esc(k)}"${k===SEL?' style="background:var(--hd);font-weight:700"':''}><td class="rel">${cl(o.nome)}</td><td>${o.u}</td><td>${insQuantity(o.c[1],o.u)}</td><td>${insQuantity(o.c[2],o.u)}</td><td>${insQuantity(o.c[3],o.u)}</td><td>${insQuantity(c,o.u)}</td><td>${insQuantity(p,o.u)}</td><td>${c?nf(p/c*100,2)+'%':'–'}</td>${AREA==='envase'?'<td>'+(box?nf(c/box,4):'–')+'</td>':''}</tr>`}).join('')}</table>
+<p class="mut">Unidades diferentes nunca são somadas. O índice usa quantidade perdida ÷ consumida × 100 (NATOP 599 ÷ 603).</p></div>`}
+function vIns(){if(AREA!=='envase')return vInsLegacy();const L=Object.values(S.ins).sort((a,b)=>a.nome.localeCompare(b.nome)),box=S.total;if(SEL&&!S.ins[SEL])SEL='';
+const nm=SEL?S.ins[SEL].nome:'Geral (todos os insumos)',nr=L.filter(o=>o.p[1]+o.p[2]+o.p[3]>0).length,v=VS.ins;
+const filt=`<div class="card ins-filter"><h3><label for="fi">Filtro por insumo</label></h3><select id="fi" style="max-width:100%"><option value="">Geral (todos os insumos)</option>${L.map(o=>{const k=o.nome+'|'+o.u;return`<option value="${esc(k)}" ${k===SEL?'selected':''}>${esc(o.nome)} (${esc(o.u)})</option>`}).join('')}</select>${SEL?`<strong class="ins-selected">${esc(nm)}</strong>`:''}<p class="mut">O filtro também vale nos motivos de perda. Toque no item do ranking para filtrar ou voltar ao geral.</p></div>`;
+const sg=seg('ins',[['ins','Por insumo'],['graf','Gráficos'],['mot','Motivos de perda'],['rep','Reprocesso (NATOP 650)']]);
+if(v==='graf'){
+ const o=SEL?S.ins[SEL]:null, dd=o?insDays(o):[];
+ return filt+sg+`<section class="card mobile-metric"><h3>Consumo diário</h3>${cv('c1',320)}${o?metricDay('consumo',dd):''}<p class="mut">${o?'Toque numa barra ou escolha a data.':'Consumo em relação à média do período (média = 100). Toque na legenda para ocultar ou mostrar um insumo.'}</p></section>
+ <section class="card mobile-metric"><h3>Perdas diárias</h3>${cv('c3',320)}${o?metricDay('perdas',dd):''}<p class="mut">${o?'Barras: quantidade perdida. Linha: perda ÷ consumo.':'Cada linha mostra o percentual de perda de um insumo. Toque na legenda para ocultar ou mostrar um insumo.'}</p></section>
+ <section class="card"><h3>% de perda por insumo</h3><p class="mut">Toque no insumo para filtrar.</p>${insRank(L)}</section>`;
+}
 if(v==='mot')return filt+sg+motTab();
 if(v==='rep')return filt+sg+repTab();
 return filt+sg+`<div class="card"><h3>Consumo e perdas por insumo</h3><div class="bar noprint">${limSel('ins',10)}<span class="mut">${rowsInfo(L,'ins',10)}</span></div><table><tr><th>Insumo</th><th>Un.</th><th>Cons. A</th><th>Cons. B</th><th>Cons. C</th><th>Consumo</th><th>Perda</th><th>% perda</th>${AREA==='envase'?'<th>Consumo/caixa</th>':''}</tr>
@@ -2946,7 +3067,7 @@ function motTab(){const A=lossDisplayRows(),ik=[...new Set(A.map(x=>x.p+'|'+x.u)
 P.forEach(x=>{const m=clean(x.m).toUpperCase()||'SEM MOTIVO',k=m+'|'+x.p+'|'+x.u,o=g[k]=g[k]||{m,p:x.p,u:x.u,n:0,q:0,t:{1:0,2:0,3:0}};o.n++;o.q+=x.q;o.t[x.t]+=x.q});
 const L=Object.values(g).sort((a,b)=>b.n-a.n||b.q-a.q),tot=P.reduce((s,x)=>s+x.q,0);
 return `<div class="card"><h3>Todos os motivos de perda (texto original)</h3><div class="bar"><select id="fm" style="max-width:100%"><option value="">Todos os insumos</option>${ik.map(k=>`<option value="${esc(k)}" ${k===SEL?'selected':''}>${esc(k.split('|')[0])} (${esc(k.split('|')[1]||'')})</option>`).join('')}</select>${one?`<span class="mut">Perda total do insumo no período: <b>${nf(tot,2)} ${esc(SEL.split('|')[1]||'')}</b></span>`:''}${limSel('mot',10)}</div><table><tr><th>Motivo</th><th>Insumo</th><th>Un.</th><th>Lançamentos</th><th>Qtd. perdida</th><th>A</th><th>B</th><th>C</th></tr>${cut(L,'mot',10).map(o=>`<tr><td class="rel">${cl(o.m)}</td><td class="rel">${cl(o.p)}</td><td>${esc(o.u)}</td><td>${o.n}</td><td>${nf(o.q,2)}</td><td>${nf(o.t[1],2)}</td><td>${nf(o.t[2],2)}</td><td>${nf(o.t[3],2)}</td></tr>`).join('')||'<tr><td>Sem perdas no período</td></tr>'}</table><p class="mut">${rowsInfo(L,'mot',10)} (combinações de motivo e insumo) em ${P.length} lançamentos. Quantidades não são somadas entre unidades diferentes.</p></div>`}
-function aIns(){const L=Object.values(S.ins).sort((a,b)=>a.nome.localeCompare(b.nome)),pal=x=>`hsl(${(L.indexOf(x)*47)%360},62%,46%)`,o=SEL?S.ins[SEL]:null,opt={interaction:{mode:'nearest',intersect:false}};
+function aInsLegacy(){const L=Object.values(S.ins).sort((a,b)=>a.nome.localeCompare(b.nome)),pal=x=>`hsl(${(L.indexOf(x)*47)%360},62%,46%)`,o=SEL?S.ins[SEL]:null,opt={interaction:{mode:'nearest',intersect:false}};
 const ds=[...new Set(L.flatMap(x=>[...Object.keys(x.dc),...Object.keys(x.dp)]))].sort(),lab=ds.map(fd);
 if(o){const dd=[...new Set([...Object.keys(o.dc),...Object.keys(o.dp)])].sort();
 ch('c1','bar',{labels:dd.map(fd),datasets:[{label:'Consumo ('+o.u+')',data:dd.map(d=>o.dc[d]||0),backgroundColor:css('--pri')}]},{layout:{padding:{top:40}},scales:{y:{grace:'8%'}},plugins:{legend:{display:false},vl:{on:1}}});
@@ -2956,6 +3077,23 @@ ch('c1','line',{labels:lab,datasets:Lc.map(x=>{const k=Object.keys(x.dc),avg=k.r
 ch('c3','line',{labels:lab,datasets:Lp.map(x=>({label:x.nome.slice(0,32),data:ds.map(d=>x.dc[d]?+((x.dp[d]||0)/x.dc[d]*100).toFixed(3):null),borderColor:pal(x),backgroundColor:pal(x),tension:.25,pointRadius:3,spanGaps:true}))},opt)}
 const R=L.map(x=>({k:x.nome+'|'+x.u,n:x.nome,p:(x.p[1]+x.p[2]+x.p[3])/((x.c[1]+x.c[2]+x.c[3])||1)*100})).filter(x=>x.p>0).sort((a,b)=>b.p-a.p);
 ch('c2','bar',{labels:R.map(x=>wrap(x.n,32)),datasets:[{label:'% perda',data:R.map(x=>+x.p.toFixed(3)),backgroundColor:R.map(x=>!SEL||x.k===SEL?css('--am'):css('--na'))}]},{indexAxis:'y',layout:{padding:{right:60}},plugins:{legend:{display:false},vl:{on:1,dec:2,suf:'%'}},scales:{y:{ticks:{autoSkip:false}}},onClick:(e,els)=>{if(els.length){const k=R[els[0].index].k;SEL=SEL===k?'':k;render()}}});
+const rp=repData();if(rp.R.length){const T=TC();ch('c4','bar',{labels:rp.days.map(fd),datasets:[1,2,3].map(t=>({label:'Turno '+TN[t],data:rp.days.map(d=>rp.dd[d][t]||null),backgroundColor:T[t]}))},{layout:{padding:{top:30}},scales:{x:{stacked:true},y:{stacked:true,grace:'6%'}},plugins:{legend:{position:'bottom'},vl:{on:1,stack:true,total:true,dec:0}}})}
+document.querySelectorAll('tr.cl').forEach(r=>r.onclick=()=>{SEL=SEL===r.dataset.k?'':r.dataset.k;render()});
+['fi','fm'].forEach(id=>{if($('#'+id))$('#'+id).onchange=e=>{SEL=e.target.value;render()}})}
+
+function aIns(){if(AREA!=='envase')return aInsLegacy();const L=Object.values(S.ins).sort((a,b)=>a.nome.localeCompare(b.nome)),pal=x=>`hsl(${(L.indexOf(x)*47)%360},62%,46%)`,o=SEL?S.ins[SEL]:null,opt={interaction:{mode:'nearest',intersect:false}};
+const ds=[...new Set(L.flatMap(x=>[...Object.keys(x.dc),...Object.keys(x.dp)]))].sort(),lab=ds.map(fd);
+if(o){const dd=insDays(o), axes=metricAxes(), interact={mode:'index',intersect:false};
+const q=n=>n==null?'–':insQuantity(n,o.u)+' '+o.u;
+const pc=d=>o.dc[d]?(o.dp[d]||0)/o.dc[d]*100:null;
+const consumption=metricBinder('consumo','c1',dd,d=>[['Consumo',q(o.dc[d])]]);
+const loss=metricBinder('perdas','c3',dd,d=>[['Perda',q(o.dp[d]??(o.dc[d]!=null?0:null))],['% de perda',pc(d)==null?'–':nf(pc(d),2)+'%']]);
+ch('c1','bar',{labels:dd.map(fd),datasets:[{label:'Consumo ('+o.u+')',data:dd.map(d=>o.dc[d]??null),backgroundColor:css('--pri'),maxBarThickness:42}]},{scales:axes,locale:'pt-BR',layout:{padding:{top:18}},interaction:interact,onClick:consumption,plugins:{legend:{display:false},tooltip:{enabled:false},envaseReadableLabels:{input:'metric-consumo'}}});
+ch('c3','bar',{labels:dd.map(fd),datasets:[{label:'Perda ('+o.u+')',data:dd.map(d=>o.dp[d]??(o.dc[d]!=null?0:null)),backgroundColor:css('--er'),maxBarThickness:42,order:2},{type:'line',label:'% de perda',data:dd.map(pc),borderColor:css('--am'),backgroundColor:css('--am'),yAxisID:'y2',pointRadius:0,pointHitRadius:9,spanGaps:false,order:1}]},{scales:{...axes,y2:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false},ticks:{maxTicksLimit:5,callback:v=>nf(v,1)+'%'}}},locale:'pt-BR',layout:{padding:{top:18}},interaction:interact,onClick:loss,plugins:{legend:{position:'bottom',labels:{boxWidth:10}},tooltip:{enabled:false},envaseReadableLabels:{input:'metric-perdas'}}})}
+else{const Lc=L.filter(x=>Object.keys(x.dc).length),Lp=L.filter(x=>Object.values(x.dp).some(v=>v>0));
+ch('c1','line',{labels:lab,datasets:Lc.map(x=>{const k=Object.keys(x.dc),avg=k.reduce((s,d)=>s+x.dc[d],0)/k.length||1;return{label:x.nome.slice(0,32),data:ds.map(d=>x.dc[d]==null?null:+(x.dc[d]/avg*100).toFixed(1)),borderColor:pal(x),backgroundColor:pal(x),tension:.25,pointRadius:2,spanGaps:true}})},opt);
+ch('c3','line',{labels:lab,datasets:Lp.map(x=>({label:x.nome.slice(0,32),data:ds.map(d=>x.dc[d]?+((x.dp[d]||0)/x.dc[d]*100).toFixed(3):null),borderColor:pal(x),backgroundColor:pal(x),tension:.25,pointRadius:3,spanGaps:true}))},opt)}
+document.querySelectorAll('[data-ins-rank]').forEach(button=>button.addEventListener('click',()=>{SEL=SEL===button.dataset.insRank?'':button.dataset.insRank;render();$('#fi')?.focus({preventScroll:true});$('#fi')?.scrollIntoView({block:'nearest'});}));
 const rp=repData();if(rp.R.length){const T=TC();ch('c4','bar',{labels:rp.days.map(fd),datasets:[1,2,3].map(t=>({label:'Turno '+TN[t],data:rp.days.map(d=>rp.dd[d][t]||null),backgroundColor:T[t]}))},{layout:{padding:{top:30}},scales:{x:{stacked:true},y:{stacked:true,grace:'6%'}},plugins:{legend:{position:'bottom'},vl:{on:1,stack:true,total:true,dec:0}}})}
 document.querySelectorAll('tr.cl').forEach(r=>r.onclick=()=>{SEL=SEL===r.dataset.k?'':r.dataset.k;render()});
 ['fi','fm'].forEach(id=>{if($('#'+id))$('#'+id).onchange=e=>{SEL=e.target.value;render()}})}
@@ -4169,6 +4307,12 @@ function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFiel
  $('#dashboard').classList.toggle('management-view',['gestao','custos-gestao'].includes(M));
  $('#shift-picker').hidden=!isShiftView();
  $('#shift-selection').value=selectedShift;
+ $('#dashboard').classList.toggle('shift-mobile',AREA==='envase'&&isShiftView());
+ document.querySelectorAll('[data-shift-mobile]').forEach(btn=>{
+  const active=Number(btn.dataset.shiftMobile)===selectedShift;
+  btn.classList.toggle('primary',active);btn.setAttribute('aria-pressed',String(active));
+  btn.onclick=()=>{const input=$('#shift-selection');input.value=btn.dataset.shiftMobile;input.dispatchEvent(new Event('change',{bubbles:true}));};
+ });
  const view=AREA+'/'+M+(isShiftView()?'/'+selectedShift:'')+(M==='rel'&&REPON?'/relatorio':'');
  const viewChanged=animatedView!==view;
  quiet=quiet===true;
