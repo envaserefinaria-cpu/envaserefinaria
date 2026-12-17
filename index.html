@@ -840,8 +840,14 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
 #dashboard.management-view .top{display:block;padding:clamp(16px,3vw,27px);margin-bottom:14px;border:1px solid #ffffffbf;border-radius:17px;background:linear-gradient(135deg,#fffefa9c,#dceee28a)}
 #dashboard.management-view .top :is(.eyebrow,h1){color:#154b3a}
 #dashboard.management-view .top .actions,#dashboard.management-view #bar{display:none}
-#dashboard.checklist-view .top .actions{display:none}
-#checklist-frame{display:block;width:100%;min-height:340px;border:0;border-radius:14px}
+#checklist-page{position:fixed;inset:0;margin:0;padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;height:100dvh;color-scheme:light dark;overflow:hidden}
+#checklist-page[open]{display:grid;grid-template-rows:auto minmax(0,1fr);background:Canvas;color:CanvasText}
+#checklist-page::backdrop{background:Canvas}
+body:has(#checklist-page[open]){overflow:hidden}
+#checklist-page header{padding:calc(6px + env(safe-area-inset-top)) 14px 6px;border-bottom:1px solid #d6dce5}
+#checklist-back{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:5px 8px;background:transparent;border:0;color:LinkText;font:inherit;font-weight:650;cursor:pointer}
+#checklist-back:focus-visible{outline:2px solid currentColor;outline-offset:-2px;border-radius:6px}
+#checklist-frame{display:block;width:100%;height:100%;border:0}
 #shift-picker{grid-template-columns:minmax(0,230px)}
 #shift-selection{width:100%;min-height:44px}
 @media screen{
@@ -1141,6 +1147,10 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
  <div class="field"><label for="overview-month">Mês de referência</label><select id="overview-month" disabled></select></div>
 </div>
 <div id="v"></div></main>
+<dialog id="checklist-page" class="noprint" aria-label="Checklist de turno da Linha de Envase">
+ <header><button id="checklist-back" type="button"><svg class="profile-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6 6-6-6 6-6"/></svg>Voltar ao painel gerencial</button></header>
+ <iframe id="checklist-frame" title="Checklist de turno da Linha de Envase" allow="clipboard-write"></iframe>
+</dialog>
 <aside id="profile-alert" class="noprint" aria-label="Aviso novo" hidden>
  <div class="profile-alert-copy"><span class="profile-icon-tile" aria-hidden="true"><svg class="profile-icon"><use href="#profile-icon-bell"/></svg></span><div><strong id="profile-alert-title">Novo aviso</strong><p id="profile-alert-text" role="status"></p></div></div>
  <div class="profile-actions"><button type="button" class="btn primary" id="profile-alert-open">Ver avisos</button><button type="button" class="btn" id="profile-alert-dismiss">Agora não</button></div>
@@ -4013,40 +4023,45 @@ function getPlanningContext(requester){
   if(frame.style.height!==nextHeight)frame.style.height=nextHeight;
  }};
 }
-function vChecklist(){
- return '<iframe id="checklist-frame" src="./checklist-envase.html" title="Checklist de turno da Linha de Envase" allow="clipboard-write" class="noprint"></iframe>';
+const checklistPage=$('#checklist-page');
+const checklistFrame=$('#checklist-frame');
+function openChecklist(){
+ if(AREA!=='envase'||!canOpenSector('envase')||checklistPage.open)return;
+ if($('#nav-toggle').getClientRects().length)setModuleMenu(false,true);
+ checklistFrame.src='./checklist-envase.html?v=original';
+ checklistPage.showModal();
 }
-function getChecklistContext(requester){
- const frame=$('#checklist-frame');
- if(!frame||frame.contentWindow!==requester||AREA!=='envase'||M!=='checklist'||!canOpenSector('envase'))return null;
- return {
-  storagePrefix:'coamo:checklist:'+accessProfile.id+':',
-  resize:height=>{if(frame.isConnected&&Number.isFinite(height))frame.style.height=Math.ceil(height)+'px'}
- };
-}
-function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFields.clear();if((['cfg','custos-gestao'].includes(M)&&!isManagement())||(M==='gestao'&&!canOpenLeadership())||(M==='checklist'&&AREA!=='envase'))M='visao';
+$('#checklist-back').addEventListener('click',()=>checklistPage.close());
+checklistPage.addEventListener('close',()=>checklistFrame.removeAttribute('src'));
+window.addEventListener('coamo:access-cleared',()=>checklistPage.close());
+function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFields.clear();if((['cfg','custos-gestao'].includes(M)&&!isManagement())||(M==='gestao'&&!canOpenLeadership()))M='visao';
  $('#dashboard').classList.toggle('management-view',['gestao','custos-gestao'].includes(M));
- $('#dashboard').classList.toggle('checklist-view',M==='checklist');
  $('#shift-picker').hidden=!isShiftView();
  $('#shift-selection').value=selectedShift;
  const view=AREA+'/'+M+(isShiftView()?'/'+selectedShift:'')+(M==='rel'&&REPON?'/relatorio':'');
- if(M==='checklist'&&animatedView===view&&$('#checklist-frame'))return;
  const viewChanged=animatedView!==view;
  quiet=quiet===true;
  if(viewChanged)stopPanelMotion();
  animatedView=view;
  syncOverviewPeriod();
  bar();
- clearCharts();S=calc();const TT={'custos-gestao':'Gestão de custos · '+AREAS[AREA].name,gestao:'Gestão de pessoas · '+AREAS[AREA].name,escala:'Escala e planejamento',visao:'Visão geral da operação',prod:'Produção e turnos',turnos:'Desempenho do Turno '+['A','B','C'][selectedShift-1],checklist:'Checklist de turno',ins:'Consumo e perdas',fal:'Paradas e falhas',ord:AREA==='refinaria'?'Meta de produção':'Ordem de produção',rel:'Relatório',proj:'Projeção de fechamento do mês',qual:'Qualidade dos dados',custos:'Análise de custos',imp:'Dados e importação',cfg:'Configurações'};
+ clearCharts();S=calc();const TT={'custos-gestao':'Gestão de custos · '+AREAS[AREA].name,gestao:'Gestão de pessoas · '+AREAS[AREA].name,escala:'Escala e planejamento',visao:'Visão geral da operação',prod:'Produção e turnos',turnos:'Desempenho do Turno '+['A','B','C'][selectedShift-1],ins:'Consumo e perdas',fal:'Paradas e falhas',ord:AREA==='refinaria'?'Meta de produção':'Ordem de produção',rel:'Relatório',proj:'Projeção de fechamento do mês',qual:'Qualidade dos dados',custos:'Análise de custos',imp:'Dados e importação',cfg:'Configurações'};
 const sectorMenu=AREA==='refinaria'?MENU.map(([group,items])=>[group,items
  .filter(([key])=>key!=='checklist')
  .map(([key,label])=>[key,key==='ord'?'Meta de produção':label])]):MENU;
 $('#nav').innerHTML=sectorMenu.filter(([group])=>group!=='Gestão'||canOpenLeadership()).map(([group,items])=>`<div class="nav-group"><div class="navlabel">${group}</div>
 ${items.filter(([key])=>!['cfg','custos-gestao'].includes(key)||isManagement()).map(([key,label])=>`<button type="button" data-m="${key}" ${key===M?'class="on" aria-current="page"':''}><span class="ico" aria-hidden="true">${menuIcons[key]||menuIcons.ord}</span>${label}</button>`).join('')}</div>`).join('');
 $('#mobile-module-title').textContent=sectorMenu.flatMap(([,items])=>items).find(([key])=>key===M)?.[1]||'Visão geral';
-$('#pt').textContent=TT[M];{const r=R(),f=x=>x.split('-').reverse().join('/');$('#pp').textContent=M==='checklist'?'':M==='gestao'?'Conversas, avisos e reuniões da liderança':M==='escala'?'Escala mensal, férias e agendamentos':M==='custos'?'Custos operacionais por mês':M==='custos-gestao'?'Insumos, energia e relatórios gerenciais':(S.dias.length||isShiftView())&&r.a&&r.b?`Período de ${f(r.a)} a ${f(r.b)}, ${S.dias.length} dias com produção`:'Importe a planilha para começar';}
-document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{M=b.dataset.m;setModuleMenu(false);render();scrollTo(0,0);$('#pt').focus({preventScroll:true})});
-let V={gestao:[vPlanning,aPlanning],escala:[vPlanning,aPlanning],visao:[vVisao,aVisao],prod:[vProd,aProd],turnos:[()=>vTurno(selectedShift),()=>aTurno(selectedShift)],checklist:[vChecklist,()=>{}],ins:[vIns,aIns],fal:[vFal,aFal],ord:[vOrd,aOrd],rel:[vRel,aRel],proj:[vProj,aProj],qual:[()=>vQual(true),aQual],imp:[vImp,aImp],custos:[vCustos,aCustos],'custos-gestao':[vCostManagement,aCostManagement],cfg:[vSettings,aSettings]}[M];
+$('#pt').textContent=TT[M];{const r=R(),f=x=>x.split('-').reverse().join('/');$('#pp').textContent=M==='gestao'?'Conversas, avisos e reuniões da liderança':M==='escala'?'Escala mensal, férias e agendamentos':M==='custos'?'Custos operacionais por mês':M==='custos-gestao'?'Insumos, energia e relatórios gerenciais':(S.dias.length||isShiftView())&&r.a&&r.b?`Período de ${f(r.a)} a ${f(r.b)}, ${S.dias.length} dias com produção`:'Importe a planilha para começar';}
+document.querySelectorAll('#nav button').forEach(button=>button.onclick=()=>{
+ if(button.dataset.m==='checklist'){openChecklist();return}
+ M=button.dataset.m;
+ setModuleMenu(false);
+ render();
+ scrollTo(0,0);
+ $('#pt').focus({preventScroll:true});
+});
+let V={gestao:[vPlanning,aPlanning],escala:[vPlanning,aPlanning],visao:[vVisao,aVisao],prod:[vProd,aProd],turnos:[()=>vTurno(selectedShift),()=>aTurno(selectedShift)],ins:[vIns,aIns],fal:[vFal,aFal],ord:[vOrd,aOrd],rel:[vRel,aRel],proj:[vProj,aProj],qual:[()=>vQual(true),aQual],imp:[vImp,aImp],custos:[vCustos,aCustos],'custos-gestao':[vCostManagement,aCostManagement],cfg:[vSettings,aSettings]}[M];
 if(AREA==='refinaria'){
  const productionViews={
   visao:[()=>refScreen('visao'),()=>drawRefScreen('visao')],
@@ -4057,7 +4072,7 @@ if(AREA==='refinaria'){
  };
  V=productionViews[M]||V;
 }
-document.body.classList.toggle('rpt',M==='rel'&&REPON);$('#bar').hidden=hasMonthlyOverview()||['custos','custos-gestao','escala','checklist'].includes(M);if(M==='rel'&&REPON)pgStyle();else document.getElementById('pgs')?.remove();$('#v').innerHTML=V[0]();
+document.body.classList.toggle('rpt',M==='rel'&&REPON);$('#bar').hidden=hasMonthlyOverview()||['custos','custos-gestao','escala'].includes(M);if(M==='rel'&&REPON)pgStyle();else document.getElementById('pgs')?.remove();$('#v').innerHTML=V[0]();
  $('#dashboard').classList.toggle('panel-view-motion',!quiet);
  suppressChartMotion=quiet;
  try{V[1]()}finally{suppressChartMotion=false}
