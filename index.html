@@ -225,7 +225,6 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
  #dashboard .performance .performance-lead .kpi{border-top:3px solid var(--pri)}
  #dashboard .performance .performance-lead .kpi strong{font-size:clamp(18px,2.1vw,26px)}
  #dashboard .performance .tabs{display:flex;gap:6px;padding:5px;border-radius:11px;border:1px solid var(--bd);background:var(--sf)}
- #dashboard .performance .tabs button{min-height:40px}
  #dashboard .performance .performance-chart{min-width:0}
  #dashboard .performance .performance-pair{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px}
  #dashboard .performance .performance-stage-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -1011,7 +1010,7 @@ body:has(#checklist-page[open]){overflow:hidden}
 @media screen and (max-width:420px){
  .quality-filter-grid{grid-template-columns:minmax(0,1fr);gap:10px}
 }
-</style><link rel="stylesheet" href="./painel-glass.css?v=1">
+</style><link rel="stylesheet" href="./painel-glass.css?v=a5fe9a49eaee">
 </head><body class="home coamo-glass">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <symbol id="panel-icon-more" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/></symbol>
@@ -3239,10 +3238,10 @@ function aImp(){
  }catch(e){if(AREA)loadAreaData(structuredClone(syncedState));alert('Texto inválido. Cole a cópia completa.')}};
 }
 
-function vCfg(){const f=(k,l)=>`<label>${l}<br><input type="number" step="any" data-k="${k}" value="${CFG[k]}"></label>`;
-return `<div class="card"><h3>Parâmetros da linha</h3><div class="grid">${f('cap','Capacidade nominal (cx/dia)')}${f('vel','Velocidade (cx/min)')}${f('d1','Tempo disponível turno A (min)')}${f('d2','Tempo disponível turno B (min)')}${f('d3','Tempo disponível turno C (min)')}</div>
+function vCfg(){const f=(k,l)=>`<label>${l}<input type="number" step="any" data-k="${k}" value="${CFG[k]}"></label>`;
+return `<div class="card"><h3>Parâmetros da linha</h3><div class="grid config-fields">${f('cap','Capacidade nominal (cx/dia)')}${f('vel','Velocidade (cx/min)')}${f('d1','Tempo disponível turno A (min)')}${f('d2','Tempo disponível turno B (min)')}${f('d3','Tempo disponível turno C (min)')}</div>
 <p>O tempo disponível já considera o desconto de limpeza e paradas programadas. A eficiência de cada turno é a produção ÷ (tempo disponível × velocidade). Capacidade por turno: A <b>${nf(capT(1),1)}</b>, B <b>${nf(capT(2),1)}</b>, C <b>${nf(capT(3),1)}</b> caixas. Dia completo: <b>${nf(capT(1)+capT(2)+capT(3),1)}</b> cx em ${nf(tprod())} min. Nominal de referência: ${nf(CFG.cap)} cx/dia.</p></div>
-<div class="card"><h3>Semáforo e regras</h3><div class="grid">${f('verde','Verde a partir de (%)')}${f('amarelo','Amarelo a partir de (%)')}</div>
+<div class="card"><h3>Semáforo e regras</h3><div class="grid config-fields">${f('verde','Verde a partir de (%)')}${f('amarelo','Amarelo a partir de (%)')}</div>
 <label>Fatores causais tratados como parada programada (separados por vírgula)<br><input type="text" style="width:100%" id="pg" value="${esc(CFG.prog)}"></label><br><br>
 <label>Insumos sem perda, só consumo (palavras do nome, separadas por vírgula)<br><input type="text" style="width:100%" id="sp" value="${esc(CFG.semPerda||'')}"></label><br><br>
 <label><input type="checkbox" id="dv" ${CFG.dividir?'checked':''}> Dividir a ordem diária igualmente entre A, B e C (só com autorização da gerência)</label></div>`}
@@ -4095,7 +4094,7 @@ const checklistFrame=$('#checklist-frame');
 function openChecklist(){
  if(AREA!=='envase'||!canOpenSector('envase')||checklistPage.open)return;
  if($('#nav-toggle').getClientRects().length)setModuleMenu(false,$('#nav').contains(document.activeElement));
- checklistFrame.src='./checklist-envase.html?v=bb8f1d36e546';
+ checklistFrame.src='./checklist-envase.html?v=4ecd6a32b98d';
  checklistPage.showModal();
 }
 $('#checklist-back').addEventListener('click',()=>checklistPage.close());
