@@ -1205,9 +1205,9 @@ body:has(#checklist-page[open]){overflow:hidden}
  <span class="overview-period-note"><svg class="profile-icon" aria-hidden="true"><use href="#panel-icon-shield"/></svg>Meta comparada nos dias fechados</span>
 </div>
 <div id="v"></div></main>
-<dialog id="checklist-page" class="noprint" aria-label="Checklist de turno da Linha de Envase">
+<dialog id="checklist-page" class="noprint" aria-label="Checklist 5s da Linha de Envase">
  <header><button id="checklist-back" type="button"><svg class="profile-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6 6-6-6 6-6"/></svg>Voltar ao painel gerencial</button></header>
- <iframe id="checklist-frame" title="Checklist de turno da Linha de Envase" allow="clipboard-write"></iframe>
+ <iframe id="checklist-frame" title="Checklist 5s da Linha de Envase" allow="clipboard-write"></iframe>
 </dialog>
 <aside id="profile-alert" class="noprint" aria-label="Aviso novo" hidden>
  <div class="profile-alert-copy"><span class="profile-icon-tile" aria-hidden="true"><svg class="profile-icon"><use href="#profile-icon-bell"/></svg></span><div><strong id="profile-alert-title">Novo aviso</strong><p id="profile-alert-text" role="status"></p></div></div>
@@ -1866,7 +1866,7 @@ if(typeof v==='number')return new Date(Math.round((v-25569)*864e5)).toISOString(
 const s=String(v==null?'':v).trim();let m=s.match(/^\d{4}-\d{2}-\d{2}/);if(m)return m[0];m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');if(/^\d{5}(\.\d+)?$/.test(s))return dt(+s);return null}
 const mon=d=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()-(x.getUTCDay()+6)%7);return x.toISOString().slice(0,10)};
 const MENU=[
- ['Operação',[['visao','Visão geral'],['prod','Produção'],['turnos','Turnos'],['ins','Consumo e perdas'],['fal','Paradas e falhas'],['checklist','Checklist']]],
+ ['Operação',[['visao','Visão geral'],['prod','Produção'],['turnos','Turnos'],['ins','Consumo e perdas'],['fal','Paradas e falhas'],['checklist','Checklist 5s']]],
  ['Gestão',[['gestao','Gestão de pessoas'],['custos-gestao','Gestão de custos']]],
  ['Planejamento',[['escala','Escala e agenda'],['ord','Ordem de produção'],['proj','Projeção do mês'],['qual','Qualidade dos dados'],['custos','Análise de custos']]],
  ['Relatórios e dados',[['rel','Relatório'],['imp','Importar dados'],['cfg','Configurações']]]
@@ -4371,7 +4371,7 @@ const checklistFrame=$('#checklist-frame');
 function openChecklist(){
  if(AREA!=='envase'||!canOpenSector('envase')||checklistPage.open)return;
  if($('#nav-toggle').getClientRects().length)setModuleMenu(false,$('#nav').contains(document.activeElement));
- checklistFrame.src='./checklist-envase.html?v=4ecd6a32b98d';
+ checklistFrame.src='./checklist-envase.html?v=6882c919f95b';
  checklistPage.showModal();
 }
 $('#checklist-back').addEventListener('click',()=>checklistPage.close());
@@ -4402,7 +4402,7 @@ $('#nav').innerHTML=sectorMenu.filter(([group])=>group!=='Gestão'||canOpenLeade
 ${items.filter(([key])=>!['cfg','custos-gestao'].includes(key)||isManagement()).map(([key,label])=>`<button type="button" data-m="${key}" ${key===M?'class="on" aria-current="page"':''}><span class="ico" aria-hidden="true">${menuIcons[key]||menuIcons.ord}</span>${label}</button>`).join('')}</div>`).join('');
 const moduleTitle=sectorMenu.flatMap(([,items])=>items).find(([key])=>key===M)?.[1]||'Visão geral';
 $('#panel-module').textContent=moduleTitle;
-const shortcuts=[['visao','Visão geral'],['prod','Produção'],['turnos','Turnos'],['fal','Paradas'],AREA==='envase'?['checklist','Checklist']:['ord','Meta']];
+const shortcuts=[['visao','Visão geral'],['prod','Produção'],['turnos','Turnos'],['fal','Paradas'],AREA==='envase'?['checklist','Checklist 5s']:['ord','Meta']];
 $('#mobile-shortcuts').innerHTML=shortcuts.map(([key,label])=>{
  const module=$('#nav button[data-m="'+key+'"]');
  return module?`<button type="button" data-mobile-module="${key}" aria-label="${module.textContent.trim()}" ${key===M?'aria-current="page"':''}>
