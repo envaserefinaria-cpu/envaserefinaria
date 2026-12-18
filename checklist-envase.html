@@ -232,6 +232,11 @@ const legacyGroupKeys = {
 };
 SEC.forEach(([n,eq])=>["e","s"].forEach(kd=>{const sc=[...(kd=="e"?SC_IN:SC_OUT)];if(INS[n])sc.push(kd=="e"?INS[n]:"Insumos remanescentes conferidos e informados ao próximo turno");const add=(g,a)=>a.forEach((t,i)=>L[kd].push({sec:n,grp:g,txt:t,k:`${kd}|${n}|${legacyGroupKeys[g] ?? g}|${i}`}));add("Setor",sc);eq.forEach(e=>add(e,kd=="e"?EQ_IN:EQ_OUT))}));
 
+// A verificação nova não cria uma pendência em turnos que já estavam fechados.
+const BOX_CHECK = {sec:"Encaixotadora",grp:"Variopac",txt:"Caixa bem montada na saída da Variopac, com todas as abas fechadas e sem abertura.",k:"e|Encaixotadora|Variopac|qualidade-caixa"};
+const ENTRADA_COM_CAIXA = L.e.flatMap(row => row.k === "e|Encaixotadora|Variopac|2" ? [row, BOX_CHECK] : [row]);
+const checkRows = (stage, record=data) => stage === "e" && (!record.closed || Object.hasOwn(record.c, BOX_CHECK.k)) ? ENTRADA_COM_CAIXA : L[stage];
+
 const ICONS = {"adjustments": "ea03", "alert-triangle": "ea06", "archive": "ea0b", "arrow-right": "ea1f", "bottle": "ef0b", "box": "ea45", "building-factory-2": "f082", "calendar": "ea53", "check": "ea5e", "chevron-down": "ea5f", "chevron-right": "ea61", "circle-check": "ea67", "clipboard-check": "ea6c", "clock-hour-4": "f319", "copy": "ea7a", "device-floppy": "eb62", "droplet": "ea97", "file-download": "ea9d", "history": "ebea", "info-circle": "eac5", "layers-intersect": "eac9", "layout-dashboard": "f02c", "list-check": "eb6a", "lock": "eae2", "login": "eba7", "logout": "eba8", "package": "eaff", "printer": "eb0e", "report": "eece", "snowflake": "ec0b", "tag": "10096", "x": "eb55"};
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
@@ -257,7 +262,6 @@ const slot = hour => `${pad(hour)}h–${pad((hour+1)%24)}h`;
 const hourly = hour => NH.map(([code,label,equipment,target,detail]) => ({key:`h${hour}|${code}`,label,equipment,target,detail,hour}));
 const totals = NT.map(([code,label,target,detail]) => ({key:`t|${code}`,label,target,detail}));
 const quantities = (shift=turno) => [...hours(shift).flatMap(hourly), ...totals];
-const totalItems = L.e.length + L.s.length + quantities(currentShift).length;
 const isNumber = value => /^\d+$/.test(String(value ?? "")) && Number.isSafeInteger(Number(value));
 const hasAnswer = answer => answer?.v === 0 || answer?.v === 1;
 const filled = value => typeof value === "string" && !!value.trim();
@@ -345,9 +349,10 @@ function measure(def, record=data) {
 }
 
 function audit(record=data, shift=turno) {
-  const result = {checks:{}, hours:{}, pending:[], reasons:[], deviations:0, answered:0};
+  const result = {checks:{}, checkTotals:{}, hours:{}, pending:[], reasons:[], deviations:0, answered:0};
   for (const stage of ["e","s"]) {
-    const rows = L[stage];
+    const rows = checkRows(stage,record);
+    result.checkTotals[stage] = rows.length;
     result.checks[stage] = 0;
     for (const row of rows) {
       const answer = record.c[row.k];
@@ -375,7 +380,8 @@ function audit(record=data, shift=turno) {
   }
   for (const hour of hours(shift)) result.hours[hour] = hourly(hour).map(def => measure(def,record));
   result.hoursDone = Object.values(result.hours).filter(states => states.every(state => state === "good" || state === "low")).length;
-  result.percent = Math.floor(result.answered / totalItems * 100);
+  result.totalItems = result.checkTotals.e + result.checkTotals.s + quantities(shift).length;
+  result.percent = Math.floor(result.answered / result.totalItems * 100);
   return result;
 }
 
@@ -397,7 +403,7 @@ const head = (title, description) => `<header class="page-head"><div><div class=
 
 function metrics(info) {
   const cards = [
-    ["list-check","","Itens respondidos",info.answered,`/ ${totalItems}`],
+    ["list-check","","Itens respondidos",info.answered,`/ ${info.totalItems}`],
     ["clock-hour-4","lilac","Horas conferidas",info.hoursDone,"/ 8"],
     ["alert-triangle","amber","Desvios registrados",info.deviations,""],
     ["report",info.reasons.length ? "amber" : "green","Falta justificar",info.reasons.length,""]
@@ -429,11 +435,11 @@ function aside(info) {
 }
 
 function stepCount(step, info) {
-  return step === "h" ? `${info.hoursDone}/8` : `${info.checks[step]}/${L[step].length}`;
+  return step === "h" ? `${info.hoursDone}/8` : `${info.checks[step]}/${info.checkTotals[step]}`;
 }
 
 function sectorBadge(stage, name) {
-  const rows = L[stage].filter(row => row.sec === name);
+  const rows = checkRows(stage).filter(row => row.sec === name);
   const answers = rows.map(row => data.c[row.k]);
   const answered = answers.filter(hasAnswer).length;
   const reasons = answers.filter(answer => answer?.v === 0 && !filled(answer.j)).length;
@@ -460,7 +466,7 @@ function note(rowKey, value, kind, hidden=false) {
 
 function sectorList(stage) {
   const markup = SEC.map(([name,equip], index) => {
-    const rows = L[stage].filter(row => row.sec === name);
+    const rows = checkRows(stage).filter(row => row.sec === name);
     const complete = rows.every(row => {
       const answer = data.c[row.k];
       return hasAnswer(answer) && (answer.v === 1 || filled(answer.j));
@@ -554,7 +560,7 @@ function drawHistory() {
   $("#history-results").innerHTML = filtered.length ? filtered.map(({day,shift,record})=>{
     const info=audit(record,shift);
     return `<article class="record">${tile(record.closed?"archive":"report",record.closed?"green":"lilac")}
-      <div><strong>${formatDate(day)} · Turno ${shift}</strong><small>${esc(record.owner || "Responsável pendente")} · ${info.answered}/${totalItems} itens</small></div>
+      <div><strong>${formatDate(day)} · Turno ${shift}</strong><small>${esc(record.owner || "Responsável pendente")} · ${info.answered}/${info.totalItems} itens</small></div>
       ${badge(record.closed?"Finalizado":"Rascunho",record.closed?"good":"warn")}
       ${button("Abrir "+icon("chevron-right"),`data-record="${day}:${shift}" aria-label="Abrir ${formatDate(day)}, turno ${shift}"`)}
     </article>`;
@@ -667,7 +673,7 @@ const recordId = () => `ENV-${date}-${turno}`;
 function records() {
   const rows = [];
   for (const stage of ["e","s"]) {
-    for (const row of L[stage]) {
+    for (const row of checkRows(stage)) {
       const answer = data.c[row.k];
       rows.push([pages[stage],"",row.sec,row.grp,row.txt,"","",answer?.v===1?"OK":answer?.v===0?"Não OK":"Pendente",answer?.v===0?answer.j || "": ""]);
     }
@@ -683,7 +689,7 @@ function report(compact=true) {
   const info = audit();
   const result = [`CHECKLIST DE TURNO · ${recordId()}`,`${formatDate(date)} · Turno ${turno} (${shiftLabels[turno]})`,`Responsável: ${data.owner.trim() || "Pendente"}`,
     data.closed ? `Finalizado em ${stamp(data.closed)}` : "Rascunho", "",
-    `Respostas: ${info.answered}/${totalItems} · Horas conferidas: ${info.hoursDone}/8 · Desvios: ${info.deviations} · Sem justificativa: ${info.reasons.length}`];
+    `Respostas: ${info.answered}/${info.totalItems} · Horas conferidas: ${info.hoursDone}/8 · Desvios: ${info.deviations} · Sem justificativa: ${info.reasons.length}`];
   for (const row of records()) {
     const [stage,time,sector,equipment,label,goal,actual,status,reason] = row;
     if (compact && status!=="Não OK" && status!=="Abaixo da meta") continue;
@@ -788,7 +794,7 @@ document.addEventListener("click", async event=>{
     change(record=>{record.c[rowKey]={...(record.c[rowKey] || {}),v:value};});
     const row = control.closest("[data-row]");
     if (row?.isConnected) {
-      row.outerHTML = checkRow(L[stage].find(item=>item.k===rowKey));
+      row.outerHTML = checkRow(checkRows(stage).find(item=>item.k===rowKey));
       const replacement = $(`[data-row="${CSS.escape(rowKey)}"]`);
       replacement.querySelector(`[data-value="${value}"]`)?.focus({preventScroll:true});
     }
