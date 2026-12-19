@@ -1067,6 +1067,46 @@ body:has(#checklist-page[open]){overflow:hidden}
  #dashboard.shift-mobile .shift-lead .kpi strong{font-size:clamp(1rem,5vw,1.4rem)}
  #dashboard.shift-mobile .shift-lead .kpihead{line-height:1.2}
 }
+/* OEE do Envase, em linha com os cartões do portal */
+.oee-panel {margin-bottom:14px;min-width:0}
+.oee-panel .oee-meta{margin:3px 0 10px;color:var(--mut);font-size:.86rem}
+.oee-panel .oee-context{margin:8px 0;color:var(--mut);font-size:.87rem}
+.oee-panel .oee-actions{margin:8px 0 4px;gap:6px}
+.oee-panel .oee-method{margin:10px 0 2px;padding-top:5px;border-top:1px solid var(--br)}
+.oee-panel .oee-method>summary{cursor:pointer;padding:9px 0;font-weight:650;color:var(--pri);min-height:36px}
+.oee-panel .oee-method p{margin:5px 0 8px}
+.oee-panel .oee-track{display:block;height:5px;border-radius:9px;background:rgba(127,127,127,.23);overflow:hidden}
+.oee-panel .oee-fill{height:100%;display:block;background:var(--oee-color,var(--pri));border-radius:inherit}
+.oee-panel .oee-shift .oee-label{font-size:.82rem;white-space:nowrap}
+.oee-panel .oee-shift{padding:9px!important;row-gap:6px}
+.oee-panel .oee-shift small{font-size:.72rem}
+.oee-panel .oee-factors:empty{display:none}
+.oee-kpi-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.oee-kpi-head h3{margin:0}
+.oee-kpi-head label{display:flex;align-items:center;gap:7px}
+.oee-filter-label{font-size:.82rem}
+.oee-machine-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.oee-machine-kpi{border:1px solid var(--br,#d6e0db);border-radius:12px;padding:11px;display:grid;gap:4px;min-width:0}
+.oee-machine-kpi span{font-weight:650;overflow-wrap:anywhere}
+.oee-machine-kpi strong{font-size:clamp(23px,4vw,32px);line-height:1.15;color:var(--pri);font-variant-numeric:tabular-nums}
+.oee-machine-kpi small{font-size:.72rem}
+@media(max-width:700px){.oee-machine-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:400px){.oee-filter-label{display:none}.oee-kpi-head h3{font-size:1rem}.oee-machine-kpi{padding:9px}}
+
+
+.oee-panel h4{margin:12px 0 8px}
+.oee-headline{font-size:clamp(26px,5vw,40px);font-weight:800;color:var(--pri);line-height:1.16;margin:6px 0}
+.oee-factors{grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0}
+.oee-factors .kpi{min-width:0;overflow-wrap:anywhere}
+.oee-shifts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.oee-shift{display:grid!important;gap:3px;text-align:left;min-width:0;padding:8px!important;min-height:56px}
+.oee-shift[aria-pressed=true]{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
+.oee-shift strong{font-size:large}.oee-shift small{opacity:.82}
+.oee-filters select{max-width:100%;height:auto;min-height:42px}.oee-filters label{min-width:0}
+.oee-sources{margin:8px 0;color:var(--mut)}.oee-sources summary{cursor:pointer}.oee-sources li{overflow-wrap:anywhere}
+.oee-gap{padding:10px 12px;border:1px solid var(--bd);border-left:3px solid var(--wa);border-radius:12px;margin:10px 0;font-size:13px}.oee-gap ul{padding-left:19px;margin:6px 0}.oee-gap p{margin:6px 0 0}.oee-legacy summary{font-weight:650}
+.oee-table{overflow-x:auto}.oee-table table{min-width:300px}.oee-table td,.oee-table th{white-space:normal}
+@media(max-width:480px){.oee-factors{gap:5px}.oee-factors .kpi{padding:7px!important}#dashboard .oee-panel>.oee-factors .kpihead{font-size:clamp(9px,2.55vw,11px);white-space:nowrap;letter-spacing:-.02em}#dashboard .oee-factors .kpi strong{font-size:clamp(14px,4.4vw,20px)}.oee-shift strong{font-size:15px}}
 </style><link rel="stylesheet" href="./painel-glass.css?v=a5fe9a49eaee">
 </head><body class="home coamo-glass">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1680,7 +1720,7 @@ const TN={1:'A',2:'B',3:'C'};
 const CFG0={vel:37.5,cap:54000,turnos:3,jornada:8,parada:15,d1:500,d2:495,d3:445,verde:100,amarelo:80,dividir:false,prog:'MANUTENÇÃO PREVENTIVA,FALTA DE DEMANDA INTERNA,LIMPEZA',pv:5,semPerda:''};
 const AREAS={envase:{name:'Envase',heading:'Controle industrial / linha PET 900 ml'},refinaria:{name:'Refinaria',heading:'Controle industrial / refinaria'}};
 let AREA=null,CFG,DB,M='visao',SEL=null,RK='min',INCP=false,CH=[],S;
-const emptyData=()=>({prod:[],falhas:[],ordem:{},hist:[]});
+const emptyData=()=>({prod:[],falhas:[],ordem:{},hist:[],oee:[]});
 const readLocal=key=>{try{return JSON.parse(localStorage.getItem(key)||'null')}catch(e){return null}};
 const writeLocal=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch(e){}};
 const operationalResetVersion=1;
@@ -1783,7 +1823,10 @@ function panelRecords(area,state){
   if(kwh!==undefined)add('energia',month,{kwh});
   if(Object.keys(parameters).length)add('configuracao','custos/'+month,parameters);
  }
- if(area==='envase')add('configuracao','operacao',state.CFG);
+ if(area==='envase'){
+    for(const row of (db.oee||[]).filter(oeeValidRow))add('configuracao','oee/'+oeeRowKey(row),row);
+    add('configuracao','operacao',state.CFG);
+  }
  else add('configuracao','operacao',db.refOperations);
  return records;
 }
@@ -1814,7 +1857,8 @@ async function readPanelData(area){
      if(day)(db.refOrders[stage]??={})[day]=payload.quantity;
     }
    }
-   if(kind==='configuracao'&&source==='operacao'){
+   if(area==='envase'&&kind==='configuracao'&&source.startsWith('oee/')&&oeeValidRow(payload))db.oee.push(payload);
+    if(kind==='configuracao'&&source==='operacao'){
     if(area==='envase')state.CFG=payload;else db.refOperations=payload;
    }
    if(area==='refinaria'&&kind==='configuracao'&&source==='fluxo-referencia')db.refFlow=payload;
@@ -2071,6 +2115,10 @@ for(const n of wb.SheetNames){const sheet=wb.Sheets[n],rows=XLSX.utils.sheet_to_
 let k=n.toLowerCase();
 const headers=new Map(Object.keys(rows[0]||{}).map(column=>[refText(stripReportFormatting(column)),column]));
 const csv=/\.csv$/i.test(f.name);
+ if(oeeIsSheet(n,headers)){
+  if(AREA!=='envase'||!isManagement()){log.push(n+': OEE só pode ser importado por gestores do Envase.');continue}
+  log.push(oeeImport(rows,headers,n,f.name));continue;
+ }
 if(csv&&headers.has('NATOP'))k='producao (prod)';
 else if(headers.has('RELATO')&&(csv||headers.has('DT INICIO')))k='relato';
 else if(csv&&headers.has('DATA'))k='ordem';
@@ -2609,7 +2657,7 @@ function R(){
  if(hasMonthlyOverview()&&overviewMonth)return monthDateRange(overviewMonth);
  return panelRange;
 }
-const dataDates=()=>[...DB.prod.map(x=>x.d),...DB.falhas.map(x=>x.d)].sort();
+const dataDates=()=>[...DB.prod.map(x=>x.d),...DB.falhas.map(x=>x.d),...(AREA==='envase'?(DB.oee||[]).filter(oeeValidRow).map(x=>x.d):[])].sort();
 function dataRange(){
  const dates=dataDates();
  return {a:dates[0]||'',b:dates[dates.length-1]||''};
@@ -2677,6 +2725,273 @@ function overviewHeading(){
  const month=overviewMonths[AREA];
  return `<div class="overview-section-heading"><h2>Resumo da operação</h2>${month?`<time datetime="${month}">${overviewMonthLabel(month)}</time>`:''}</div>`;
 }
+// OEE: dados de medição explícitos; relatos agregados não substituem os contadores.
+const OEE_LINE='@linha';
+const OEE_FIELDS={
+ d:['DATA','DATA OPERACIONAL','DT.PRODUCAO'],t:['TURNO'],eq:['MAQUINA','EQUIPAMENTO','MAQUINA OU LINHA'],
+ planned:['MIN PLANEJADOS','MINUTOS PLANEJADOS','TEMPO PLANEJADO (MIN)'],
+ stopped:['MIN PARADOS','MINUTOS PARADOS','TEMPO PARADO (MIN)'],
+ rate:['RITMO IDEAL POR MINUTO','VELOCIDADE IDEAL POR MINUTO','RITMO IDEAL'],
+ total:['QUANTIDADE TOTAL','PRODUCAO TOTAL'], good:['QUANTIDADE BOA','PRODUCAO BOA','QUANTIDADE APROVADA']};
+const OEE_HEADERS=Object.values(OEE_FIELDS).map(keys=>keys[0]);
+const oeeMachineKey=value=>{
+ const key=refText(String(value??''));
+ return ['LINHA','LINHA PET 900 ML','LINHA PET 900ML','LINHA DE ENVASE','ENVASE'].includes(key)?OEE_LINE:key;
+};
+const oeeRowKey=r=>r.d+'/'+r.t+'/'+encodeURIComponent(oeeMachineKey(r.eq));
+const oeeCountKey=(d,t)=>d+'/'+t;
+let oeeMachineShift='';
+function oeeFindHeaders(headers){
+ return Object.fromEntries(Object.entries(OEE_FIELDS).map(([field,names])=>[field,names.map(name=>headers.get(name)).find(Boolean)]));
+}
+function oeeIsSheet(name,headers){
+ const h=oeeFindHeaders(headers);
+ return /^OEE(?:$|[\s_-])/.test(refText(name)) || Boolean(h.planned&&h.stopped&&h.rate&&(h.total||h.good));
+}
+function oeeValidRow(r){
+ if(!r||typeof r.d!=='string'||!(/^\d{4}-\d{2}-\d{2}$/).test(r.d)||!Number.isFinite(Date.parse(r.d))||new Date(r.d).toISOString().slice(0,10)!==r.d)return false;
+ const {t,eq,planned,stopped,rate,total,good}=r;
+ return [1,2,3].includes(t)&&typeof eq==='string'&&eq.trim().length>0&&eq.length<=135&&
+  [planned,stopped,rate,total,good].every(Number.isFinite)&&
+  planned>0&&planned<=1440&&stopped>=0&&stopped<=planned&&rate>0&&
+  Number.isSafeInteger(total)&&Number.isSafeInteger(good)&&total>=0&&good>=0&&good<=total&&
+  total/rate <= planned-stopped + 0.000001;
+}
+function oeeImport(rows,headers,sheet,file){
+ const h=oeeFindHeaders(headers),missing=Object.keys(h).filter(k=>!h[k]);
+ if(missing.length)return 'OEE ('+sheet+'): colunas ausentes: '+missing.map(k=>OEE_FIELDS[k][0]).join(', ')+'. Nada gravado desta aba.';
+ const target=new Map((DB.oee||[]).filter(oeeValidRow).map(r=>[oeeRowKey(r),r])), incoming=new Map(), conflicts=new Set();
+ let invalid=0,created=0,updated=0,duplicates=0;
+ const examples=[];
+ rows.forEach((raw,i)=>{
+  const t=refText(raw[h.t]);let d=null;
+  try{d=dt(raw[h.d]);}catch {}
+  const row={d,t:/^(TURNO\s*)?[ABC123]$/.test(t)?turnoN(t.replace(/^TURNO\s*/,'')):null,
+   eq:String(raw[h.eq]??'').trim().replace(/\s+/g,' '),planned:num(raw[h.planned]),stopped:num(raw[h.stopped]),
+   rate:num(raw[h.rate]),total:num(raw[h.total]),good:num(raw[h.good]),source:String(file).slice(0,150),sheet:String(sheet).slice(0,60)};
+  if(!oeeValidRow(row)){invalid++;if(examples.length<4)examples.push(i+2);return;}
+  const id=oeeRowKey(row),previous=incoming.get(id);
+  if(previous){
+   if(oeeSameMeasurement(previous,row))duplicates++;else conflicts.add(id);
+   return;
+  }
+  incoming.set(id,row);
+ });
+ for(const [id,row] of incoming){
+  if(conflicts.has(id))continue;
+  const previous=target.get(id);
+  if(previous&&oeeSameMeasurement(previous,row)){duplicates++;continue}
+  if(previous)updated++;else created++;
+  target.set(id,row);
+ }
+ DB.oee=[...target.values()];
+ return 'OEE ('+sheet+'): '+created+' novos, '+updated+' atualizados, '+duplicates+' idênticos, '+invalid+' inválidos'+
+  (examples.length?' (linhas '+examples.join(', ')+')':'')+', '+conflicts.size+' data/turno/máquina em conflito (ignorados).';
+}
+function oeeSameMeasurement(a,b){
+ return ['planned','stopped','rate','total','good'].every(k=>a[k]===b[k]);
+}
+function oeeAggregate(list,expected){
+ const valid=list.filter(oeeValidRow), sum=(fn)=>valid.reduce((acc,row)=>acc+fn(row),0);
+ const planned=sum(r=>r.planned),running=sum(r=>r.planned-r.stopped);
+ const ideal=sum(r=>r.total/r.rate),productive=sum(r=>r.good/r.rate);
+ return {availability:planned?running/planned*100:null,performance:running?ideal/running*100:null,
+  quality:ideal?productive/ideal*100:null,score:planned?productive/planned*100:null,
+  known:valid.length,expected,planned,running,stopped:planned-running,valid};
+}
+const oeePct=p=>Number.isFinite(p)?nf(p,1)+'%':'—';
+function oeePeriodRows(){
+ const range=R();
+ return (DB.oee||[]).filter(r=>oeeValidRow(r)&&r.d>=range.a&&r.d<=range.b);
+}
+const OEE_BASE_MIN={1:485,2:480,3:430};
+const OEE_LINE_RATE=37.5;
+const OEE_RULE_START='2026-11-01';
+const OEE_MACHINE_RATE={SOPRADORA:750,ENCHEDORA:750,ROTULADORA:825,VARIOPAC:900,PALETIZADOR:750};
+const OEE_MACHINE_NAMES={SOPRADORA:'Sopradora',ENCHEDORA:'Enchedora',ROTULADORA:'Rotuladora',VARIOPAC:'Variopac',PALETIZADOR:'Paletizador'};
+function oeeEquipmentKey(eq){
+ const key=oeeMachineKey(eq);
+ return /^(?:VARI[OÓ][ -]?PA(?:C|CK|QUE)|VARRE[ -]?(?:O[ -]?)?PA(?:C|CK|QUE))$/.test(key)?'VARIOPAC':key;
+}
+function oeeFailureMachine(f){
+ const key=oeeEquipmentKey(f.eq),pos=refText(f.pos);
+ if(key==='ENCAIXOTADORA'&&pos==='ECA4401-01N')return 'VARIOPAC';
+ if((key==='VARIOPAC'&&/^TRK/.test(pos))||(key==='ENCAIXOTADORA'&&pos==='TRK4302-01N'))return 'TRANSPORTE';
+ return key;
+}
+function oeeMachineReported(t){
+ const schedule=oeeLegacyLine(t,[]);
+ const shiftKeys=new Set(schedule.map(r=>oeeCountKey(r.d,r.t)));
+ const planned=schedule.reduce((sum,r)=>sum+r.planned,0);
+ // oeeLegacyLine accepts only the identified CX20×900 ml product and unit.
+ const bottles=schedule.reduce((sum,r)=>sum+r.good*20,0);
+ const byMachine={};let reportsAvailable=false;
+ for(const f of S.F) {
+  if(!shiftKeys.has(oeeCountKey(f.d,f.t)))continue;
+  reportsAvailable=true;
+  const key=oeeFailureMachine(f);
+  if(!Object.hasOwn(OEE_MACHINE_RATE,key))continue;
+  if(['LIMPEZA','MANUTENCAO PREVENTIVA'].includes(refText(f.fator))||!Number.isFinite(f.eqp)||f.eqp<=0)continue;
+  byMachine[key]=(byMachine[key]||0)+f.eqp;
+ }
+ return Object.entries(OEE_MACHINE_RATE).map(([key,rate])=>{
+  const stopped=byMachine[key]??null;
+  const running=reportsAvailable&&planned>0&&((stopped??0)<=planned)?planned-(stopped??0):null;
+  const estimate=running>0?100*bottles/(running*rate):null;
+  return {key,name:OEE_MACHINE_NAMES[key],rate,stopped,planned,running,estimate,index:stopped!==null&&planned>0&&stopped<=planned?100*stopped/planned:null};
+ });
+}
+function oeeLegacyLine(t,explicit){
+ const groups=new Map(), excluded=new Set(explicit.map(r=>oeeCountKey(r.d,r.t)));
+ for(const r of S.P){
+  if(r.n!==203||!OEE_BASE_MIN[r.t]||(t&&t!==r.t))continue;
+  const key=oeeCountKey(r.d,r.t);
+  if(excluded.has(key))continue;
+  if(!groups.has(key))groups.set(key,{d:r.d,t:r.t,good:0,valid:true});
+  const g=groups.get(key);
+  if(r.d<OEE_RULE_START||!Number.isFinite(r.q)||!/(^|\b)CX\s*20\s*X\s*900\s*ML\b/.test(refText(r.p))||refText(r.u)!=='CXPET')g.valid=false;
+  else g.good+=r.q;
+ }
+ const planned=new Map(), blocked=new Set(), union=(ranges)=> {
+  let total=0,end=-Infinity;
+  for(const [a,b] of ranges.sort((a,b)=>a[0]-b[0])){
+   total+=Math.max(0,b-Math.max(a,end));end=Math.max(end,b);
+  }
+  return total;
+ };
+ for(const f of classifiedFailures(DB.falhas)){
+  if(refText(f.fator)!=='MANUTENCAO PREVENTIVA')continue;
+  if(!f.d)continue;
+  const m=Number.isInteger(f.reportStartHour)&&Number.isInteger(f.reportStartMinute)?f.reportStartHour*60+f.reportStartMinute:null;
+  if(!Number.isFinite(f.proc)||f.proc<=0||m===null||!f.t||f.reportCalendarDay!==f.d){
+   blocked.add(f.d);continue;
+  }
+  // Use only maintenance assigned unambiguously within a single shift.
+  // A conservative opening margin avoids the early A/C boundary used by some reports.
+  const bounds={1:[360,800],2:[800,1295],3:[1295,1440]}[f.t];
+  if(!bounds||m<bounds[0]||m+f.proc>bounds[1]){blocked.add(f.d);continue;}
+  const key=oeeCountKey(f.d,f.t);
+  if(!planned.has(key))planned.set(key,[]);
+  planned.get(key).push([m,m+f.proc]);
+ }
+ const rows=[];
+ for(const [key,g] of groups){
+  if(!g.valid||g.good<0||blocked.has(g.d))continue;
+  const minutes=OEE_BASE_MIN[g.t]-union(planned.get(key)||[]);
+  if(minutes<=0)continue;
+  rows.push({...g,planned:minutes,rate:OEE_LINE_RATE});
+ }
+ return rows;
+}
+
+function oeeLineData(t,all=oeePeriodRows()){
+ const rows=all.filter(r=>oeeMachineKey(r.eq)===OEE_LINE&&(!t||r.t===t));
+ const observations=new Set(rows.map(r=>oeeCountKey(r.d,r.t)));
+ for(const d of S.dias)for(const turn of [1,2,3])if((!t||t===turn)&&S.pd[d][turn]!=null)observations.add(oeeCountKey(d,turn));
+ for(const f of S.F)if([1,2,3].includes(f.t)&&(!t||t===f.t))observations.add(oeeCountKey(f.d,f.t));
+ const exact=oeeAggregate(rows,observations.size),derived=oeeLegacyLine(t,rows);
+ const denominator=exact.planned+derived.reduce((a,r)=>a+r.planned,0);
+ const numerator=exact.valid.reduce((a,r)=>a+r.good/r.rate,0)+derived.reduce((a,r)=>a+r.good/r.rate,0);
+ return {...exact,derived:derived.length,scored:exact.known+derived.length,score:denominator?numerator/denominator*100:null,
+  ...(derived.length?{availability:null,performance:null,quality:null}:{})};
+}
+function oeeCoverage(a){
+ if(a.derived)return (a.scored+' de '+a.expected+' datas/turnos com OEE'+(a.scored<a.expected?' · parcial':'')+' · '+a.derived+' pelo cálculo direto.');
+ if(!a.known)return 'Sem relatório OEE completo no recorte.';
+ return a.known+' de '+a.expected+' datas/turnos identificados com base completa'+(a.known<a.expected?' · parcial.':'.');
+}
+function oeeSources(a){
+ const names=[...new Set(a.valid.map(row=>[row.source,row.sheet].filter(Boolean).join(' · ')).filter(Boolean))];
+ return names.length?'<details class="oee-sources"><summary>Relatórios que entraram no cálculo</summary><ul>'+
+  names.map(name=>'<li>'+esc(name)+'</li>').join('')+'</ul></details>':'';
+}
+const oeeMeasureList=a=>[
+ ['Disponibilidade',a.availability,'Tempo rodando ÷ tempo planejado'],['Performance',a.performance,'Tempo ideal da produção total ÷ tempo rodando'],
+ ['Qualidade',a.quality,'Tempo ideal da produção boa ÷ tempo ideal da produção total']
+];
+function oeeFactors(a){
+ return '<div class="grid oee-factors">'+oeeMeasureList(a).filter(([,v])=>Number.isFinite(v)).map(([title,value,tip])=>kpi(title,oeePct(value),'','',tip)).join('')+'</div>';
+}
+function oeeGapNotice(a, isMachine=false){
+ if(a.derived&&!isMachine)return '<div class="oee-gap" role="note"><strong>OEE pelo resultado da linha</strong><p>Caixas boas (203) ÷ capacidade planejada a 37,5 caixas/min. Base A/B/C: 485/480/430 min após limpeza. Preventiva registrada reduz a capacidade no turno identificado. Turnos com preventiva ambígua não entram no cálculo direto.</p><p>Os três fatores ficam sem valor consolidado nos recortes que incluem cálculo direto: faltam a parada líquida validada e os rejeitos de produto acabado. O código 599 registra material, não produto rejeitado.</p></div>';
+ if(a.known>0&&a.known===a.expected)return '';
+ const title=a.known?'O que falta nos demais registros':'O que falta para calcular o OEE';
+ const subject=isMachine?'da própria máquina':'da linha';
+ return '<div class="oee-gap" role="note"><strong>'+title+'</strong><ul>'+
+  '<li>Tempo planejado real e minutos de parada líquidos, sem sobreposição, '+subject+'.</li>'+
+  '<li>Ritmo ideal do produto e quantidades total e boa do mesmo recorte.</li></ul>'+
+  '<p>Os volumes e tempos dos relatórios atuais aparecem como referência. Eles não substituem esses campos no cálculo.</p></div>';
+}
+function oeeReportMinutes(rows,field){
+ const values=rows.map(r=>r[field]).filter(v=>Number.isFinite(v)&&v>0);
+ return values.length ? values.reduce((n,v)=>n+v,0) : null;
+}
+function oeeLineEvidence(t){
+ const observed=S.dias.flatMap(d=>[1,2,3].filter(k=>(!t||k===t)&&S.pd[d][k]!=null).map(k=>S.pd[d][k]));
+ const failures=S.F.filter(f=>!t||f.t===t);
+ const volume=observed.length?nf(observed.reduce((n,v)=>n+v,0))+' caixas':'—';
+ const stopped=oeeReportMinutes(failures,'proc');
+ return '<details class="oee-sources oee-legacy"><summary>Dados dos relatórios atuais'+(t?' · Turno '+TN[t]:'')+'</summary>'+
+  '<div class="grid oee-factors">'+kpi('Produção registrada',volume,observed.length+' datas/turnos com lançamento')+
+  kpi('Minutos de processo',stopped===null?'—':nf(stopped,1)+' min','QT PERDA PROC nos relatos')+
+  kpi('Relatos',nf(failures.length),'Ocorrências do recorte')+'</div>'+
+  '<p class="mut">As caixas boas vêm da Produção (203). O código 599 é perda de materiais. Os minutos dos relatos podem se sobrepor e não são usados como parada líquida.</p></details>';
+}
+
+
+function oeeMethod(a,t,machine=false){
+ const factors=oeeMeasureList(a);
+ const measurements=factors.map(([name,v,tip])=>'<li><b>'+name+':</b> '+(Number.isFinite(v)?oeePct(v)+' · '+tip:'sem dados')+'</li>').join('');
+ return '<details class="oee-method"><summary>'+ (machine?'Entender os dados':'Como é calculado')+'</summary>'+
+  '<p class="mut">'+oeeCoverage(a)+'</p><ul>'+measurements+'</ul>'+oeeGapNotice(a,machine)+
+  (machine?'<p class="mut">Minutos dos relatos: soma de QT PERDA EQUIP. Esses registros podem se sobrepor e não são uma medida de parada líquida.</p>':oeeLineEvidence(t))+
+  oeeSources(a)+'</details>';
+}
+function oeeOverview(){
+ const a=oeeLineData();
+ return '<section class="card overview-section oee-panel"><h3>OEE da linha</h3><div class="oee-headline">'+oeePct(a.score)+'</div>'+
+  '<p class="oee-meta">'+(a.score===null?'Sem dados suficientes':(a.scored??a.known)+'/'+a.expected+' turnos calculados'+((a.scored??a.known)<a.expected?' · parcial':''))+'</p>'+
+  oeeFactors(a)+'<div class="bar noprint oee-actions"><button type="button" class="btn" data-oee-nav="turnos">Por turno</button><button type="button" class="btn" data-oee-nav="maq">Por máquina</button></div>'+oeeMethod(a)+'</section>';
+}
+function oeeShifts(selected){
+ const all=oeePeriodRows(),data=[1,2,3].map(t=>[t,oeeLineData(t,all)]),a=data.find(([t])=>t===selected)[1];
+ return '<section class="card oee-panel"><h3>OEE da linha por turno</h3><div class="oee-shifts">'+data.map(([t,val])=>{
+  const pct=oeePct(val.score);
+  const width=val.score==null?0:Math.max(0,Math.min(100,val.score));
+  const color=['','--pri','--turn-b','--bl'][t];
+  return '<button type="button" class="btn oee-shift" data-oee-shift="'+t+'" aria-pressed="'+(t===selected)+'" style="--oee-color:var('+color+')"><span class="oee-label">Turno '+TN[t]+'</span><strong>'+pct+
+   '</strong><span class="oee-track" aria-hidden="true"><span class="oee-fill" style="width:'+width+'%"></span></span>'+ (val.score===null?'<small>Sem dados</small>':'<small>'+(val.scored??val.known)+'/'+val.expected+' datas</small>')+'</button>';
+ }).join('')+'</div>'+oeeFactors(a)+oeeMethod(a,selected)+'</section>';
+}
+function vOeeMachine(){
+ const t=Number(oeeMachineShift)||0, data=oeeMachineReported(t);
+ const noData=data.every(r=>r.estimate===null);
+ return '<section class="card oee-panel oee-machine-kpis"><div class="oee-kpi-head"><h3>Eficiência por máquina</h3>'+
+  '<label for="oee-machine-shift" class="noprint"><span class="oee-filter-label">Turno</span><select id="oee-machine-shift" aria-label="Turno"><option value="">Todos os turnos</option>'+
+  [1,2,3].map(k=>'<option value="'+k+'" '+(t===k?'selected':'')+'>Turno '+TN[k]+'</option>').join('')+'</select></label></div>'+
+  '<p class="oee-meta">'+(noData?'Sem dados suficientes neste recorte.':'Estimada com a produção da linha.')+'</p>'+
+  '<div class="oee-machine-grid">'+data.map(r=>'<div class="oee-machine-kpi"><span>'+esc(r.name)+'</span><strong>'+
+   oeePct(r.estimate)+'</strong>'+(r.estimate>100?'<small>Revisar dados</small>':'')+'</div>').join('')+'</div></section>';
+}
+function bindOee(){
+ document.querySelectorAll('[data-oee-shift]').forEach(button=>button.onclick=()=>{selectedShift=Number(button.dataset.oeeShift);render();document.querySelector('[data-oee-shift="'+selectedShift+'"]')?.focus({preventScroll:true});});
+ document.querySelectorAll('[data-oee-nav]').forEach(button=>button.onclick=()=>{const where=button.dataset.oeeNav,range={...R()};if(where==='maq'){M='fal';FT='maq';if(range.a&&range.b)panelRange=range;}else {M='turnos';if(range.a&&range.b)shiftPeriod={range};}render();scrollTo(0,0);});
+ const shift=$('#oee-machine-shift');
+ if(shift)shift.onchange=()=>{oeeMachineShift=shift.value;render();$('#oee-machine-shift')?.focus({preventScroll:true});};
+ const sample=$('#oee-template');
+ if(sample)sample.onclick=()=>{
+  const body='\ufeff'+OEE_HEADERS.join(';')+'\r\n',link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([body],{type:'text/csv;charset=utf-8'}));
+  link.download='Modelo-OEE-Envase.csv';link.click();const url=link.href;setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
+}
+function oeeImportHelp(){
+ return '<div class="card oee-panel"><h3>Relatório de OEE do Envase</h3><p>Planilha com aba OEE ou CSV com data, turno, máquina, minutos planejados e parados líquidos, ritmo ideal por minuto, produção total e produção boa. Declare LINHA na coluna MÁQUINA para o OEE da linha. Use a mesma unidade no ritmo e nas quantidades.</p>'+
+  '<p class="mut">Uma linha por data operacional, turno e máquina. Se mais de um produto tiver velocidades diferentes no mesmo turno, valide a base com a operação antes de importar; não use uma média simples das velocidades. Os relatos de falha permanecem separados.</p>'+
+  '<button class="btn" type="button" id="oee-template">Baixar modelo CSV de OEE</button></div>';
+}
+
+
 function vVisao(){
  const days=S.dias.length, closedDays=S.fech.length;
  const fulfillment=S.ordF?S.prodF/S.ordF*100:null;
@@ -2733,6 +3048,7 @@ function vVisao(){
    </dl>
   </section>
  </div>
+ ${oeeOverview()}
  <section class="card overview-section"><h3>Capacidade e paradas</h3><p class="mut overview-support">Ritmo de produção, capacidade teórica e impacto das paradas</p>
   <div class="grid overview-metrics">${kpi('Média diária',nf(days?S.total/days:null),'caixas/dia')}${kpi('Média por turno',nf(days?S.total/(S.nd[1]+S.nd[2]+S.nd[3]):null),'caixas/turno')}
    ${kpi('Capacidade teórica',nf(capacity),'caixas','','Turnos lançados × tempo disponível × velocidade')}
@@ -2972,6 +3288,7 @@ return `<div class="performance"><div class="grid performance-lead shift-lead">$
 ${kpi('Eficiência do turno',refPercent(p),nf(CFG['d'+t])+' min disponíveis × '+nf(CFG.vel,1)+' cx/min',st(p),'Produção ÷ (turnos lançados × tempo disponível × velocidade)')}
 ${CFG.dividir?kpi('Meta (ordem ÷ 3)',nf(meta),nf(meta?rf/meta*100:null,1)+'% cumprido',st(meta?rf/meta*100:null),'Divisão igual ativada em Configurações'):kpi('Meta por turno','Sem meta','a ordem é diária, não por turno','','Ative a divisão em Configurações se a gerência autorizar')}
 ${kpi('Paradas não programadas',nf(min)+' min',np.length+' ocorrências')}${kpi('Perda estimada',nf(min*CFG.vel),'caixas (teórica)')}</div>
+${oeeShifts(t)}
 <div class="cols performance-pair"><div class="card performance-chart"><h2>Produção por dia</h2><div class="mobile-metric">${cv('c1',310)}${metricDay('turno',S.dias)}<p class="mut">Barra mais escura: maior produção. Barra mais clara: menor produção (só dias fechados).</p></div></div><div class="card"><h2>Principais motivos de parada</h2>${g.map(x=>`<div style="padding:9px 0;border-bottom:1px solid var(--bd)"><div style="font-weight:600">${esc(x.nome)}</div><div class="mut">${x.n} ocorrências, ${nf(x.min)} min, média de ${nf(x.min/x.n,1)} min por parada</div><div style="display:flex;align-items:center;gap:8px;margin-top:5px"><div style="flex:1;height:8px;background:var(--hd);border-radius:4px"><div style="width:${min?x.min/min*100:0}%;height:8px;background:var(--pri);border-radius:4px"></div></div><span class="mut" style="width:56px;text-align:right">${nf(min?x.min/min*100:null,1)}%</span></div></div>`).join('')||'<p class="mut">Sem registros.</p>'}<p class="mut">% sobre as paradas não programadas do turno.</p></div></div>
 <div class="card shift-materials"><h2>Insumos do turno</h2>${shiftMaterialTable(t)}</div></div>`}
 function aTurno(t){const read=metricBinder('turno','c1',S.dias,d=>[['Produção',S.pd[d][t]==null?'–':nf(S.pd[d][t])+' caixas']]);ch('c1','bar',{labels:S.dias.map(fd),datasets:[{label:'Caixas',data:S.dias.map(d=>S.pd[d][t]),backgroundColor:hl(S.dias.map(d=>S.pd[d][t]),i=>S.fech.includes(S.dias[i]),TC()[t])}]},{locale:'pt-BR',onClick:read,scales:metricAxes(),layout:{padding:{top:18}},interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{enabled:false},envaseReadableLabels:{input:'metric-turno'}}})}
@@ -3362,8 +3679,8 @@ function aMat(){
   label:'Min de processo',data:days.map(day=>minutesByDay.get(day)),backgroundColor:css('--pri')
  }]},{layout:{padding:{top:36}},scales:{y:{grace:'8%'}},plugins:{legend:{display:false},vl:{on:1}}});
 }
-function vFal(){S.Fall=S.F;if(FT=='fat'||FT=='pro')S.F=FQ(S.Fall);const T=[['res','Resumo'],['w','Semanal'],['m','Mensal'],['fat','Fator causal'],['pro','Problemas'],['mat','Materiais']];
-return `<div class="bar tabs">${T.map(([k,l])=>`<button class="${FT==k?'btn primary':'btn'}" data-ft="${k}">${l}</button>`).join('')}</div>`+(FT=='w'||FT=='m'?vPer(FT):FT=='fat'?fqBar()+fatTab():FT=='pro'?fqBar()+vPro():FT=='mat'?vMat():vFalRes())}
+function vFal(){S.Fall=S.F;if(FT=='fat'||FT=='pro')S.F=FQ(S.Fall);const T=[['res','Resumo'],['w','Semanal'],['m','Mensal'],['fat','Fator causal'],['pro','Problemas'],['mat','Materiais'],...(AREA==='envase'?[['maq','Máquinas']]:[])];
+return `<div class="bar tabs">${T.map(([k,l])=>`<button class="${FT==k?'btn primary':'btn'}" data-ft="${k}">${l}</button>`).join('')}</div>`+(FT=='w'||FT=='m'?vPer(FT):FT=='fat'?fqBar()+fatTab():FT=='pro'?fqBar()+vPro():FT=='mat'?vMat():FT==='maq'&&AREA==='envase'?vOeeMachine():vFalRes())}
 function aFal(){
  document.querySelectorAll('[data-ft]').forEach(button=>button.onclick=()=>{FT=button.dataset.ft;PS=null;render()});
  const machineFilter=$('#fq'),groupFilter=$('#failure-process-group');
@@ -3372,7 +3689,7 @@ function aFal(){
  if(FT==='w'||FT==='m')aPer();
  else if(FT==='pro')aPro();
  else if(FT==='mat')aMat();
- else aFalRes();
+ else if(FT!=='maq')aFalRes();
 }
 function vPer(k){const L=perData(k);if(!L.length)return '<div class="card">Sem relatos importados.</div>';if(!PS||!L.find(x=>x.key==PS))PS=L[L.length-1].key;
 const i=L.findIndex(x=>x.key==PS),c=L[i],p=L[i-1],dl=(a,b)=>b?((a>=b?'+':'')+nf((a-b)/b*100,0)+'% vs '+(k=='w'?'semana':'mês')+' anterior'):'sem base anterior',cl=(a,b)=>p?(a>b?'er':'ok'):'';
@@ -3463,8 +3780,9 @@ function aOrd(){
  };
 }
 
-function vImp(){return `<div class="card"><h3>Importar planilha (.xlsx, .xls ou .csv)</h3><p>O painel reconhece as abas “Produção” e “Relatos de Falha”${AREA==='envase'?' e a aba “ORDEM DE PRODUÇÃO”':''}. Registros já existentes são atualizados pelo identificador, sem duplicar nem apagar o histórico.</p>
+function vImp(){return `<div class="card"><h3>Importar planilha (.xlsx, .xls ou .csv)</h3><p>O painel reconhece as abas “Produção” e “Relatos de Falha” ${AREA==='envase'?'e as abas “ORDEM DE PRODUÇÃO” e “OEE”':''}. Registros já existentes são atualizados pelo identificador, sem duplicar nem apagar o histórico.</p>
 <input type="file" id="fi" accept=".xlsx,.xls,.csv" multiple><div id="lg" class="mut" style="margin-top:10px"></div></div>
+${AREA==='envase'&&isManagement()?oeeImportHelp():''}
 <div class="card"><h3>Histórico de importações</h3><table>${DB.hist.map(h=>`<tr><td>${esc(h.t)}</td><td class="rel">${esc(h.a)}: ${esc(h.l)}</td></tr>`).join('')||'<tr><td>Nenhuma importação.</td></tr>'}</table></div>
 <div class="card"><h3>Cópia de segurança</h3><p class="mut">Os dados operacionais ficam no Supabase. A restauração adiciona ou atualiza os registros da cópia no setor aberto.</p><div class="bar"><button class="g" id="bg">Gerar cópia</button><button class="g" id="bl" hidden>Recuperar cópia deste navegador</button><button class="g" id="br">Restaurar</button></div><textarea id="bk" rows="5" style="width:100%"></textarea></div>`}
 function aImp(){
@@ -3503,7 +3821,14 @@ function aImp(){
     target[day]=quantity;
    }
   };
-  if(AREA==='envase')mergeOrders(DB.ordem,incoming.ordem);
+  if(AREA==='envase'){
+   mergeOrders(DB.ordem,incoming.ordem);
+   if(incoming.oee!==undefined){
+    if(!Array.isArray(incoming.oee)||incoming.oee.some(row=>!oeeValidRow(row)))throw new Error();
+    const previous=new Map((DB.oee||[]).filter(oeeValidRow).map(row=>[oeeRowKey(row),row]));
+    incoming.oee.forEach(row=>previous.set(oeeRowKey(row),row));DB.oee=[...previous.values()];
+   }
+  }
   for(const [month,values] of Object.entries(incoming.costs||{})){
    if(!/^\d{4}-\d{2}$/.test(month)||!values||typeof values!=='object')throw new Error();
    (DB.costs??={})[month]={...DB.costs[month],...values};
@@ -4433,6 +4758,7 @@ document.body.classList.toggle('rpt',M==='rel'&&REPON);$('#bar').hidden=hasMonth
  suppressChartMotion=quiet;
  try{V[1]()}finally{suppressChartMotion=false}
  bindSeg();
+ if(AREA==='envase')bindOee();
  if(viewChanged&&!quiet){
   animatePanel($('#pt'),{duration:420,distance:8,opacity:.65});
   animatePanel($('#v'),{duration:500,distance:14,opacity:.58});
@@ -4484,7 +4810,7 @@ async function openArea(key,module='visao'){
   return;
  }finally{syncBusy=false}
  status.textContent='';
- M=module;SEL=null;RK='min';INCP=false;FT='res';PS=null;PL=[];FMQ='';PJM=null;COST_MONTH=currentMonth();REPON=false;RC=[];shiftPeriod={};selectedShift=1;
+ M=module;SEL=null;RK='min';INCP=false;FT='res';PS=null;PL=[];FMQ='';oeeSelectedMachine='';oeeMachineShift='';PJM=null;COST_MONTH=currentMonth();REPON=false;RC=[];shiftPeriod={};selectedShift=1;
  qualityTurnFilter='all';
  materialSupplierFilter='';
  restrictProcessGroup=false;
