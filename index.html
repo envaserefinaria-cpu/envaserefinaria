@@ -55,6 +55,23 @@ input,select,textarea{border:1px solid var(--bd);border-radius:8px;padding:8px 1
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
 .cols .card{margin-bottom:0}
 .cv{height:255px;position:relative}
+#dashboard .envase-period-cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));align-items:stretch}
+#dashboard .envase-period-rank table{width:100%;table-layout:fixed}
+#dashboard .envase-period-rank :is(th,td){padding-inline:5px}
+#dashboard .envase-period-rank :is(th,td):first-child{width:41%;white-space:normal;overflow-wrap:anywhere}
+#dashboard .envase-period-rank th{white-space:normal;letter-spacing:0}
+#dashboard .envase-period-shift .cv{height:clamp(250px,24vw,335px)}
+#dashboard .envase-period-scroll{overflow-x:auto;max-width:100%;overscroll-behavior-x:contain;scrollbar-width:thin;outline-offset:-2px}
+#dashboard .envase-period-plot{min-width:var(--period-min);height:clamp(305px,30vw,410px)}
+#dashboard .envase-period-key{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 15px;font-size:.78rem;padding-top:8px;line-height:1.3}
+#dashboard .envase-period-key span{white-space:nowrap}
+#dashboard .envase-period-key i{display:inline-block;width:.75em;height:.75em;border-radius:2px;margin-right:5px}
+@media screen and (max-width:720px){
+ #dashboard .envase-period-plot{height:300px}
+ #dashboard .envase-period-key{justify-content:flex-start;padding-inline:4px}
+ #dashboard .envase-period-rank :is(th,td):first-child{width:auto}
+}
+
 table{border-collapse:collapse;width:100%;font-size:12px}
 th{color:var(--mut);font-size:10px;text-transform:uppercase;letter-spacing:.5px;background:var(--hd)}
 th,td{padding:10px 9px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -647,6 +664,11 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
  #dashboard .shift-materials table{width:100%;table-layout:fixed}
  #dashboard .shift-materials :is(th,td){overflow-wrap:anywhere}
  #dashboard .shift-materials :is(th,td):first-child{width:42%;text-align:left}
+ #dashboard .shift-materials tbody th[scope="row"]{white-space:normal;overflow-wrap:anywhere;line-height:1.32}
+ #dashboard .shift-materials :is(th,td){padding-inline:clamp(5px,.8vw,12px)}
+ #dashboard .shift-materials :is(th,td):nth-child(2){width:12%}
+ #dashboard .shift-materials :is(th,td):nth-child(3){width:18%}
+ #dashboard .shift-materials :is(th,td):nth-child(4){width:16%}
  #dashboard .shift-materials tr:nth-child(even) td{background:#ffffff51}
  #dashboard .shift-materials td:not(:first-child){font-variant-numeric:tabular-nums}
  #dashboard .shift-material-list{display:none}
@@ -2863,7 +2885,36 @@ const refineryValues={id:'refineryValues',afterDatasetsDraw(chart,_args,options)
  });
  ctx.restore();
 }};
-window.Chart?.register(EL,VL,AC,PE,refineryValues);
+const envasePeriodValues={id:'envasePeriodValues',afterDatasetsDraw(chart,_args,options){
+ if(!options.enabled)return;
+ const {ctx,chartArea:area}=chart;
+ const placed=[];
+ chart.data.labels.forEach((_,i)=>{
+  const labels=[];
+  for(const index of [2,0,1]){
+   if(!chart.isDatasetVisible(index))continue;
+   const meta=chart.getDatasetMeta(index),point=meta.data[i],value=chart.data.datasets[index].data[i];
+   if(!point||!Number.isFinite(value)||(meta.type==='bar'&&value===0))continue;
+   const isLine=meta.type==='line',preferred=isLine?point.y-11:(point.y+point.base)/2;
+   const hi=area.top-13,lo=area.bottom-8;
+   const clamp=v=>Math.max(hi,Math.min(lo,v));
+   const y=[0,-15,15,-30,30,-45,45].map(k=>clamp(preferred+k)).find(y=>labels.every(other=>Math.abs(other-y)>=14));
+   if(y===undefined)continue;
+   labels.push(y);
+   const valueText=nf(value,Number.isInteger(value)?0:1);
+   ctx.save();ctx.font='750 11px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+   const inBar=!isLine&&y>=Math.min(point.base,point.y)+7&&y<=Math.max(point.base,point.y)-7&&ctx.measureText(valueText).width+4<=point.width;
+   ctx.strokeStyle=inBar?'#263445':css('--sf');ctx.lineWidth=3.5;ctx.fillStyle=inBar?'#fff':css('--tx');
+   if(isLine){const w=ctx.measureText(valueText).width+10;ctx.fillStyle='#fff2c8';ctx.fillRect(point.x-w/2,y-7,w,14);ctx.fillStyle='#664410';}
+   else ctx.strokeText(valueText,point.x,y);
+   ctx.fillText(valueText,point.x,y);
+   ctx.restore();
+   placed.push({index,i,x:point.x,y});
+  }
+ });
+ chart.$envasePeriodLabels=placed;
+}};
+window.Chart?.register(EL,VL,AC,PE,refineryValues,envasePeriodValues);
 
 const shade=(c,p)=>{const m=/^#([0-9a-f]{6})$/i.exec((c||'').trim());if(!m)return c;const n=parseInt(m[1],16),t=p<0?0:255,k=Math.abs(p),h=x=>Math.round(x+(t-x)*k).toString(16).padStart(2,'0');return '#'+h(n>>16)+h(n>>8&255)+h(n&255)};
 const hl=(vals,ok,base)=>{let mx=-1,mn=-1;vals.forEach((v,i)=>{if(v==null||!(v>0)||!ok(i))return;if(mx<0||v>vals[mx])mx=i;if(mn<0||v<vals[mn])mn=i});return vals.map((v,i)=>mx!==mn&&i===mx?shade(base,-.35):mx!==mn&&i===mn?shade(base,.5):base)};
@@ -3379,21 +3430,25 @@ const i=L.findIndex(x=>x.key==PS),c=L[i],p=L[i-1],dl=(a,b)=>b?((a>=b?'+':'')+nf(
 const tp=topF(c.F,5),pp=p?Object.fromEntries(topF(p.F,999).map(x=>[x.nome,x.min])):{};
 return `<div class="card"><h3>${k=='w'?'Análise semanal':'Análise mensal'}</h3><div class="bar"><select id="ps">${L.slice().reverse().map(x=>`<option value="${x.key}" ${x.key==PS?'selected':''}>${plab(k,x.key)}</option>`).join('')}</select><span class="mut">Usa todos os relatos importados, sem o filtro de datas.${k=='w'?' Semana começa na segunda.':''}</span></div>
 <div class="grid">${kpi('Ocorrências',c.n,dl(c.n,p&&p.n),cl(c.n,p&&p.n))}${kpi('Min não programados',nf(c.np),dl(c.np,p&&p.np),cl(c.np,p&&p.np))}${kpi('Min programados',nf(c.pg),dl(c.pg,p&&p.pg))}${kpi('Perda estimada',nf(c.np*CFG.vel),'caixas (teórica)','','Minutos não programados × velocidade')}</div></div>
-<div class="cols"><div class="card"><h3>Top 5 motivos do período</h3><table><tr><th>Motivo</th><th>Ocorr.</th><th>Min</th><th>Anterior</th><th>Δ min</th></tr>${tp.map(x=>{const a=pp[x.nome]||0;return`<tr><td class="rel">${esc(x.nome)}</td><td>${x.n}</td><td>${nf(x.min)}</td><td>${nf(a)}</td><td>${(x.min>=a?'+':'')+nf(x.min-a)}</td></tr>`}).join('')||'<tr><td>Sem paradas não programadas</td></tr>'}</table></div>
-<div class="card"><h3>Min não programados por turno</h3>${cv('c1')}</div></div>
-<div class="card"><h3>Evolução ${k=='w'?'semanal':'mensal'}</h3>${cv('c2')}</div>
+<div class="cols${AREA==='envase'?' envase-period-cols':''}"><div class="card${AREA==='envase'?' envase-period-rank':''}"><h3>Top 5 motivos do período</h3><table><tr><th>Motivo</th><th>Ocorr.</th><th>Min</th><th>Anterior</th><th>Δ min</th></tr>${tp.map(x=>{const a=pp[x.nome]||0;return`<tr><td class="rel">${esc(x.nome)}</td><td>${x.n}</td><td>${nf(x.min)}</td><td>${nf(a)}</td><td>${(x.min>=a?'+':'')+nf(x.min-a)}</td></tr>`}).join('')||'<tr><td>Sem paradas não programadas</td></tr>'}</table></div>
+<div class="card${AREA==='envase'?' envase-period-shift':''}"><h3>Min não programados por turno</h3>${cv('c1')}</div></div>
+<div class="card"><h3>Evolução ${k=='w'?'semanal':'mensal'}</h3>${AREA==='envase'?envasePeriodPlot(L.length):cv('c2')}</div>
 <div class="card"><h3>Todos os períodos (clique para abrir)</h3><table><tr><th>Período</th><th>Ocorr.</th><th>Min não prog.</th><th>Min prog.</th><th>Caixas (est.)</th><th>Principal motivo</th></tr>${L.slice().reverse().map(x=>`<tr class="cl" data-p="${x.key}"><td>${plab(k,x.key)}</td><td>${x.n}</td><td>${nf(x.np)}</td><td>${nf(x.pg)}</td><td>${nf(x.np*CFG.vel)}</td><td class="rel">${esc((topF(x.F,1)[0]||{}).nome||'–')}</td></tr>`).join('')}</table></div>`}
+function envasePeriodPlot(count){
+ return '<div class="envase-period-scroll" role="region" aria-label="Evolução das paradas por período" tabindex="0"><div class="cv envase-period-plot" style="--period-min:'+Math.max(280,80+count*78)+'px"><canvas id="c2"></canvas></div></div>'+
+  '<div class="envase-period-key"><span><i style="background:var(--er)"></i>Não programadas (min)</span><span><i style="background:var(--pri)"></i>Programadas (min)</span><span><i style="background:var(--am)"></i>Ocorrências</span></div>';
+}
 function aPer(){const k=FT,L=perData(k),c=L.find(x=>x.key==PS),T=TC(),m={1:0,2:0,3:0,0:0};c.F.filter(f=>!f.pg).forEach(f=>m[f.t||0]+=f.proc);
 ch('c1','bar',{labels:['A','B','C','N/I'],datasets:[{label:'Min',data:[m[1],m[2],m[3],m[0]],backgroundColor:[T[1],T[2],T[3],css('--na')]}]},{scales:{y:{grace:'10%'}},plugins:{legend:{display:false},vl:{on:1}}});
-const refinery=AREA==='refinaria';
+const refinery=AREA==='refinaria',envase=AREA==='envase';
 ch('c2','bar',{labels:L.map(x=>plab(k,x.key)),datasets:[
- {label:refinery?'Não programadas':'Não programadas (min)',data:L.map(x=>x.np),backgroundColor:css('--er')},
- {label:refinery?'Programadas':'Programadas (min)',data:L.map(x=>x.pg),backgroundColor:css('--pri')},
- {type:'line',label:'Ocorrências',data:L.map(x=>x.n),borderColor:css('--am'),yAxisID:'y2'}
+ {label:refinery?'Não programadas':'Não programadas (min)',data:L.map(x=>x.np),backgroundColor:css('--er'),...(envase?{order:1}:{})},
+ {label:refinery?'Programadas':'Programadas (min)',data:L.map(x=>x.pg),backgroundColor:css('--pri'),...(envase?{order:1}:{})},
+ {type:'line',label:'Ocorrências',data:L.map(x=>x.n),borderColor:css('--am'),yAxisID:'y2',...(envase?{order:0,pointRadius:3,pointBackgroundColor:css('--am')}: {})}
 ]},{
- scales:{x:{stacked:true},y:{stacked:true,...(refinery?{grace:'12%',title:{display:true,text:'Minutos'}}:{})},
-  y2:{position:'right',grace:refinery?'12%':undefined,grid:{drawOnChartArea:false}}},
- ...(refinery?{plugins:{legend:{position:'bottom'},refineryValues:{enabled:true,units:['min','min',''],details:true,skipZero:true}}}:{})
+ scales:{x:{stacked:true,...(envase?{ticks:{autoSkip:false,maxRotation:0}}:{})},y:{stacked:true,...(refinery||envase?{grace:'16%',title:{display:true,text:'Minutos'}}:{})},
+  y2:{position:'right',beginAtZero:true,grace:refinery||envase?'16%':undefined,grid:{drawOnChartArea:false}}},
+ ...(refinery?{plugins:{legend:{position:'bottom'},refineryValues:{enabled:true,units:['min','min',''],details:true,skipZero:true}}}:envase?{locale:'pt-BR',layout:{padding:{top:22,right:7}},plugins:{legend:{display:false},envasePeriodValues:{enabled:true}}}:{})
 });
 $('#ps').onchange=e=>{PS=e.target.value;render()};document.querySelectorAll('tr.cl[data-p]').forEach(r=>r.onclick=()=>{PS=r.dataset.p;render();scrollTo(0,0)})}
 function vPro(){const F=S.F,G={};F.forEach(f=>{const l=plabel(f),k=f.fator+'|'+l,o=G[k]=G[k]||{fator:f.fator,l,pg:f.pg,n:0,min:0,L:[]};o.n++;o.min+=f.proc;o.L.push(f)});
@@ -4215,7 +4270,7 @@ const missingTurns=day=>[1,2,3].filter(turn=>day?.[turn]==null).map(turn=>'Turno
 const pending=dates.map(date=>({date,missing:stages?
  stages.flatMap(stage=>{const turns=missingTurns(stage.pd[date]);return turns.length?[stage.name+' · '+turns.join(', ')]:[]}):
  missingTurns(S.pd[date])})).filter(row=>row.missing.length);
-const it=[['Relatos com turno',F.filter(f=>f.t).length,n,'Operação'],['Material com componente',Mt.filter(f=>clean(f.comp)).length,Mt.length,'Qualidade'],['Relatos com o campo problema preenchido',F.filter(f=>clean(f.prob)).length,n,'Manutenção'],['Relatos com algum detalhe',F.filter(f=>plabel(f)!==SD).length,n,'Operação'],['Dias com os três turnos lançados',dates.length-pending.length,dates.length,'PCP']];
+const it=[['Relatos com turno',F.filter(f=>f.t).length,n,'Operação'],...(AREA==='envase'?[]:[['Material com componente',Mt.filter(f=>clean(f.comp)).length,Mt.length,'Qualidade']]),['Relatos com o campo problema preenchido',F.filter(f=>clean(f.prob)).length,n,'Manutenção'],['Relatos com algum detalhe',F.filter(f=>plabel(f)!==SD).length,n,'Operação'],['Dias com os três turnos lançados',dates.length-pending.length,dates.length,'PCP']];
 const col=p=>p==null?'var(--na)':p>=90?'var(--ok)':p>=70?'var(--wa)':'var(--er)';
 const gaps=F.map(f=>{
  const optionalDetail=['MAQUINA','MAQUINAS','LIMPEZA'].includes(refText(f.fator));
