@@ -887,6 +887,10 @@ body:has(#checklist-page[open]){overflow:hidden}
  .cost-price-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0 14px}
  .cost-price{display:grid;grid-template-rows:1fr auto auto;gap:6px;overflow-wrap:anywhere}
  .cost-price input,.cost-defaults input{width:100%;min-width:0}.cost-price>.mut{margin:0}
+ #cost-other-consumptions{min-width:0;border:1px solid #cbd5cf;border-radius:12px;margin:14px 0;padding:10px 12px}
+ #cost-other-consumptions legend{font-weight:700;padding:0 6px}
+ #cost-other-list [data-other-row]{padding-bottom:10px;align-items:end}
+ #cost-other-list input,#cost-other-list select{width:100%;max-width:100%}
  .cost-energy-form{display:flex;align-items:end;flex-wrap:wrap;gap:10px}
  .cost-ranking{padding-inline-start:22px;margin-bottom:0}
  .cost-ranking li{padding:8px 0;border-top:1px solid #c8ded2;overflow-wrap:anywhere}
@@ -3620,7 +3624,7 @@ function monthlyCosts(month=COST_MONTH,sector=AREA,production=DB.prod,state=cost
   if(row.d.slice(0,7)!==month||isRefOilProduct(row.p,sector))continue;
   const isLoss=row.n===599&&!noLoss(row.p,config);
   const adhesive=refinery?null:adhesiveName(row.p);
-  const isConsumption=row.n===603&&(refinery||adhesive);
+  const isConsumption=row.n===603;
   if(!isLoss&&!isConsumption)continue;
   const name=adhesive||row.p||'Sem descrição';
   const unit=adhesive?clean(row.u).toUpperCase()||'KG':row.u||'un.';
@@ -3630,7 +3634,7 @@ function monthlyCosts(month=COST_MONTH,sector=AREA,production=DB.prod,state=cost
   const item=itemsByKey.get(key);
   item.rate??=state.lossRates?.[legacyKey];
   if(isLoss){item.quantity+=row.q;item.hasLoss=true}
-  if(refinery&&isConsumption)item.consumed=(item.consumed??0)+row.q;
+  if(isConsumption)item.consumed=(item.consumed??0)+row.q;
  }
  for(const name of refinery?[]:adhesiveNames){
   if([...itemsByKey.values()].some(item=>item.name===name))continue;
@@ -3647,7 +3651,44 @@ function monthlyCosts(month=COST_MONTH,sector=AREA,production=DB.prod,state=cost
  const loss=recordedLosses.every(item=>item.total!=null)?cents(sum(recordedLosses,'total')):null;
  const energy=state.kwh!=null&&(state.kwh===0||state.energyRate!=null)?cents(state.kwh*(state.energyRate??0)):null;
  const total=loss!=null&&energy!=null?cents(loss+energy):null;
- return {state,items,recordedLosses,loss,energy,total};
+ return {state,items,recordedLosses,loss,energy,total,effective:effectiveProductionCost(production,month,sector,items,energy,state)};
+}
+const productionExpenseCategories=new Map([
+ ['novo-insumo','Compra de insumo novo'],['peca','Compra de peça'],
+ ['aluguel','Aluguel de equipamentos'],['terceirizada','Mão de obra terceirizada'],['outros','Outros gastos']
+]);
+const productionExpenseLabel=key=>productionExpenseCategories.get(key)||productionExpenseCategories.get('outros');
+function effectiveProductionCost(rows,month,sector,items,energy,state){
+ const refinery=sector==='refinaria';
+ const product=rows.filter(row=>row.d.slice(0,7)===month&&Number.isFinite(row.q)&&
+  (refinery?refStage(row)?.code===559:row.n===203));
+ const volume=product.length?sum(product,'q')/(refinery?1000:1):null;
+ const consumed=items.filter(item=>item.consumed!=null);
+ const missing=consumed.some(item=>item.consumptionCost==null);
+ const inputs=consumed.length&&!missing?cents(sum(consumed,'consumptionCost')):null;
+ const labor=state.productionLabor??null;
+ const otherEntries=Array.isArray(state.productionOtherEntries)?state.productionOtherEntries.filter(item=>
+  typeof item?.name==='string'&&item.name.trim()&&Number.isFinite(item.value)&&item.value>=0):[];
+ const other=otherEntries.length?cents(sum(otherEntries,'value')):
+  state.productionOtherNone?0:state.productionOther??null;
+ const parts=[inputs,energy,labor,other];
+ const total=parts.every(value=>Number.isFinite(value)&&value>=0)?cents(parts.reduce((a,b)=>a+b,0)):null;
+ return {volume,unit:refinery?'t':'caixas boas',perUnit:refinery?'tonelada':'caixa boa',inputs,energy,labor,other,otherEntries,total,
+  unitCost:volume>0&&total!=null?total/volume:null,
+  inputStatus:!consumed.length?'Sem consumo registrado no mês':missing?'Há insumos consumidos sem preço':'Consumo registrado no mês'};
+}
+const effectiveProductionRows=e=>[['Insumos consumidos',brl(e.inputs)],['Energia da concessionária',brl(e.energy)],
+ ['Mão de obra',brl(e.labor)],['Outros custos',brl(e.other)],['Custo da produção efetiva',brl(e.total)],
+ ['Produção efetiva',e.volume==null?'–':costQuantity.format(e.volume)+' '+e.unit],['Custo por '+e.perUnit,brl(e.unitCost)]];
+function effectiveProductionView(e){
+ return `<div class="grid">
+  ${kpi('Produção efetiva',e.volume==null?'–':costQuantity.format(e.volume),e.unit)}
+  ${kpi('Custo da produção efetiva',brl(e.total),e.total==null?'Custos do mês incompletos':'Insumos + energia + mão de obra + outros')}
+  ${kpi('Custo por '+e.perUnit,brl(e.unitCost),e.volume>0?'Custo total ÷ produção efetiva':'Sem volume de produção efetiva no mês')}
+ </div><div class="table-wrap"><table><thead><tr><th>Componente</th><th>Realizado no mês</th></tr></thead>
+ <tbody>${effectiveProductionRows(e).slice(0,4).map(([label,value])=>`<tr><th scope="row">${label}</th><td>${value}</td></tr>`).join('')}</tbody></table></div>
+ ${e.otherEntries.length?`<h3>Outros gastos do mês</h3><div class="table-wrap"><table><thead><tr><th>Categoria</th><th>Descrição</th><th>Valor</th></tr></thead><tbody>${
+ e.otherEntries.map(item=>`<tr><td>${productionExpenseLabel(item.category)}</td><th scope="row">${esc(item.name)}</th><td>${brl(item.value)}</td></tr>`).join('')}</tbody></table></div>`:''}`;
 }
 const knownCostMaterials={
  envase:[
@@ -3680,7 +3721,7 @@ function costSettingsItems(){
  for(const row of DB.prod){
   if(isRefOilProduct(row.p))continue;
   const adhesive=AREA==='envase'?adhesiveName(row.p):null;
-  if((row.n===599&&!noLoss(row.p))||(row.n===603&&(AREA==='refinaria'||adhesive))){
+  if((row.n===599&&!noLoss(row.p))||row.n===603){
    if(adhesive)add(adhesive,clean(row.u).toUpperCase()||'KG');
    else add(row.p||'Sem descrição',row.u||'');
   }
@@ -3734,7 +3775,7 @@ function costConsumptionTable(items){
  ${complete?'':'<p class="mut">O total do consumo depende dos preços cadastrados em Gestão de custos.</p>'}`;
 }
 function vCustos(){
- const {recordedLosses,items,loss}=monthlyCosts();
+ const {recordedLosses,loss,effective}=monthlyCosts();
  const pending=recordedLosses.filter(item=>item.rate==null).length;
  return `<section class="card">
   <div class="bar">${monthInput()}</div>
@@ -3742,13 +3783,14 @@ function vCustos(){
    ${kpi('Custo das perdas',brl(loss),pending?'Há insumos sem preço':'Perdas registradas no mês')}
    ${kpi('Insumos com perdas',nf(recordedLosses.length),'No mês de referência')}
    ${kpi('Preços pendentes',nf(pending),'Insumos com perda')}
+   ${kpi('Custo total dos insumos usados na produção',brl(effective.inputs),effective.inputStatus)}
   </div>
  </section>
  <section class="card"><h3>Detalhamento das perdas</h3><div class="table-wrap">${costLossTable(recordedLosses)}</div></section>
- ${AREA==='refinaria'?'<section class="card"><h3>Custo dos insumos consumidos</h3><div class="table-wrap">'+costConsumptionTable(items)+'</div></section>':''}`;
+`;
 }
 function reportCosts(management=false){
- const costs=monthlyCosts(),{state,recordedLosses,loss}=costs;
+ const costs=monthlyCosts(),{state,recordedLosses,loss,effective}=costs;
  const month=COST_MONTH.split('-').reverse().join('/');
  const tariff=state.energyRate==null?'–':costUnitPrice.format(state.energyRate)+'/kWh';
  return sec((management?'Relatório gerencial de custos':'Análise de custos')+' ('+month+')',`
@@ -3759,7 +3801,8 @@ function reportCosts(management=false){
    '<p><strong>Custo das perdas</strong> · '+brl(loss)+'</p>'}
   <h3>Detalhamento das perdas</h3>
   ${costLossTable(recordedLosses)}
-  ${AREA==='refinaria'?'<h3>Custo dos insumos consumidos</h3>'+costConsumptionTable(costs.items):''}
+   ${management?`<h3>Custo de produção efetiva</h3>${effectiveProductionView(effective)}<h3>Custo dos insumos consumidos</h3>${costConsumptionTable(costs.items)}`:
+   '<p><strong>Custo total dos insumos usados na produção</strong> · '+brl(effective.inputs)+(effective.inputs==null?' ('+effective.inputStatus+')':'')+'</p>'}
  `);
 }
 function aCustos(){bindCostMonth()}
@@ -3783,7 +3826,7 @@ function costPresentationData(sector,month){
  const recorded=DB.prod.some(row=>row.d.startsWith(month+'-'));
  return {name:AREAS[sector].name,...costs,loss:recorded?costs.loss:null,total:recorded?costs.total:null,annual,
   materials:costs.recordedLosses.map(item=>formatItem(item,item.quantity,item.total)),
-  consumption:sector==='refinaria'?costs.items.filter(item=>item.consumed!=null).map(item=>formatItem(item,item.consumed,item.consumptionCost)):[]};
+  consumption:costs.items.filter(item=>item.consumed!=null).map(item=>formatItem(item,item.consumed,item.consumptionCost))};
 }
 async function makeCostPresentation(data,month){
  const Pptx=await loadCostPresentation();
@@ -3828,6 +3871,13 @@ async function makeCostPresentation(data,month){
   table(page,['Indicador','Valor'],[['Custo das perdas',brl(data.loss)],['Consumo faturado',data.state.kwh==null?'–':costQuantity.format(data.state.kwh)+' kWh'],
    ['Tarifa efetiva',data.state.energyRate==null?'–':costUnitPrice.format(data.state.energyRate)+'/kWh'],['Energia da concessionária',brl(data.energy)],
    ['Custo operacional',brl(data.total)],['Orçamento do mês',brl(budget)]],[8.2,4]);
+ });
+ addSlide('Custo de produção efetiva',data.name+' · '+period,footer,page=>{
+  table(page,['Indicador','Realizado no mês'],effectiveProductionRows(data.effective),[8.2,4]);
+ });
+ const otherRows=data.effective.otherEntries.map(item=>[productionExpenseLabel(item.category),item.name,brl(item.value)]);
+ for(let index=0;index<otherRows.length;index+=6)addSlide('Outros gastos do mês',data.name,footer,page=>{
+  table(page,['Categoria','Descrição','Valor'],otherRows.slice(index,index+6),[4,5.6,2.6]);
  });
  for(const [label,amount,rows] of [['Perdas por insumo','Quantidade perdida',data.materials],['Insumos consumidos','Quantidade consumida',data.consumption]]){
   for(let index=0;index<rows.length;index+=6)addSlide(data.name+' · '+label,'Detalhamento do mês',footer,page=>{
@@ -4038,6 +4088,45 @@ function bindCostAnnual(items){
  material();
 }
 let COST_TREND_MATERIAL=null;
+function otherConsumptionRow(entry={}){
+ return `<div class="cost-defaults" data-other-row>
+  <label>Categoria<br><select data-other-category required>
+   <option value="">Selecione a categoria</option>
+   ${[...productionExpenseCategories].map(([key,label])=>`<option value="${key}"${(entry.category|| (entry.name?'outros':''))===key?' selected':''}>${label}</option>`).join('')}
+  </select></label>
+  <label>Descrição do gasto<br><input type="text" data-other-name required maxlength="120" value="${esc(entry.name||'')}" placeholder="Ex.: locação de empilhadeira"></label>
+  <label>Valor do gasto (R$)<br><input type="number" data-other-value required min="0" step="0.01" value="${entry.value??''}"></label>
+  <button class="g" type="button" data-other-remove aria-label="Remover gasto">Remover</button>
+ </div>`;
+}
+function effectiveProductionFields(state,effective){
+ const entries=effective.otherEntries.length?effective.otherEntries:
+  state.productionOther>0?[{name:'Outros gastos (total anterior)',value:state.productionOther}]:[];
+ const none=!entries.length&&(state.productionOtherNone||state.productionOther===0);
+ return `<section class="card cost-section noprint" id="cost-production-inputs">
+  <h2>Preencher custos de produção do mês</h2>
+  <p class="mut">Os valores são gravados para o setor e o mês selecionados.</p>
+  <form id="production-cost-form">
+   <div class="cost-defaults">
+    ${numericInput('kwh','Consumo de energia faturado (kWh)',state.kwh,'any')}
+    ${numericInput('energyRate','Tarifa efetiva de energia (R$/kWh)',state.energyRate,'any')}
+    ${numericInput('productionLabor','Mão de obra própria do mês (R$)',state.productionLabor,'0.01')}
+   </div>
+   <fieldset id="cost-other-consumptions">
+    <legend>Outros gastos do mês</legend>
+    <p class="mut">Registre as despesas do setor que entram no custo do mês. Não repita valores já computados em insumos, energia ou mão de obra.</p>
+    <div id="cost-other-list">${entries.map(otherConsumptionRow).join('')}</div>
+    <div class="bar">
+     <button type="button" class="g" id="cost-other-add">+ Adicionar gasto</button>
+     <label><input type="checkbox" name="productionOtherNone"${none?' checked':''}> Sem outros gastos no mês</label>
+    </div>
+   </fieldset>
+   <button class="b" type="submit">Salvar custos de produção</button>
+  </form>
+  <p><strong>Insumos consumidos:</strong> ${brl(effective.inputs)}. ${effective.inputStatus}. O valor é calculado usando as quantidades dos relatórios e os preços cadastrados.</p>
+  <a href="#cost-price-settings">Preencher preços dos insumos</a>
+ </section>`;
+}
 function vCostManagement(){
  const state=costState(),items=costSettingsItems(),costs=monthlyCosts();
  return `<section class="card cost-toolbar noprint">
@@ -4048,31 +4137,27 @@ function vCostManagement(){
   </div><p class="mut" id="cost-export-status" role="status">Os relatórios usam o mês selecionado em ${esc(AREAS[AREA].name)}.</p></div>
  </section>
  <section class="card cost-section noprint"><h2>Custos do mês</h2>${costSummary(costs)}</section>
+ <section class="card cost-section noprint"><h2>Custo de produção efetiva</h2>${effectiveProductionView(costs.effective)}
+ <p class="mut">As perdas são acompanhadas à parte. ${AREA==='refinaria'?'O volume considera só óleo desodorizado.':'O volume considera só caixas boas.'}</p></section>
+ ${effectiveProductionFields(state,costs.effective)}
  ${costPlanningOverview(costs)}
  ${costAnnualView(items)}
  <section class="card cost-section noprint"><h2>Detalhamento das perdas</h2><div class="table-wrap">${costLossTable(costs.recordedLosses)}</div></section>
- ${AREA==='refinaria'?'<section class="card cost-section noprint"><h2>Custo dos insumos consumidos</h2><div class="table-wrap">'+costConsumptionTable(costs.items)+'</div></section>':''}
+ <section class="card cost-section noprint"><h2>Custo dos insumos consumidos</h2><div class="table-wrap">${costConsumptionTable(costs.items)}</div></section>
  <div id="cost-print-doc" class="rdoc"><h1>${esc(AREAS[AREA].name)} · Custos</h1>${reportCosts(true)}</div>
  <section class="card cost-section" id="cost-config"><h2>Parâmetros de custos</h2>
   <form id="cost-form">
    <div class="cost-defaults">
-    ${numericInput('energyRate','Tarifa efetiva de energia (R$/kWh)',state.energyRate,'any')}
     ${numericInput('budget','Orçamento total do mês (R$)',state.budget,'0.01')}
    </div>
    <p class="mut">O orçamento mensal contempla as perdas e a energia da concessionária.</p>
-   <h3>Preço unitário dos insumos</h3>
+   <h3 id="cost-price-settings">Preço unitário dos insumos</h3>
    <div class="cost-price-grid">${items.map((item,index)=>{
     const name=AREA==='refinaria'?item.name:adhesiveCostLabels.get(item.name)||item.name;
     return `<label class="cost-price"><span>${esc(name)}</span><span class="mut">R$/${esc(item.unit)}</span><input type="number" name="loss${index}" min="0" step="any" value="${item.rate??''}"></label>`;
    }).join('')}</div>
    <button class="b noprint" type="submit">Salvar parâmetros</button>
   </form></section>
- <section class="card cost-section"><h2>Consumo de energia da concessionária</h2>
-  <form id="energy-form" class="cost-energy-form">
-   ${numericInput('kwh','Consumo faturado (kWh)',state.kwh,'any')}<button class="b noprint" type="submit">Salvar consumo</button>
-  </form>
-  <p class="mut">O custo de energia é calculado pelo consumo faturado multiplicado pela tarifa do mês.</p>
- </section>
  <details class="card noprint" id="price-recovery">
   <summary>Recuperar preços de uma cópia antiga</summary>
   <p class="mut">Busque uma cópia neste navegador ou cole uma cópia do mesmo setor. A recuperação completa os preços em branco no Supabase.</p>
@@ -4140,6 +4225,38 @@ function aSettings(){
  bindAccountControl();
  if(AREA==='envase')aCfg();else aRefOperation();
 }
+function bindEffectiveProductionFields(form,canSave,saveValues){
+ const list=form.querySelector('#cost-other-list'),add=form.querySelector('#cost-other-add');
+ const none=form.elements.namedItem('productionOtherNone');
+ const sync=()=>{none.disabled=!!list.querySelector('[data-other-row]');if(none.disabled)none.checked=false;};
+ add.onclick=()=>{
+  none.checked=false;
+  list.insertAdjacentHTML('beforeend',otherConsumptionRow());
+  list.lastElementChild.querySelector('[data-other-category]').focus();
+  sync();
+ };
+ list.onclick=e=>{
+  const remove=e.target.closest('[data-other-remove]');
+  if(remove){remove.closest('[data-other-row]').remove();sync();add.focus();}
+ };
+ list.oninput=e=>{if(e.target.matches('[data-other-name]'))e.target.setCustomValidity('');};
+ sync();
+ form.onsubmit=e=>{
+  e.preventDefault();
+  if(!canSave())return;
+  const productionOtherEntries=[];
+  for(const row of list.querySelectorAll('[data-other-row]')){
+   const field=row.querySelector('[data-other-name]'),name=field.value.trim();
+   if(!name){field.setCustomValidity('Informe a descrição do gasto.');field.reportValidity();return;}
+   const value=row.querySelector('[data-other-value]').valueAsNumber;
+   const category=row.querySelector('[data-other-category]').value;
+   if(!Number.isFinite(value)||value<0||!productionExpenseCategories.has(category))return;
+   productionOtherEntries.push({category,name,value});
+  }
+  saveValues({...Object.fromEntries(['kwh','energyRate','productionLabor'].map(name=>[name,enteredNumber(form,name)])),
+   productionOther:null,productionOtherEntries,productionOtherNone:none.checked});
+ };
+}
 function aCostManagement(){
  bindPriceRecovery();
  bindCostMonth();
@@ -4152,14 +4269,14 @@ function aCostManagement(){
   catch{status.textContent='Não foi possível baixar a apresentação. Confira a conexão e tente novamente.'}
   finally{button.disabled=false}
  };
- $('#energy-form').onsubmit=e=>{e.preventDefault();saveCosts({kwh:enteredNumber(e.currentTarget,'kwh')})};
+ bindEffectiveProductionFields($('#production-cost-form'),()=>isManagement()&&!syncBusy,saveCosts);
  const state=costState(),items=costSettingsItems();
  bindCostAnnual(items);
  $('#cost-form').onsubmit=e=>{
   e.preventDefault();
   const form=e.currentTarget,lossRates={...state.lossRates};
   items.forEach((item,i)=>{lossRates[item.key]=enteredNumber(form,'loss'+i)});
-  const values=Object.fromEntries(['energyRate','budget'].map(name=>[name,enteredNumber(form,name)]));
+  const values=Object.fromEntries(['budget'].map(name=>[name,enteredNumber(form,name)]));
   saveCosts({...values,lossRates});
  };
 }
