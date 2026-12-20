@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Gerador P.O/Lup · Envase</title>
+<title>Gerador P.O/Lup · Operação</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;color:#122b23;background:#f2f5ef;font:16px system-ui,sans-serif}
 body{display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}nav{display:flex;align-items:center;gap:8px;padding:8px clamp(10px,4vw,30px);background:#e3eee5;border-bottom:1px solid #cddcd2}
@@ -31,7 +31,7 @@ async function open(kind){
 }
 if(parent===window||typeof parent.loadEnvaseGenerator!=='function'){
  buttons.forEach(b=>b.disabled=true);
- fail('Entre no Portal e abra Envase → Operação → Gerador P.O/Lup.',false);
+ fail('Entre no Portal e abra Operação do Envase ou da Refinaria → Gerador P.O/Lup.',false);
  document.querySelector('#back').hidden=false;
 }else{
  buttons.forEach(b=>b.addEventListener('click',()=>{if(select!==b.dataset.kind||frame.hidden)void open(b.dataset.kind);}));

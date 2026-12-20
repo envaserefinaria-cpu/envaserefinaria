@@ -4436,31 +4436,35 @@ function getPlanningContext(requester){
 const geradorPoPage=$('#gerador-po-page'),geradorPoFrame=$('#gerador-po-frame');
 let geradorRequest=null;
 function openGeradorPo(){
- if(AREA!=='envase'||!canOpenSector('envase')||geradorPoPage.open)return;
+ if(!accessSectors.has(AREA)||!canOpenSector(AREA)||geradorPoPage.open)return;
  if($('#nav-toggle').getClientRects().length)setModuleMenu(false,$('#nav').contains(document.activeElement));
- geradorPoFrame.src='./gerador-po-envase.html?v=interno1';
+ geradorPoFrame.src='./gerador-po-envase.html?v=interno2';
  geradorPoPage.showModal();
 }
 $('#gerador-po-back').addEventListener('click',()=>geradorPoPage.close());
 geradorPoPage.addEventListener('close',()=>{geradorRequest?.abort();geradorPoFrame.removeAttribute('src');});
 window.addEventListener('coamo:access-cleared',()=>geradorPoPage.close());
 async function loadEnvaseGenerator(requester,kind){
- const allowed=()=>geradorPoPage.open&&geradorPoFrame.contentWindow===requester&&AREA==='envase'&&canOpenSector('envase');
- if(!allowed()||!['po','lup'].includes(kind))throw new Error('Abra o gerador pela Operação do Envase.');
+ const sector=AREA;
+ const allowed=()=>geradorPoPage.open&&geradorPoFrame.contentWindow===requester&&AREA===sector&&accessSectors.has(sector)&&canOpenSector(sector);
+ if(!allowed()||!['po','lup'].includes(kind))throw new Error('Abra o gerador pela aba Operação do Portal.');
  geradorRequest?.abort();const request=new AbortController();geradorRequest=request;
  const {data:{session},error}=await supabaseClient.auth.getSession();
  if(error||!session?.access_token||!allowed())throw new Error('Sua sessão expirou. Entre de novo no Portal.');
  const timer=setTimeout(()=>request.abort(),25000);
  try{
-  const response=await fetch('https://gerador-envase.rusticpuppy128.chatgpt.site/content/'+kind,{
+  const response=await fetch('/api/gerador-operacao?tipo='+kind,{
    headers:{Authorization:'Bearer '+session.access_token}, credentials:'omit',cache:'no-store',redirect:'error',signal:request.signal
   });
-  if(response.status===401||response.status===403)throw new Error('A sessão não foi validada para o Envase. Entre de novo no Portal.');
+  if(response.status===401||response.status===403)throw new Error('A sessão não foi validada para este setor. Entre de novo no Portal.');
   if(!response.ok)throw new Error('O editor está indisponível agora. Tente novamente.');
   const text=await response.text();
   if(!allowed()||request.signal.aborted)throw new Error('A abertura foi interrompida.');
   if(!text.startsWith('<!doctype html>')||!text.includes('name="envase-draft-owner"'))throw new Error('O editor não carregou corretamente.');
   return text;
+ }catch(error){
+  if(error instanceof TypeError||error?.name==='AbortError')throw new Error('Não foi possível carregar o editor agora. Tente novamente.');
+  throw error;
  }finally{clearTimeout(timer);}
 }
 const checklistPage=$('#checklist-page');
@@ -4493,7 +4497,7 @@ function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFiel
  bar();
  clearCharts();S=calc();const TT={'custos-gestao':'Gestão de custos · '+AREAS[AREA].name,gestao:'Gestão de pessoas · '+AREAS[AREA].name,escala:'Escala e planejamento',visao:'Visão geral da operação',prod:'Produção e turnos',turnos:'Desempenho do Turno '+['A','B','C'][selectedShift-1],ins:'Consumo e perdas',fal:'Paradas e falhas',ord:AREA==='refinaria'?'Meta de produção':'Ordem de produção',rel:'Relatório',proj:'Projeção de fechamento do mês',qual:'Qualidade dos dados',custos:'Análise de custos',imp:'Dados e importação',cfg:'Configurações'};
 const sectorMenu=AREA==='refinaria'?MENU.map(([group,items])=>[group,items
- .filter(([key])=>!['checklist','gerador-po'].includes(key))
+ .filter(([key])=>key!=='checklist')
  .map(([key,label])=>[key,key==='ord'?'Meta de produção':label])]):MENU;
 $('#nav').innerHTML=sectorMenu.filter(([group])=>group!=='Gestão'||canOpenLeadership()).map(([group,items])=>`<div class="nav-group"><div class="navlabel">${group}</div>
 ${items.filter(([key])=>!['cfg','custos-gestao'].includes(key)||isManagement()).map(([key,label])=>`<button type="button" data-m="${key}" ${key===M?'class="on" aria-current="page"':''}><span class="ico" aria-hidden="true">${menuIcons[key]||menuIcons.ord}</span>${label}</button>`).join('')}</div>`).join('');
