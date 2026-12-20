@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gerador P.O/Lup · Envase</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;color:#122b23;background:#f2f5ef;font:16px system-ui,sans-serif}
+body{display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}nav{display:flex;align-items:center;gap:8px;padding:8px clamp(10px,4vw,30px);background:#e3eee5;border-bottom:1px solid #cddcd2}
+button,a{font:inherit;border-radius:8px;font-weight:650}button{min-height:44px;border:1px solid #cddcd2;background:#fff;color:#122b23;padding:8px 12px;cursor:pointer}
+button[aria-pressed="true"]{background:#116349;color:#fff;border-color:#116349}button:focus-visible,a:focus-visible{outline:2px solid #177658;outline-offset:2px}
+main{min-height:0;position:relative}iframe{display:block;border:0;width:100%;height:100%}
+#feedback{margin:14px;padding:16px;background:white;border:1px solid #cddcd2;border-radius:12px}
+[hidden]{display:none!important}
+</style>
+<nav aria-label="Escolher documento"><button type="button" data-kind="po" aria-pressed="false">Gerar P.O.</button><button type="button" data-kind="lup" aria-pressed="false">Gerar LUP</button></nav>
+<main><div id="feedback" role="status"><p id="message">Escolha P.O. ou LUP para começar.</p><button id="retry" type="button" hidden>Tentar novamente</button><a href="./" id="back" hidden>Voltar ao Portal</a></div>
+<iframe id="editor" title="Editor de P.O. ou LUP" hidden></iframe></main>
+<script>
+const frame=document.querySelector('#editor'), box=document.querySelector('#feedback'), message=document.querySelector('#message'), retry=document.querySelector('#retry');
+const buttons=[...document.querySelectorAll('[data-kind]')];let select=null,rev=0;
+function fail(text,retryable){box.hidden=false;frame.hidden=true;message.textContent=text;retry.hidden=!retryable;}
+async function open(kind){
+ const own=++rev;select=kind;
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===kind)));
+ fail('Carregando o editor…',false);
+ try{
+  const html=await parent.loadEnvaseGenerator(window,kind);
+  if(own!==rev)return;
+  frame.title=kind==='po'?'Editor de P.O.':'Editor de LUP';
+  frame.srcdoc=html;frame.hidden=false;box.hidden=true;
+ }catch(err){if(own===rev)fail(err?.message||'Não foi possível carregar o editor.',true);}
+}
+if(parent===window||typeof parent.loadEnvaseGenerator!=='function'){
+ buttons.forEach(b=>b.disabled=true);
+ fail('Entre no Portal e abra Envase → Operação → Gerador P.O/Lup.',false);
+ document.querySelector('#back').hidden=false;
+}else{
+ buttons.forEach(b=>b.addEventListener('click',()=>{if(select!==b.dataset.kind||frame.hidden)void open(b.dataset.kind);}));
+ retry.onclick=()=>void open(select);
+}
+</script>
+</html>
