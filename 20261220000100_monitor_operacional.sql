@@ -160,7 +160,7 @@ begin
 end;
 $$;
 revoke all on function public.panel_monitor_roster(text),public.panel_monitor_submit(date,text,text,text,jsonb),public.panel_monitor_train(text,text,timestamptz),public.panel_monitor_review_check(bigint,boolean,boolean,boolean,text[]),public.panel_monitor_month(date),public.panel_monitor_lead(text),public.panel_monitor_inspector(text) from public,anon,authenticated;
-grant execute on function public.panel_monitor_roster(text),public.panel_monitor_submit(date,text,text,text,jsonb),public.panel_monitor_train(text,text,timestamptz),public.panel_monitor_review_check(bigint,boolean,boolean,boolean,text[]),public.panel_monitor_month(date) to authenticated;
+grant execute on function public.panel_monitor_inspector(text),public.panel_monitor_roster(text),public.panel_monitor_submit(date,text,text,text,jsonb),public.panel_monitor_train(text,text,timestamptz),public.panel_monitor_review_check(bigint,boolean,boolean,boolean,text[]),public.panel_monitor_month(date) to authenticated;
 
 -- Inserção da lista oficial de itens a partir da versão atual do Checklist 5s.
 insert into public.panel_monitor_activities(id,area,label) values
