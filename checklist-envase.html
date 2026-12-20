@@ -423,7 +423,7 @@ function metrics(info) {
 }
 
 const viaPortal=window.parent!==window&&new URLSearchParams(location.search).get("monitor")==="1";
-const monitorRoster=new Map(),monitorCalls=new Map(),monitorSending=new Set();
+const monitorRosterLoads=new Map(),monitorRoster=new Map(),monitorCalls=new Map(),monitorSending=new Set();
 window.addEventListener("message",event=>{
  if(event.origin!==location.origin||event.source!==window.parent||event.data?.kind!=="coamo:monitor-result")return;
  const resolve=monitorCalls.get(event.data.id);
@@ -441,10 +441,16 @@ function monitorCall(op,args={}){
 async function loadRoster(){
  if(!viaPortal)return;
  const shift=turno;
+ const query=Symbol(shift);
+ monitorRosterLoads.set(shift,query);
  const result=await monitorCall("roster",{shift});
+ if(monitorRosterLoads.get(shift)!==query)return;
  const eligible=result.failed?null:result.data?.eligible===true;
  const people=(Array.isArray(result.data?.people)?result.data.people:[]).map(p=>({id:p.staff_id,name:p.staff_name}));
- monitorRoster.set(shift,{eligible,people,status:eligible===false?"Preenchimento local. Para enviar à Gestão, entre como Operador 2 vinculado ao turno "+shift+".":people.length?"Equipe do turno "+shift:result.failed?"Não foi possível carregar a equipe. Reabra o checklist para tentar novamente.":"Equipe do turno "+shift+" não cadastrada."});
+ const status=result.failed?"Não foi possível carregar a equipe.":people.length?
+  (eligible?"Equipe do turno "+shift:"Equipe do turno "+shift+" · Você pode selecionar os responsáveis. O envio das notas exige o Operador 2 vinculado a este turno."):
+  eligible?"Nenhum colaborador cadastrado neste turno.":"A equipe não está disponível para sua conta neste turno. Abra com a liderança do turno ou com o Operador 2 vinculado.";
+ monitorRoster.set(shift,{eligible,people,status,failed:result.failed});
  const aside=$("#inspection-areas");
  if(turno===shift&&aside)aside.outerHTML=areaPeople();
 }
@@ -489,7 +495,7 @@ function areaPeople(){
       <option value="">Selecione o responsável</option>${team.map(person=>
         `<option value="${esc(person.id)}" ${person.id===selected?"selected":""}>${esc(person.name)}</option>`).join("")}</select></label>`;
   };
-  return `<section class="panel" id="inspection-areas"><h2 class="panel-title">Responsáveis por área</h2><p class="shift-hours">${esc(monitorRoster.get(turno)?.status||"Buscando equipe do turno "+turno+"…")}</p>${group("limpa","Área limpa")}${group("seca","Área seca")}</section>`;
+  return `<section class="panel" id="inspection-areas"><h2 class="panel-title">Responsáveis por área</h2><p class="shift-hours">${esc(monitorRoster.get(turno)?.status||"Buscando equipe do turno "+turno+"…")}</p>${monitorRoster.get(turno)?.failed&&!data.closed?button("Tentar carregar equipe","data-roster-retry"):""}${group("limpa","Área limpa")}${group("seca","Área seca")}</section>`;
 }
 function aside(info) {
   return `<aside class="work-aside" aria-label="Dados do turno">
@@ -871,7 +877,8 @@ document.addEventListener("click", async event=>{
   const control = event.target.closest("button");
   if (!control) return;
   const dataset = control.dataset;
-  if (dataset.retryMonitor!==undefined)void sendFinalized();
+  if (dataset.rosterRetry!==undefined)void loadRoster();
+  else if (dataset.retryMonitor!==undefined)void sendFinalized();
   else if (dataset.page) navigate(dataset.page);
   else if (dataset.jump) jump(dataset);
   else if (dataset.filter !== undefined) {

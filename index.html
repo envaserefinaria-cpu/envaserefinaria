@@ -4604,33 +4604,45 @@ function monitorTotals(records){
  return {execution,inspection};
 }
 function vOperationalMonitor(){
- return '<section class="card"><h2>Monitoramento Operacional</h2><p class="mut">Só entram checklists finalizados e recebidos. As notas de execução e de fiscalização são separadas.</p>'+
- '<div class="bar"><label>Mês <input type="month" id="mo-month" value="'+monitorMonthDefault()+'"></label>'+
+ return '<section class="card"><h2>Monitoramento Operacional</h2><p id="mo-intro" class="mut">Só entram checklists finalizados e recebidos. As notas de execução e de fiscalização são separadas.</p>'+
+ '<div class="bar" role="group" aria-label="Seções do monitoramento" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch"><button type="button" id="mo-results" class="b" aria-pressed="true">Notas e checklists</button><button type="button" id="mo-trainings" class="b" aria-pressed="false">Treinamentos realizados</button></div>'+
+ '<div id="mo-filters" class="bar"><label>Mês <input type="month" id="mo-month" value="'+monitorMonthDefault()+'"></label>'+
  '<label>Turno <select id="mo-shift">'+monitorOptions([["A","A"],["B","B"],["C","C"]],"Todos os turnos")+'</select></label>'+
  '<label>Gestor <select id="mo-leader"><option value="">Todos os gestores</option></select></label></div>'+
  '<p id="mo-status" role="status"></p><div id="mo-content"></div></section>';
 }
 function aOperationalMonitor(){
  const root=$('#mo-content'),month=$('#mo-month'),shift=$('#mo-shift'),leader=$('#mo-leader'),status=$('#mo-status');
- let data, ticket=0;
+ let data, ticket=0, tab='notas';
+ const results=$('#mo-results'), trainings=$('#mo-trainings'), filters=$('#mo-filters');
+ const openTab=next=>{
+  if(!active()||next===tab)return;
+  tab=next;++ticket;$('#mo-intro').hidden=tab==='treinamentos';filters.hidden=tab==='treinamentos';filters.style.display=filters.hidden?'none':'';
+  results.setAttribute('aria-pressed',String(tab==='notas'));trainings.setAttribute('aria-pressed',String(tab==='treinamentos'));
+  for(const [button,selected] of [[results,tab==='notas'],[trainings,tab==='treinamentos']])button.style.opacity=selected?'1':'.65';
+  root.replaceChildren();status.textContent='';
+  if(tab==='notas'||!data)void pull();else drawTraining();
+ };
+ trainings.style.opacity='.65';
+ results.onclick=()=>openTab('notas');trainings.onclick=()=>openTab('treinamentos');
  const failure=()=>status.textContent='Não foi possível concluir. Confira a conexão e as permissões e tente novamente.';
  const active=()=>root.isConnected&&AREA==='envase'&&M==='monitor-operacional'&&canOpenLeadership();
  async function pull(){
   if(!month.value||!active())return;
   const token=++ticket;status.textContent='Carregando…';
-  const result=await supabaseClient.rpc('panel_monitor_month',{target_month:month.value+'-01'});
+  let result;try{result=await supabaseClient.rpc('panel_monitor_month',{target_month:month.value+'-01'});}catch{result={error:true};}
   if(!active()||token!==ticket)return;
   if(result.error){root.replaceChildren();failure();return;}
   data=result.data;status.textContent='';
   const choice=leader.value;
   leader.innerHTML=monitorOptions([...new Set(data.checks.map(x=>x.leader||'Sem gestor cadastrado'))].sort().map(x=>[x,x]),'Todos os gestores');
   leader.value=[...leader.options].some(x=>x.value===choice)?choice:'';
-  draw();
+  if(tab==='treinamentos')drawTraining();else draw();
  }
  const summary=(title,items,unit)=>'<h3>'+title+'</h3><div class="table-wrap"><table><thead><tr><th>Nome</th><th>Nota</th><th>'+unit+'</th></tr></thead><tbody>'+
  [...items.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(v=>'<tr><th scope="row">'+esc(v.name)+'</th><td>'+monitorPct(v.earned,v.possible)+'</td><td>'+v.checks+'</td></tr>').join('')+'</tbody></table></div>';
  function draw(){
-  if(!data||!active())return;
+  if(!data||!active()||tab!=='notas')return;
   const records=data.checks.filter(r=>(!shift.value||shift.value===r.shift)&&(!leader.value||leader.value===(r.leader||'Sem gestor cadastrado')));
   const {execution,inspection}=monitorTotals(records);
   const answerRow=a=>'<li>'+esc(a.label)+' · '+esc(monitorHour(a.at))+' · '+(a.value?'OK':'Não OK')+(a.note?' · '+esc(a.note):'')+(a.double?' · desconto dobrado':'')+'</li>';
@@ -4646,34 +4658,70 @@ function aOperationalMonitor(){
     '<button class="b" type="submit">Salvar revisão</button></form></details>';
   }).join('');
   root.innerHTML=(records.length?summary('Execução · Operador 1 e ajudante responsáveis',execution,'Inspeções por área')+
-   summary('Fiscalização · Operador 2',inspection,'Checklists revisados')+'<h3>Checklists finalizados</h3>'+recordsHtml:'<p>Não há checklists finalizados para este filtro.</p>')+
-   '<details class="card"><summary>Registrar treinamento concluído</summary><form id="mo-training"><div class="bar">'+
-   '<label>Turno <select name="shift" required>'+monitorOptions([["A","A"],["B","B"],["C","C"]],"Selecione")+'</select></label>'+
-   '<label>Colaborador <select name="staff" required disabled><option value="">Selecione o turno</option></select></label>'+
-   '<label>Conclusão em Dourados <input type="datetime-local" name="done" required></label></div>'+
-   '<label>Atividade do checklist <select name="activity" required>'+monitorOptions(data.catalog.filter(a=>a.area!=='utilidades').map(a=>[a.id,a.label]),"Selecione")+'</select></label>'+
-   '<p><button class="b" type="submit" disabled>Salvar treinamento</button></p></form></details>';
+   summary('Fiscalização · Operador 2',inspection,'Checklists revisados')+'<h3>Checklists finalizados</h3>'+recordsHtml:'<p>Não há checklists finalizados para este filtro.</p>');
   for(const form of root.querySelectorAll('.mo-review'))form.onsubmit=async e=>{
    e.preventDefault();const f=new FormData(form);
    const b=form.querySelector('button');b.disabled=true;
    const r=await supabaseClient.rpc('panel_monitor_review_check',{target_id:Number(form.dataset.check),on_time:f.get('timing')==='yes',
     well_recorded:f.get('quality')==='yes',followed_up:f.has('followup')?f.get('followup')==='yes':null,confirmed:f.getAll('confirmed')});
+   if(!form.isConnected||tab!=='notas')return;
    if(r.error){b.disabled=false;failure();return;}await pull();
   };
-  const form=root.querySelector('#mo-training'),fshift=form.elements.namedItem('shift'),staff=form.elements.namedItem('staff'),btn=form.querySelector('button');
-  fshift.onchange=async()=>{
-   const selected=fshift.value;staff.disabled=true;btn.disabled=true;staff.innerHTML='<option value="">Carregando…</option>';
-   if(!selected){staff.innerHTML='<option value="">Selecione o turno</option>';return;}
-   const r=await supabaseClient.rpc('panel_monitor_roster',{target_shift:selected});
-   if(fshift.value!==selected||!form.isConnected)return;
-   if(r.error){failure();return;}
-   staff.innerHTML=monitorOptions((r.data||[]).map(x=>[x.staff_id,x.staff_name]),'Selecione o colaborador');staff.disabled=false;btn.disabled=false;
-  };
+ }
+ function drawTraining(){
+  const areas={limpa:'Área limpa',seca:'Área seca'};
+  const activities=Object.entries(areas).map(([area,label])=>'<optgroup label="'+label+'">'+data.catalog.filter(a=>a.area===area).map(a=>'<option value="'+esc(a.id)+'">'+esc(a.label)+'</option>').join('')+'</optgroup>').join('');
+  root.innerHTML='<h3>Treinamentos realizados</h3><p class="mut">Escolha o turno e marque quem concluiu a mesma atividade. O registro vai para o histórico de cada participante.</p>'+
+   '<form id="mo-training" class="card"><div class="bar"><label>Turno <select name="shift" required>'+monitorOptions([['A','Turno A'],['B','Turno B'],['C','Turno C']],'Selecione')+'</select></label>'+
+   '<label>Conclusão em Dourados <input type="datetime-local" name="done" required></label></div>'+
+   '<label>Atividade do checklist<br><select name="activity" style="max-width:100%;width:100%" required><option value="">Selecione a atividade</option>'+activities+'</select></label>'+
+   '<fieldset class="card" style="min-width:0;margin-top:12px"><legend>Quem concluiu o treinamento?</legend><div id="mo-participants" aria-live="polite">Selecione o turno.</div></fieldset>'+
+   '<button class="b" type="submit" disabled>Registrar treinamento</button><p id="mo-train-status" role="status"></p></form>'+
+   '<div class="card"><h3>Histórico por colaborador</h3><label>Colaborador <select id="mo-history-person" disabled><option value="">Selecione o turno acima</option></select></label>'+
+   '<div id="mo-history" aria-live="polite"></div><p class="mut">O desconto dobra apenas para um desvio confirmado pela liderança, na mesma atividade e depois do treinamento.</p></div>';
+  const form=$('#mo-training'), fshift=form.elements.namedItem('shift'), btn=form.querySelector('button'), list=$('#mo-participants');
+  const person=$('#mo-history-person'), history=$('#mo-history'), info=$('#mo-train-status');
+  let turnTicket=0,hisTicket=0,people=[],saving=false;
+  const rpc=async(name,args)=>{try{return await supabaseClient.rpc(name,args);}catch{return {error:true};}};
+  const live=()=>form.isConnected&&active()&&tab==='treinamentos';
+  const canSave=()=>{btn.disabled=saving||!form.checkValidity()||!form.querySelector('[name="staff"]:checked');btn.style.opacity=btn.disabled?'.65':'1';};
+  const fmt=v=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Campo_Grande',dateStyle:'short',timeStyle:'short'}).format(new Date(v));
+  async function loadPeople(){
+   const selected=fshift.value, version=++turnTicket;
+   ++hisTicket;history.replaceChildren();person.disabled=true;people=[];
+   person.innerHTML='<option value="">Selecione um colaborador</option>';
+   list.textContent=selected?'Buscando equipe do turno '+selected+'…':'Selecione o turno.';info.textContent='';canSave();
+   if(!selected)return;
+   const r=await rpc('panel_monitor_roster',{target_shift:selected});
+   if(!live()||version!==turnTicket)return;
+   if(r.error){list.textContent='Não foi possível carregar a equipe. ';const retry=document.createElement('button');retry.type='button';retry.className='b';retry.textContent='Tentar novamente';retry.onclick=loadPeople;list.append(retry);return;}
+   people=r.data||[];
+   list.innerHTML=people.length?people.map(p=>'<label style="display:flex;gap:.6rem;align-items:center;min-height:42px"><input type="checkbox" name="staff" value="'+esc(p.staff_id)+'"> '+esc(p.staff_name)+'</label>').join(''):'Nenhum colaborador disponível neste turno para sua conta.';
+   person.innerHTML=monitorOptions(people.map(p=>[p.staff_id,p.staff_name]),'Selecione um colaborador');person.disabled=!people.length;canSave();
+  }
+  async function loadHistory(){
+   const staff=person.value,version=++hisTicket;history.textContent=staff?'Carregando histórico…':'';
+   if(!staff)return;
+   const r=await rpc('panel_monitor_training_history',{target_shift:fshift.value,target_staff:staff});
+   if(!live()||version!==hisTicket)return;
+   if(r.error){history.textContent='Não foi possível carregar o histórico.';return;}
+   history.innerHTML=r.data?.length?'<ul>'+r.data.map(t=>'<li style="margin:.6rem 0"><strong>'+esc(t.activity_label)+'</strong><br><span class="mut">'+esc(areas[t.area]||t.area)+' · '+esc(fmt(t.completed_at))+'</span></li>').join('')+'</ul>':'<p>Nenhum treinamento registrado para este colaborador.</p>';
+  }
+  canSave();fshift.onchange=loadPeople;person.onchange=loadHistory;form.addEventListener('change',canSave);form.addEventListener('input',canSave);
   form.onsubmit=async e=>{
-   e.preventDefault();if(!staff.value)return;btn.disabled=true;const f=new FormData(form);
-   const r=await supabaseClient.rpc('panel_monitor_train',{target_staff:f.get('staff'),target_activity:f.get('activity'),done_at:f.get('done')+':00-04:00'});
-   if(r.error){btn.disabled=false;failure();return;}await pull();if(active())status.textContent='Treinamento registrado.';
+   e.preventDefault();if(saving)return;
+   const f=new FormData(form), staff=f.getAll('staff');
+   if(!staff.length||!form.checkValidity())return;
+   saving=true;canSave();fshift.disabled=true;info.textContent='Registrando treinamento…';
+   const r=await rpc('panel_monitor_train_group',{target_shift:f.get('shift'),staff_ids:staff,target_activity:f.get('activity'),done_at:f.get('done')+':00-04:00'});
+   if(!live())return;
+   saving=false;fshift.disabled=false;
+   if(r.error){info.textContent='Não foi possível registrar. Confira a data e a permissão do turno.';canSave();return;}
+   info.textContent=r.data===0?'Esse treinamento já estava no histórico dos participantes.':'Treinamento registrado no histórico de '+r.data+(r.data===1?' colaborador.':' colaboradores.');
+   for(const option of list.querySelectorAll('input'))option.checked=false;
+   person.value=staff.includes(person.value)?person.value:staff[0];canSave();void loadHistory();
   };
+  if(shift.value){fshift.value=shift.value;void loadPeople();}
  }
  month.onchange=pull;shift.onchange=draw;leader.onchange=draw;void pull();
 }
@@ -4688,10 +4736,9 @@ function bindOperationalChecklistBridge(){
    if(req.op==='roster'&&['A','B','C'].includes(req.shift)){
     const permitted=await supabaseClient.rpc('panel_monitor_inspector',{target_shift:req.shift});
     if(permitted.error)result={error:true};
-    else if(permitted.data!==true)result={data:{eligible:false,people:[]}};
     else{
      const roster=await supabaseClient.rpc('panel_monitor_roster',{target_shift:req.shift});
-     result=roster.error?{error:true}:{data:{eligible:true,people:roster.data||[]}};
+     result=roster.error?{error:true}:{data:{eligible:permitted.data===true,people:roster.data||[]}};
     }
    }else if(req.op==='submit'&&req.body&&Array.isArray(req.body.answers)&&req.body.answers.length<250)result=await supabaseClient.rpc('panel_monitor_submit',req.body);
    else return;
@@ -4707,7 +4754,7 @@ bindOperationalChecklistBridge();
 function openChecklist(){
  if(AREA!=='envase'||!canOpenSector('envase')||checklistPage.open)return;
  if($('#nav-toggle').getClientRects().length)setModuleMenu(false,$('#nav').contains(document.activeElement));
- checklistFrame.src='./checklist-envase.html?v=monitor-20261220&monitor=1';
+ checklistFrame.src='./checklist-envase.html?v=monitor-20261220r2&monitor=1';
  checklistPage.showModal();
 }
 $('#checklist-back').addEventListener('click',()=>checklistPage.close());
