@@ -863,7 +863,7 @@ body.home{display:block;padding:0}.home-screen{min-height:100vh;display:grid;pla
 #gerador-po-page .po-options{display:grid;gap:8px;margin-top:14px}
 #gerador-po-page :is(a,button){font:inherit;min-height:44px}
 #gerador-po-page a{display:flex;align-items:center;padding:8px 12px;border-radius:9px;background:#145941;color:#fff;text-decoration:none;font-weight:650}
-#gerador-po-page .po-options button{text-align:left;padding:8px 12px;border:1px solid #aebcb4;border-radius:9px;background:Canvas;color:GrayText}
+#gerador-po-page .po-options button{text-align:left;padding:8px 12px;border:1px solid #116349;border-radius:9px;background:#116349;color:#fff}
 #gerador-po-page small{display:block}
 #gerador-po-page :is(a,button):focus-visible{outline:2px solid currentColor;outline-offset:3px}
 #checklist-page{position:fixed;inset:0;margin:0;padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;height:100dvh;color-scheme:light dark;overflow:hidden}
@@ -1240,8 +1240,8 @@ body:has(#checklist-page[open]){overflow:hidden}
 <dialog id="gerador-po-page" class="noprint" aria-labelledby="gerador-po-title">
  <div class="po-head"><h2 id="gerador-po-title">Gerador P.O/Lup</h2><form method="dialog"><button type="submit" class="btn" autofocus>Fechar</button></form></div>
  <div class="po-options">
-  <a href="https://editor-po-operacao.rusticpuppy128.chatgpt.site/" target="_blank" rel="noopener noreferrer">Gerar P.O.</a>
-  <a href="https://editor-po-operacao.rusticpuppy128.chatgpt.site/lup.html" target="_blank" rel="noopener noreferrer">Gerar LUP</a>
+  <button class="btn primary" type="button" data-doc="po">Gerar P.O.</button>
+  <button class="btn primary" type="button" data-doc="lup">Gerar LUP</button>
  </div>
 </dialog>
 <dialog id="checklist-page" class="noprint" aria-label="Checklist 5s da Linha de Envase">
@@ -4440,6 +4440,23 @@ function getPlanningContext(requester){
  }};
 }
 const geradorPoPage=$('#gerador-po-page');
+const geradorPoOrigin='https://gerador-envase.rusticpuppy128.chatgpt.site';
+geradorPoPage.addEventListener('click',async(event)=>{
+ const choice=event.target.closest('[data-doc]');
+ if(!choice||AREA!=='envase'||!canOpenSector('envase'))return;
+ const win=window.open('about:blank','_blank');
+ if(!win){alert('Permita que o navegador abra uma nova aba para o gerador.');return;}
+ win.opener=null;
+ const note=win.document.createElement('p');note.textContent='Abrindo o gerador com sua conta do Portal…';win.document.body.append(note);
+ try{
+  const {data:{session},error}=await supabaseClient.auth.getSession();
+  if(error||!session?.access_token||AREA!=='envase'||!canOpenSector('envase'))throw new Error();
+  const handoff=win.document.createElement('form'),field=win.document.createElement('input');
+  handoff.method='post';handoff.action=geradorPoOrigin+(choice.dataset.doc==='lup'?'/lup':'/po');handoff.autocomplete='off';
+  field.type='hidden';field.name='token';field.value=session.access_token;
+  handoff.append(field);win.document.body.append(handoff);handoff.submit();
+ }catch{if(!win.closed)win.close();alert('Não foi possível abrir o gerador. Entre novamente no Portal e tente de novo.');}
+});
 function openGeradorPo(){
  if(AREA==='envase'&&canOpenSector('envase')&&!geradorPoPage.open)geradorPoPage.showModal();
 }
