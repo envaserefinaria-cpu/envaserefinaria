@@ -185,6 +185,14 @@ dialog p{margin-top:9px;color:var(--muted)}
 @media(max-width:480px){.panel-fields{grid-template-columns:minmax(0,1fr)}}
 </style>
 <link rel="stylesheet" href="./painel-glass.css?v=a5fe9a49eaee">
+<style>
+.inspection-time{display:block;margin-top:5px;font-size:12px;color:#206349;font-weight:700}
+.inspection-time[hidden]{display:none}
+.inspection-area{min-width:0;border:1px solid #d6e4db;border-radius:12px;padding:8px 12px 12px;margin-top:10px}
+.inspection-area legend{padding:0 5px;font-weight:700}
+.inspection-area .field,#inspection-areas .field{margin:8px 0}
+#local-preview{padding:6px 10px;background:#eff7ee;color:#245238;text-align:center;font-size:12px}
+</style>
 </head>
 <body class="checklist-glass">
 <a class="skip" href="#main">Ir para o checklist</a>
@@ -249,6 +257,9 @@ const shiftLabels = {A:"06h às 14h", B:"14h às 22h", C:"22h às 06h"};
 const pad = value => String(value).padStart(2,"0");
 const formatDate = value => value.split("-").reverse().join("/");
 const stamp = value => new Date(value).toLocaleString("pt-BR", {dateStyle:"short", timeStyle:"short"});
+const inspectionClock = new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Campo_Grande",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const inspectionTime = value => value && Number.isFinite(Date.parse(value)) ? inspectionClock.format(new Date(value)) : "";
+const inspectionStamp = value => inspectionTime(value) ? "Fiscalizado em "+inspectionTime(value) : "";
 const localDate = value => [value.getFullYear(), pad(value.getMonth()+1), pad(value.getDate())].join("-");
 const now = new Date();
 const startHour = now.getHours();
@@ -281,7 +292,7 @@ let historyQuery = "";
 let historyStatus = "";
 let toastTimer;
 const expanded = new Set();
-const fresh = () => ({c:{},n:{},owner:""});
+const fresh = () => ({c:{},n:{},owner:"",areaPeople:{},inspectionTimes:{}});
 
 function read(day, shift) {
   const raw = localStorage.getItem(storeKey(day,shift));
@@ -411,6 +422,75 @@ function metrics(info) {
   return `<div class="metrics">${cards.map(([name,tone,label,value,unit]) => `<div class="metric">${tile(name,tone)}<div><span>${label}</span><strong>${value} <small>${unit}</small></strong></div></div>`).join("")}</div>`;
 }
 
+const viaPortal=window.parent!==window&&new URLSearchParams(location.search).get("monitor")==="1";
+const monitorRoster=new Map(),monitorCalls=new Map(),monitorSending=new Set();
+window.addEventListener("message",event=>{
+ if(event.origin!==location.origin||event.source!==window.parent||event.data?.kind!=="coamo:monitor-result")return;
+ const resolve=monitorCalls.get(event.data.id);
+ if(resolve)resolve(event.data);
+});
+function monitorCall(op,args={}){
+ return new Promise(resolve=>{
+  if(!viaPortal){resolve({failed:true});return;}
+  const id=crypto.randomUUID();
+  const timeout=setTimeout(()=>{monitorCalls.delete(id);resolve({failed:true});},12000);
+  monitorCalls.set(id,result=>{clearTimeout(timeout);monitorCalls.delete(id);resolve(result);});
+  window.parent.postMessage({kind:"coamo:monitor-request",id,op,...args},location.origin);
+ });
+}
+async function loadRoster(){
+ if(!viaPortal)return;
+ const shift=turno;
+ const result=await monitorCall("roster",{shift});
+ const eligible=result.failed?null:result.data?.eligible===true;
+ const people=(Array.isArray(result.data?.people)?result.data.people:[]).map(p=>({id:p.staff_id,name:p.staff_name}));
+ monitorRoster.set(shift,{eligible,people,status:eligible===false?"Preenchimento local. Para enviar à Gestão, entre como Operador 2 vinculado ao turno "+shift+".":people.length?"Equipe do turno "+shift:result.failed?"Não foi possível carregar a equipe. Reabra o checklist para tentar novamente.":"Equipe do turno "+shift+" não cadastrada."});
+ const aside=$("#inspection-areas");
+ if(turno===shift&&aside)aside.outerHTML=areaPeople();
+}
+const sendsToMonitor=()=>viaPortal&&monitorRoster.get(turno)?.eligible===true;
+const monitoringChecks=()=>[...ENTRADA_COM_CAIXA,...L.s];
+function readyForMonitor(){
+ const team=monitorRoster.get(turno)?.people||[];
+ if(!["limpa","seca"].every(area=>team.some(p=>p.id===data.areaPeople?.[area]?.responsibleId)))return false;
+ return monitoringChecks().every(x=>Boolean(inspectionTime(data.c[x.k]?.inspectedAt)));
+}
+async function sendFinalized(){
+ if(!viaPortal||!data.closed||!data.monitorPending)return;
+ const d=date,t=turno,k=storeKey(d,t),doc=data;
+ if(monitorSending.has(k))return;
+ monitorSending.add(k);
+ try{
+  const body={target_day:d,target_shift:t,clean_staff:doc.areaPeople.limpa.responsibleId,dry_staff:doc.areaPeople.seca.responsibleId,
+   answers:monitoringChecks().map(x=>({activity:x.k,answer:doc.c[x.k]?.v,note:doc.c[x.k]?.v===0?(doc.c[x.k]?.j||""):null,inspected_at:doc.c[x.k]?.inspectedAt||null}))};
+  const result=await monitorCall("submit",{body});
+  if(result.failed||result.data==null){
+   if(date===d&&turno===t)notify("Finalizado no aparelho. Envio pendente; use Reenviar ao Monitoramento no Resumo.");
+   return;
+  }
+  const latest=read(d,t);
+  if(latest?.closed===doc.closed){
+   latest.monitorPending=false;latest.monitorReceipt=result.data;
+   localStorage.setItem(k,JSON.stringify(latest));
+   if(date===d&&turno===t){data=latest;render();notify("Turno finalizado e recebido no Monitoramento.");}
+  }
+ }catch{
+  if(date===d&&turno===t)notify("Envio não confirmado. Tente reenviar pelo Resumo.");
+ }finally{monitorSending.delete(k);}
+}
+
+function areaPeople(){
+  if(!viaPortal)return '';
+  const team=monitorRoster.get(turno)?.people||[];
+  const group=(area,name)=>{
+    const selected=data.areaPeople?.[area]?.responsibleId;
+    if(data.closed)return `<p><strong>${name}:</strong> ${esc(data.areaPeople?.[area]?.responsibleName||"Sem responsável registrado")}</p>`;
+    return `<label class="field" for="area-${area}">${name}<select id="area-${area}" data-area-responsible="${area}" ${data.closed||!team.length?"disabled":""}>
+      <option value="">Selecione o responsável</option>${team.map(person=>
+        `<option value="${esc(person.id)}" ${person.id===selected?"selected":""}>${esc(person.name)}</option>`).join("")}</select></label>`;
+  };
+  return `<section class="panel" id="inspection-areas"><h2 class="panel-title">Responsáveis por área</h2><p class="shift-hours">${esc(monitorRoster.get(turno)?.status||"Buscando equipe do turno "+turno+"…")}</p>${group("limpa","Área limpa")}${group("seca","Área seca")}</section>`;
+}
 function aside(info) {
   return `<aside class="work-aside" aria-label="Dados do turno">
     <section class="panel">
@@ -424,6 +504,7 @@ function aside(info) {
       </div>
       <p class="shift-hours">${shiftLabels[turno]}${turno==="C"?" do dia seguinte":""}</p>
     </section>
+    ${areaPeople()}
     <section class="panel progress-panel">
       <div class="progress-head"><h2 class="panel-title">${icon("list-check")} Progresso do turno</h2><strong data-percent>${info.percent}%</strong></div>
       <div class="progress" role="progressbar" aria-label="Itens respondidos" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${info.percent}"><span style="width:${info.percent}%"></span></div>
@@ -446,10 +527,14 @@ function sectorBadge(stage, name) {
   return badge(reasons ? `${reasons} a justificar` : `${answered}/${rows.length} respondidos`, reasons ? "bad" : answered === rows.length ? "good" : "");
 }
 
+function inspectionMark(value) {
+  const label=inspectionStamp(value);
+  return `<small class="inspection-time" data-inspection-time ${label?"":"hidden"}>${esc(label)}</small>`;
+}
 function checkRow(row) {
   const answer = data.c[row.k] || {};
   return `<div class="check-row" data-row="${esc(row.k)}">
-      <div class="question">${esc(row.txt)}</div>
+      <div class="question">${esc(row.txt)}${inspectionMark(answer.inspectedAt)}</div>
       <div class="choices" role="group" aria-label="${esc(row.grp+": "+row.txt)}">
         ${button(icon("check")+" OK",`data-answer="${esc(row.k)}" data-value="1" aria-pressed="${answer.v===1}" ${data.closed?"disabled":""}`)}
         ${button(icon("x")+" Não OK",`data-answer="${esc(row.k)}" data-value="0" aria-pressed="${answer.v===0}" ${data.closed?"disabled":""}`)}
@@ -494,7 +579,7 @@ function numberRow(def) {
   return `<div class="number-row" data-row="${def.key}"><div class="question">${esc(def.label)}<small>${def.equipment?esc(def.equipment)+" · ":""}Meta ${def.target}${esc(def.detail)}</small></div>
     <div class="quantity"><input type="number" inputmode="numeric" name="${def.key}" data-quantity="${def.key}" min="0" max="${Number.MAX_SAFE_INTEGER}" step="1" placeholder="Qtd." aria-label="Quantidade — ${esc(def.label)}" value="${esc(data.n[def.key])}" ${data.closed?"disabled":""}>
       ${data.closed?"":button("Preencher meta",`data-fill="${def.key}" aria-label="Preencher meta de ${esc(def.label)}"`)}
-    </div>${note(def.key, data.n[def.key+"j"],"number-reason",state==="pending"||state==="good")}
+    </div>${inspectionMark(data.inspectionTimes?.[def.key])}${note(def.key, data.n[def.key+"j"],"number-reason",state==="pending"||state==="good")}
   </div>`;
 }
 
@@ -523,6 +608,7 @@ function summary(info) {
       ${message}
       <div class="action-row">
         ${data.closed?"":button(icon("lock")+" Finalizar turno","data-close","primary")}
+        ${viaPortal&&data.monitorPending?button("Reenviar ao Monitoramento","data-retry-monitor"):''}
         ${button(icon("file-download")+" Baixar CSV","data-export")}
         ${button(icon("printer")+" Imprimir / PDF","data-print")}
         ${button(icon("copy")+" Copiar resumo","data-copy")}
@@ -751,6 +837,9 @@ function requestClose() {
     const task = nextTask(info);
     jump({jump:task.stage,sector:task.sector,hour:task.hour,focusRow:task.key});
     notify("Complete os itens e justifique os desvios para finalizar.");
+  } else if(viaPortal&&monitorRoster.get(turno)?.eligible!==false&&!readyForMonitor()){
+    notify("Selecione os responsáveis da equipe do turno e confirme os horários das respostas sem registro.");
+    $("#inspection-areas")?.scrollIntoView({block:"center"});
   } else {
     const dialog = $("#close-dialog");
     dialog.returnValue = "cancel";
@@ -769,9 +858,11 @@ $("#close-dialog").addEventListener("close", event=>{
       return false;
     }
     record.closed = new Date().toISOString();
+    if(sendsToMonitor())record.monitorPending=true;
   });
   render();
-  if (committed) notify("Turno finalizado e salvo no histórico.");
+  if (committed&&data.monitorPending)void sendFinalized();
+  else if (committed) notify(viaPortal?"Turno finalizado no histórico local, sem envio ao Monitoramento.":"Turno finalizado e salvo no histórico.");
   else if (blocked) notify("O turno foi atualizado. Revise o preenchimento.");
   else if (failed) notify("O registro não foi salvo. Tente finalizar novamente.");
 });
@@ -780,7 +871,8 @@ document.addEventListener("click", async event=>{
   const control = event.target.closest("button");
   if (!control) return;
   const dataset = control.dataset;
-  if (dataset.page) navigate(dataset.page);
+  if (dataset.retryMonitor!==undefined)void sendFinalized();
+  else if (dataset.page) navigate(dataset.page);
   else if (dataset.jump) jump(dataset);
   else if (dataset.filter !== undefined) {
     pendingOnly = !pendingOnly;
@@ -791,7 +883,11 @@ document.addEventListener("click", async event=>{
     const stage = page==="s"?"s":"e";
     expanded.add(stage+"|"+control.closest("details").dataset.sectorDetails);
     const value = Number(dataset.value);
-    change(record=>{record.c[rowKey]={...(record.c[rowKey] || {}),v:value};});
+    change(record=>{
+      const prior=record.c[rowKey] || {};
+      const changed=prior.v!==value;
+      record.c[rowKey]={...prior,v:value,inspectedAt:changed||!prior.inspectedAt?new Date().toISOString():prior.inspectedAt};
+    });
     const row = control.closest("[data-row]");
     if (row?.isConnected) {
       row.outerHTML = checkRow(checkRows(stage).find(item=>item.k===rowKey));
@@ -857,7 +953,15 @@ document.addEventListener("change",event=>{
     else turno=field.value;
     load();
     render();
+    void loadRoster();
+    void sendFinalized();
     $("#"+fieldId).focus({preventScroll:true});
+  } else if (field.dataset.areaResponsible) {
+    const area=field.dataset.areaResponsible;
+    if(!["limpa","seca"].includes(area))return;
+    const member=monitorRoster.get(turno)?.people.find(person=>person.id===field.value);
+    if(field.value&&!member)return;
+    change(record=>{(record.areaPeople??={})[area]={responsibleId:member?.id??null,responsibleName:member?.name??null};});
   } else if (field.id==="history-status") {
     historyStatus=field.value;
     drawHistory();
@@ -888,7 +992,13 @@ document.addEventListener("input",event=>{
     const def = quantities().find(item=>item.key===dataset.quantity);
     const valid = isNumber(field.value) && field.validity.valid;
     field.setAttribute("aria-invalid",field.validity.badInput || (field.value!=="" && !valid));
-    change(record=>{record.n[def.key]=valid?field.value:"";});
+    change(record=>{
+      record.n[def.key]=valid?field.value:"";
+      (record.inspectionTimes??={})[def.key]=valid?new Date().toISOString():null;
+    });
+    const timeNode=field.closest(".number-row").querySelector("[data-inspection-time]");
+    timeNode.textContent=inspectionStamp(data.inspectionTimes?.[def.key]);
+    timeNode.hidden=!timeNode.textContent;
     const reason=field.closest(".number-row").querySelector("textarea");
     const status=measure(def);
     reason.closest(".note").hidden = status==="good" || status==="pending";
@@ -913,6 +1023,8 @@ window.addEventListener("storage",event=>{
 });
 load();
 render();
+void loadRoster();
+void sendFinalized();
 </script>
 </body>
 </html>

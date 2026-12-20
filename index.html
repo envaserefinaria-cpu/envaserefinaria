@@ -1904,7 +1904,7 @@ const s=String(v==null?'':v).trim();let m=s.match(/^\d{4}-\d{2}-\d{2}/);if(m)ret
 const mon=d=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()-(x.getUTCDay()+6)%7);return x.toISOString().slice(0,10)};
 const MENU=[
  ['Operação',[['visao','Visão geral'],['prod','Produção'],['turnos','Turnos'],['ins','Consumo e perdas'],['fal','Paradas e falhas'],['checklist','Checklist 5s'],['gerador-po','Gerador P.O/Lup']]],
- ['Gestão',[['gestao','Gestão de pessoas'],['custos-gestao','Gestão de custos']]],
+ ['Gestão',[['gestao','Gestão de pessoas'],['custos-gestao','Gestão de custos'],['monitor-operacional','Monitoramento Operacional']]],
  ['Planejamento',[['escala','Escala e agenda'],['ord','Ordem de produção'],['proj','Projeção do mês'],['qual','Qualidade dos dados'],['custos','Análise de custos']]],
  ['Relatórios e dados',[['rel','Relatório'],['imp','Importar dados'],['cfg','Configurações']]]
 ];
@@ -4584,18 +4584,136 @@ async function loadEnvaseGenerator(requester,kind){
   throw error;
  }finally{clearTimeout(timer);}
 }
+const monitorMonthDefault=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Campo_Grande',year:'numeric',month:'2-digit'}).format(new Date());
+const monitorHour=iso=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Campo_Grande',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(iso));
+const monitorOptions=(values,empty='Todos')=>'<option value="">'+esc(empty)+'</option>'+values.map(([k,n])=>'<option value="'+esc(k)+'">'+esc(n)+'</option>').join('');
+const monitorPct=(earned,possible)=>possible?nf(Math.max(0,earned)*100/possible,1)+'%':'Sem nota';
+function monitorTotals(records){
+ const execution=new Map(),inspection=new Map();
+ for(const r of records){
+  for(const [area,id,name] of [['limpa',r.cleanId,r.clean],['seca',r.dryId,r.dry]]){
+   const parts=r.answers.filter(a=>a.area===area);
+   const v=execution.get(id)||{name,earned:0,possible:0,checks:0};v.checks++;
+   v.earned+=parts.reduce((n,a)=>n+(a.value===1?1:a.double?-1:0),0);v.possible+=parts.length;execution.set(id,v);
+  }
+  const i=inspection.get(r.inspectorId)||{name:r.inspector,earned:0,possible:0,checks:0};
+  if(r.review){const fields=[r.review.timing,r.review.quality,r.review.followup].filter(x=>typeof x==='boolean');
+   i.possible+=fields.length;i.earned+=fields.filter(Boolean).length;i.checks++;}
+  inspection.set(r.inspectorId,i);
+ }
+ return {execution,inspection};
+}
+function vOperationalMonitor(){
+ return '<section class="card"><h2>Monitoramento Operacional</h2><p class="mut">Só entram checklists finalizados e recebidos. As notas de execução e de fiscalização são separadas.</p>'+
+ '<div class="bar"><label>Mês <input type="month" id="mo-month" value="'+monitorMonthDefault()+'"></label>'+
+ '<label>Turno <select id="mo-shift">'+monitorOptions([["A","A"],["B","B"],["C","C"]],"Todos os turnos")+'</select></label>'+
+ '<label>Gestor <select id="mo-leader"><option value="">Todos os gestores</option></select></label></div>'+
+ '<p id="mo-status" role="status"></p><div id="mo-content"></div></section>';
+}
+function aOperationalMonitor(){
+ const root=$('#mo-content'),month=$('#mo-month'),shift=$('#mo-shift'),leader=$('#mo-leader'),status=$('#mo-status');
+ let data, ticket=0;
+ const failure=()=>status.textContent='Não foi possível concluir. Confira a conexão e as permissões e tente novamente.';
+ const active=()=>root.isConnected&&AREA==='envase'&&M==='monitor-operacional'&&canOpenLeadership();
+ async function pull(){
+  if(!month.value||!active())return;
+  const token=++ticket;status.textContent='Carregando…';
+  const result=await supabaseClient.rpc('panel_monitor_month',{target_month:month.value+'-01'});
+  if(!active()||token!==ticket)return;
+  if(result.error){root.replaceChildren();failure();return;}
+  data=result.data;status.textContent='';
+  const choice=leader.value;
+  leader.innerHTML=monitorOptions([...new Set(data.checks.map(x=>x.leader||'Sem gestor cadastrado'))].sort().map(x=>[x,x]),'Todos os gestores');
+  leader.value=[...leader.options].some(x=>x.value===choice)?choice:'';
+  draw();
+ }
+ const summary=(title,items,unit)=>'<h3>'+title+'</h3><div class="table-wrap"><table><thead><tr><th>Nome</th><th>Nota</th><th>'+unit+'</th></tr></thead><tbody>'+
+ [...items.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(v=>'<tr><th scope="row">'+esc(v.name)+'</th><td>'+monitorPct(v.earned,v.possible)+'</td><td>'+v.checks+'</td></tr>').join('')+'</tbody></table></div>';
+ function draw(){
+  if(!data||!active())return;
+  const records=data.checks.filter(r=>(!shift.value||shift.value===r.shift)&&(!leader.value||leader.value===(r.leader||'Sem gestor cadastrado')));
+  const {execution,inspection}=monitorTotals(records);
+  const answerRow=a=>'<li>'+esc(a.label)+' · '+esc(monitorHour(a.at))+' · '+(a.value?'OK':'Não OK')+(a.note?' · '+esc(a.note):'')+(a.double?' · desconto dobrado':'')+'</li>';
+  const yn=(name,label,existing)=>'<label>'+label+'<br><select name="'+name+'" required><option value="">Selecione</option><option value="yes" '+(existing===true?'selected':'')+'>Atendido</option><option value="no" '+(existing===false?'selected':'')+'>Não atendido</option></select></label>';
+  const recordsHtml=records.map(r=>{
+   const deviations=r.answers.filter(a=>a.value===0);
+   return '<details class="card"><summary>'+esc(r.day.split('-').reverse().join('/')+' · Turno '+r.shift+' · '+r.inspector+(r.review?' · Revisado':' · Sem revisão'))+'</summary>'+
+    '<p>Área limpa: '+esc(r.clean)+'<br>Área seca: '+esc(r.dry)+'<br>Gestor: '+esc(r.leader||'Não cadastrado')+'</p>'+
+    '<details><summary>Fiscalizações e horários</summary><ul>'+r.answers.map(answerRow).join('')+'</ul></details>'+
+    '<form class="mo-review" data-check="'+r.id+'"><h4>Avaliação do Operador 2</h4><div class="bar">'+yn('timing','Prazo',r.review?.timing)+yn('quality','Qualidade do registro',r.review?.quality)+(deviations.length?yn('followup','Encaminhamento',r.review?.followup):'')+'</div>'+
+    (deviations.some(a=>a.area!=='utilidades')?'<fieldset><legend>Desvios cuja responsabilidade foi confirmada</legend><p class="mut">O desconto só dobra quando há treinamento anterior exatamente nesta atividade.</p>'+
+     deviations.filter(a=>a.area!=='utilidades').map(a=>'<label style="display:block"><input type="checkbox" name="confirmed" value="'+esc(a.activity)+'" '+(r.review?.confirmed?.includes(a.activity)?'checked':'')+'> '+esc(a.label)+'</label>').join('')+'</fieldset>':'')+
+    '<button class="b" type="submit">Salvar revisão</button></form></details>';
+  }).join('');
+  root.innerHTML=(records.length?summary('Execução · Operador 1 e ajudante responsáveis',execution,'Inspeções por área')+
+   summary('Fiscalização · Operador 2',inspection,'Checklists revisados')+'<h3>Checklists finalizados</h3>'+recordsHtml:'<p>Não há checklists finalizados para este filtro.</p>')+
+   '<details class="card"><summary>Registrar treinamento concluído</summary><form id="mo-training"><div class="bar">'+
+   '<label>Turno <select name="shift" required>'+monitorOptions([["A","A"],["B","B"],["C","C"]],"Selecione")+'</select></label>'+
+   '<label>Colaborador <select name="staff" required disabled><option value="">Selecione o turno</option></select></label>'+
+   '<label>Conclusão em Dourados <input type="datetime-local" name="done" required></label></div>'+
+   '<label>Atividade do checklist <select name="activity" required>'+monitorOptions(data.catalog.filter(a=>a.area!=='utilidades').map(a=>[a.id,a.label]),"Selecione")+'</select></label>'+
+   '<p><button class="b" type="submit" disabled>Salvar treinamento</button></p></form></details>';
+  for(const form of root.querySelectorAll('.mo-review'))form.onsubmit=async e=>{
+   e.preventDefault();const f=new FormData(form);
+   const b=form.querySelector('button');b.disabled=true;
+   const r=await supabaseClient.rpc('panel_monitor_review_check',{target_id:Number(form.dataset.check),on_time:f.get('timing')==='yes',
+    well_recorded:f.get('quality')==='yes',followed_up:f.has('followup')?f.get('followup')==='yes':null,confirmed:f.getAll('confirmed')});
+   if(r.error){b.disabled=false;failure();return;}await pull();
+  };
+  const form=root.querySelector('#mo-training'),fshift=form.elements.namedItem('shift'),staff=form.elements.namedItem('staff'),btn=form.querySelector('button');
+  fshift.onchange=async()=>{
+   const selected=fshift.value;staff.disabled=true;btn.disabled=true;staff.innerHTML='<option value="">Carregando…</option>';
+   if(!selected){staff.innerHTML='<option value="">Selecione o turno</option>';return;}
+   const r=await supabaseClient.rpc('panel_monitor_roster',{target_shift:selected});
+   if(fshift.value!==selected||!form.isConnected)return;
+   if(r.error){failure();return;}
+   staff.innerHTML=monitorOptions((r.data||[]).map(x=>[x.staff_id,x.staff_name]),'Selecione o colaborador');staff.disabled=false;btn.disabled=false;
+  };
+  form.onsubmit=async e=>{
+   e.preventDefault();if(!staff.value)return;btn.disabled=true;const f=new FormData(form);
+   const r=await supabaseClient.rpc('panel_monitor_train',{target_staff:f.get('staff'),target_activity:f.get('activity'),done_at:f.get('done')+':00-04:00'});
+   if(r.error){btn.disabled=false;failure();return;}await pull();if(active())status.textContent='Treinamento registrado.';
+  };
+ }
+ month.onchange=pull;shift.onchange=draw;leader.onchange=draw;void pull();
+}
+function bindOperationalChecklistBridge(){
+ window.addEventListener('message',async event=>{
+  if(event.origin!==location.origin||event.source!==checklistFrame.contentWindow||!checklistPage.open||
+   AREA!=='envase'||!canOpenSector('envase')||!event.data||event.data.kind!=='coamo:monitor-request')return;
+  const req=event.data,source=event.source;
+  if(typeof req.id!=='string'||req.id.length>48)return;
+  let result;
+  try{
+   if(req.op==='roster'&&['A','B','C'].includes(req.shift)){
+    const permitted=await supabaseClient.rpc('panel_monitor_inspector',{target_shift:req.shift});
+    if(permitted.error)result={error:true};
+    else if(permitted.data!==true)result={data:{eligible:false,people:[]}};
+    else{
+     const roster=await supabaseClient.rpc('panel_monitor_roster',{target_shift:req.shift});
+     result=roster.error?{error:true}:{data:{eligible:true,people:roster.data||[]}};
+    }
+   }else if(req.op==='submit'&&req.body&&Array.isArray(req.body.answers)&&req.body.answers.length<250)result=await supabaseClient.rpc('panel_monitor_submit',req.body);
+   else return;
+  }catch{result={error:true};}
+  if(checklistPage.open&&source===checklistFrame.contentWindow&&AREA==='envase'&&canOpenSector('envase'))
+   source.postMessage({kind:'coamo:monitor-result',id:req.id,data:result.error?null:result.data,failed:!!result.error},location.origin);
+ });
+}
+
 const checklistPage=$('#checklist-page');
 const checklistFrame=$('#checklist-frame');
+bindOperationalChecklistBridge();
 function openChecklist(){
  if(AREA!=='envase'||!canOpenSector('envase')||checklistPage.open)return;
  if($('#nav-toggle').getClientRects().length)setModuleMenu(false,$('#nav').contains(document.activeElement));
- checklistFrame.src='./checklist-envase.html?v=a0cedd91860e';
+ checklistFrame.src='./checklist-envase.html?v=monitor-20261220&monitor=1';
  checklistPage.showModal();
 }
 $('#checklist-back').addEventListener('click',()=>checklistPage.close());
 checklistPage.addEventListener('close',()=>checklistFrame.removeAttribute('src'));
 window.addEventListener('coamo:access-cleared',()=>checklistPage.close());
-function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFields.clear();if((['cfg','custos-gestao'].includes(M)&&!isManagement())||(M==='gestao'&&!canOpenLeadership()))M='visao';
+function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFields.clear();if((['cfg','custos-gestao'].includes(M)&&!isManagement())||(M==='gestao'&&!canOpenLeadership())||(M==='monitor-operacional'&&(!canOpenLeadership()||AREA!=='envase')))M='visao';
  $('#dashboard').classList.toggle('management-view',['gestao','custos-gestao'].includes(M));
  $('#shift-picker').hidden=!isShiftView();
  $('#shift-selection').value=selectedShift;
@@ -4612,9 +4730,9 @@ function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFiel
  animatedView=view;
  syncOverviewPeriod();
  bar();
- clearCharts();S=calc();const TT={'custos-gestao':'Gestão de custos · '+AREAS[AREA].name,gestao:'Gestão de pessoas · '+AREAS[AREA].name,escala:'Escala e planejamento',visao:'Visão geral da operação',prod:'Produção e turnos',turnos:'Desempenho do Turno '+['A','B','C'][selectedShift-1],ins:'Consumo e perdas',fal:'Paradas e falhas',ord:AREA==='refinaria'?'Meta de produção':'Ordem de produção',rel:'Relatório',proj:'Projeção de fechamento do mês',qual:'Qualidade dos dados',custos:'Análise de custos',imp:'Dados e importação',cfg:'Configurações'};
+ clearCharts();S=calc();const TT={'monitor-operacional':'Monitoramento Operacional','custos-gestao':'Gestão de custos · '+AREAS[AREA].name,gestao:'Gestão de pessoas · '+AREAS[AREA].name,escala:'Escala e planejamento',visao:'Visão geral da operação',prod:'Produção e turnos',turnos:'Desempenho do Turno '+['A','B','C'][selectedShift-1],ins:'Consumo e perdas',fal:'Paradas e falhas',ord:AREA==='refinaria'?'Meta de produção':'Ordem de produção',rel:'Relatório',proj:'Projeção de fechamento do mês',qual:'Qualidade dos dados',custos:'Análise de custos',imp:'Dados e importação',cfg:'Configurações'};
 const sectorMenu=AREA==='refinaria'?MENU.map(([group,items])=>[group,items
- .filter(([key])=>key!=='checklist')
+ .filter(([key])=>!['checklist','monitor-operacional'].includes(key))
  .map(([key,label])=>[key,key==='ord'?'Meta de produção':label])]):MENU;
 $('#nav').innerHTML=sectorMenu.filter(([group])=>group!=='Gestão'||canOpenLeadership()).map(([group,items])=>`<div class="nav-group"><div class="navlabel">${group}</div>
 ${items.filter(([key])=>!['cfg','custos-gestao'].includes(key)||isManagement()).map(([key,label])=>`<button type="button" data-m="${key}" ${key===M?'class="on" aria-current="page"':''}><span class="ico" aria-hidden="true">${menuIcons[key]||menuIcons.ord}</span>${label}</button>`).join('')}</div>`).join('');
@@ -4636,7 +4754,7 @@ document.querySelectorAll('#nav button').forEach(button=>button.onclick=()=>{
  scrollTo(0,0);
  $('#pt').focus({preventScroll:true});
 });
-let V={gestao:[vPlanning,aPlanning],escala:[vPlanning,aPlanning],visao:[vVisao,aVisao],prod:[vProd,aProd],turnos:[()=>vTurno(selectedShift),()=>aTurno(selectedShift)],ins:[vIns,aIns],fal:[vFal,aFal],ord:[vOrd,aOrd],rel:[vRel,aRel],proj:[vProj,aProj],qual:[()=>vQual(true),aQual],imp:[vImp,aImp],custos:[vCustos,aCustos],'custos-gestao':[vCostManagement,aCostManagement],cfg:[vSettings,aSettings]}[M];
+let V={'monitor-operacional':[vOperationalMonitor,aOperationalMonitor],gestao:[vPlanning,aPlanning],escala:[vPlanning,aPlanning],visao:[vVisao,aVisao],prod:[vProd,aProd],turnos:[()=>vTurno(selectedShift),()=>aTurno(selectedShift)],ins:[vIns,aIns],fal:[vFal,aFal],ord:[vOrd,aOrd],rel:[vRel,aRel],proj:[vProj,aProj],qual:[()=>vQual(true),aQual],imp:[vImp,aImp],custos:[vCustos,aCustos],'custos-gestao':[vCostManagement,aCostManagement],cfg:[vSettings,aSettings]}[M];
 if(AREA==='refinaria'){
  const productionViews={
   visao:[()=>refScreen('visao'),()=>drawRefScreen('visao')],
@@ -4647,7 +4765,7 @@ if(AREA==='refinaria'){
  };
  V=productionViews[M]||V;
 }
-document.body.classList.toggle('rpt',M==='rel'&&REPON);$('#bar').hidden=hasMonthlyOverview()||['custos','custos-gestao','escala'].includes(M);if(M==='rel'&&REPON)pgStyle();else document.getElementById('pgs')?.remove();$('#v').innerHTML=V[0]();
+document.body.classList.toggle('rpt',M==='rel'&&REPON);$('#bar').hidden=hasMonthlyOverview()||['custos','custos-gestao','escala','monitor-operacional'].includes(M);if(M==='rel'&&REPON)pgStyle();else document.getElementById('pgs')?.remove();$('#v').innerHTML=V[0]();
  $('#dashboard').classList.toggle('panel-view-motion',!quiet);
  suppressChartMotion=quiet;
  try{V[1]()}finally{suppressChartMotion=false}
