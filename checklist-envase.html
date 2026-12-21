@@ -401,6 +401,7 @@ function audit(record=data, shift=turno) {
     }
   }
   for (const def of quantities(shift)) {
+    if(hourException(record,def.hour))continue;
     const state = measure(def,record);
     const task = {stage:def.hour === undefined ? "s" : "h", hour:def.hour, key:def.key, label:`${def.hour === undefined ? "" : slot(def.hour)+" · "}${def.label}`};
     if (state === "pending") result.pending.push(task);
@@ -411,10 +412,12 @@ function audit(record=data, shift=turno) {
     }
   }
   for (const hour of hours(shift)) result.hours[hour] = hourly(hour).map(def => measure(def,record));
-  result.hoursDone = Object.values(result.hours).filter(states => states.every(state => state === "good" || state === "low")).length;
-  result.totalItems = result.checkTotals.e + result.checkTotals.s + quantities(shift).length;
+  result.hoursExpected=hours(shift).filter(h=>!hourException(record,h)).length;
+  result.hoursDone = Object.entries(result.hours).filter(([h])=>!hourException(record,h)).map(([,v])=>v).filter(states => states.every(state => state === "good" || state === "low")).length;
+  result.totalItems = result.checkTotals.e + result.checkTotals.s + quantities(shift).filter(q=>!hourException(record,q.hour)).length;
   result.percent = Math.floor(result.answered / result.totalItems * 100);
   for(const h of hours(shift))for(const [id,label] of HOURLY_INSPECTION){
+    if(hourException(record,h))continue;
     const k=hourAuditKey(h,id),a=record.hourOps?.[k];
     if(a?.v===0&&!filled(a.j))result.reasons.push({stage:"h",hour:h,key:k,label:slot(h)+" · "+label});
   }
@@ -440,7 +443,7 @@ const head = (title, description) => `<header class="page-head"><div><div class=
 function metrics(info) {
   const cards = [
     ["list-check","","Itens respondidos",info.answered,`/ ${info.totalItems}`],
-    ["clock-hour-4","lilac","Horas conferidas",info.hoursDone,"/ 8"],
+    ["clock-hour-4","lilac","Horas conferidas",info.hoursDone,"/ "+info.hoursExpected],
     ["alert-triangle","amber","Desvios registrados",info.deviations,""],
     ["report",info.reasons.length ? "amber" : "green","Falta justificar",info.reasons.length,""]
   ];
@@ -714,13 +717,14 @@ function deviationOwner(row,answer){
 }
 function checkRow(row) {
   const answer = data.c[row.k] || {};
+  const locked=Boolean(data.closed)||receivedStage(row.k[0])||!sharedReady();
   return `<div class="check-row" data-row="${esc(row.k)}">
       <div class="question">${esc(row.txt)}${inspectionMark(answer.inspectedAt)}</div>
       <div class="choices" role="group" aria-label="${esc(row.grp+": "+row.txt)}">
-        ${button(icon("check")+" OK",`data-answer="${esc(row.k)}" data-value="1" aria-pressed="${answer.v===1}" ${data.closed?"disabled":""}`)}
-        ${button(icon("x")+" Não OK",`data-answer="${esc(row.k)}" data-value="0" aria-pressed="${answer.v===0}" ${data.closed?"disabled":""}`)}
+        ${button(icon("check")+" OK",`data-answer="${esc(row.k)}" data-value="1" aria-pressed="${answer.v===1}" ${locked?"disabled":""}`)}
+        ${button(icon("x")+" Não OK",`data-answer="${esc(row.k)}" data-value="0" aria-pressed="${answer.v===0}" ${locked?"disabled":""}`)}
       </div>
-      ${answer.v===0 ? note(row.k, answer.j, "reason")+deviationOwner(row,answer) : ""}
+      ${answer.v===0 ? note(row.k, answer.j, "reason",false,locked)+deviationOwner(row,answer) : ""}
     </div>`;
 }
 
@@ -806,6 +810,100 @@ function hourlyInspectionRecords(record=data,shift=turno){
 }
 
 const stageSending=new Set();
+const progressRequests=new Map(),progressStatus=new Map();
+const hourException=(record,h)=>record?.hourExceptions?.[h]||null;
+const sharedReady=()=>!viaPortal||progressStatus.get(cutoffId())==="ok";
+const stageReceipt=(stage,h,record=data)=>record?.stageSent?.[stageLocalKey(stage,h)];
+function receivedStage(stage,h,record=data){return Boolean(viaPortal&&stageReceipt(stage,h,record)?.id);}
+function sharedBadge(receipt){
+ return '<span class="shift-hours" style="font-weight:650">Finalizado'+(receipt.by?' · '+esc(receipt.by):'')+' · '+esc(stamp(receipt.at))+'</span>';
+}
+function applySharedRows(rec,s){
+ for(const x of s.rows||[]){
+  if(!x||typeof x.key!=="string")continue;
+  if(x.value!=null){
+   rec.n[x.key]=String(x.value);
+   if(x.note)rec.n[x.key+"j"]=x.note;else delete rec.n[x.key+"j"];
+   (rec.inspectionTimes??={})[x.key]=x.at;
+  }else{
+   const collection=s.stage==="h"?(rec.hourOps??={}):rec.c;
+   const old=collection[x.key];const v=x.status==="OK"?1:0,j=x.note||"";
+   const next={v,j,inspectedAt:x.at};
+   if(s.stage!=="h"&&old?.v===v&&(old?.j||"")===j&&old?.responsible)next.responsible=old.responsible;
+   collection[x.key]=next;
+  }
+ }
+}
+function drawProgressStatus(){
+ const x=$("#shared-progress-status");
+ if(!x)return;
+ const s=progressStatus.get(cutoffId());
+ x.textContent=s==="ok"?"Horários conferidos com o Portal.":s==="failed"?"Não consegui consultar os horários enviados. Seu rascunho continua neste aparelho. Atualize antes de preencher.":"Conferindo as etapas enviadas por outros operadores…";
+}
+async function loadSharedProgress(){
+ if(!viaPortal)return;
+ const d=date,t=turno,id=cutoffId(),ticket=Symbol(id);
+ progressRequests.set(id,ticket);
+ const r=await monitorCall("shift-progress",{day:d,shift:t});
+ if(progressRequests.get(id)!==ticket||cutoffId()!==id)return;
+ const p=r.failed?null:r.data;
+ if(!p||!Array.isArray(p.stages)){
+  if(progressStatus.get(id)!=="ok")progressStatus.set(id,"failed");
+  drawProgressStatus();return;
+ }
+ const first=progressStatus.get(id)!=="ok";
+ try{
+  let rec=read(d,t)||fresh();
+  if(rec.resetEpoch&&(!p.dayEpoch||Date.parse(rec.resetEpoch)>Date.parse(p.dayEpoch)))return;
+  if(p.dayEpoch&&(rec.resetEpoch||null)!==p.dayEpoch){
+   archiveBeforeReset(d,t,p.dayEpoch);
+   rec={...fresh(),resetEpoch:p.dayEpoch};
+   localStorage.setItem(storeKey(d,t),JSON.stringify(rec));
+  }
+  for(const [h,epoch] of Object.entries(p.hourEpochs||{}))if(hours(t).includes(Number(h))&&epoch){
+   if(hourCorrection(rec,Number(h))?.epoch!==epoch){
+    applyHourReset(d,t,Number(h),p.dayEpoch,epoch);
+    rec=read(d,t)||rec;
+   }
+  }
+  const before=JSON.stringify(rec);
+  if(Object.keys(p.exceptions||{}).length||rec.hourExceptions)rec.hourExceptions=p.exceptions||{};
+  for(const s of p.stages){
+   if(!s.id||!s.at||!["e","h","s"].includes(s.stage)||s.stage==="h"&&!hours(t).includes(s.slot))continue;
+   const sent=stageReceipt(s.stage,s.slot,rec),k=stageLocalKey(s.stage,s.slot);
+   if(sent?.id!==s.id){
+    const local=stageSnapshot(rec,s.stage,s.slot).filter(Boolean);
+    if(local.length)localStorage.setItem("chk1-shared-backup:"+id+":"+k+":"+s.id,JSON.stringify({day:d,shift:t,stage:s.stage,slot:s.slot,items:local}));
+    applySharedRows(rec,s);
+   }else applySharedRows(rec,s);
+   (rec.stageSent??={})[k]={id:s.id,at:s.at,by:s.by||null};
+   if(s.stage==="h"&&hourCorrection(rec,s.slot)?.open)rec.hourCorrections[s.slot].open=false;
+  }
+  if(p.final?.id){
+   rec.closed=rec.closed||p.final.at;
+   rec.monitorReceipt=p.final.id;
+   rec.monitorPending=false;
+  }
+  const updated=before!==JSON.stringify(rec)||JSON.stringify(data)!==JSON.stringify(rec);
+  if(updated){
+   localStorage.setItem(storeKey(d,t),JSON.stringify(rec));
+   data=rec;saved=true;
+  }
+  progressStatus.set(id,"ok");
+  if(first&&page==="h"&&(receivedStage("h",hourSelected)||hourException(data,hourSelected))){
+   hourSelected=hours().find(h=>!receivedStage("h",h)&&!hourException(data,h))??hourSelected;
+  }
+  if(first||updated)render();else drawProgressStatus();
+ }catch{
+  progressStatus.set(id,"failed");drawProgressStatus();
+  notify("Não foi possível sincronizar os horários. Seus dados locais foram preservados.");
+ }
+}
+function refreshSharedSoon(){
+ if(!viaPortal)return;
+ void loadSharedProgress();
+}
+
 const stageLocalKey=(stage,h)=>stage+(stage==='h'?':'+h:'');
 function stageControl(stage,h){
  if(!viaPortal)return '';
@@ -818,8 +916,9 @@ function stageControl(stage,h){
 function drawStageActions(){
  for(const block of document.querySelectorAll('[data-stage-control]')){
   const key=block.dataset.stageControl,button=block.querySelector('button'),status=block.querySelector('[data-stage-state]'),old=data.stageSent?.[key];
-  button.hidden=!sendsToMonitor();button.disabled=stageSending.has(cutoffId()+':'+key);
-  status.textContent=old?.at?"Último envio ao Monitoramento: "+stamp(old.at):sendsToMonitor()?"Envie os dados desta etapa ao Monitoramento.":"Envio disponível para o Operador 2 vinculado ao turno.";
+  button.hidden=!sendsToMonitor()||Boolean(old?.id);button.disabled=!sharedReady()||stageSending.has(cutoffId()+':'+key);
+  if(old?.id)status.innerHTML=sharedBadge(old);
+  else status.textContent=!sharedReady()?"Confira a sincronização antes de preencher.":sendsToMonitor()?"Pendente de envio ao Monitoramento.":"Envio disponível para operadores autorizados neste turno.";
  }
 }
 function stageSnapshot(record,stage,h){
@@ -838,7 +937,7 @@ function stageSnapshot(record,stage,h){
  return list;
 }
 async function sendStage(stage,h){
- if(!sendsToMonitor()||!['e','h','s'].includes(stage)||stage==='h'&&!hours().includes(h))return;
+ if(!sharedReady()||receivedStage(stage,h)||!sendsToMonitor()||!['e','h','s'].includes(stage)||stage==='h'&&!hours().includes(h))return;
  const d=date,t=turno,key=stageLocalKey(stage,h),sendingKey=cutoffId()+':'+key,store=storeKey(d,t);
  if(stageSending.has(sendingKey))return;
  let record;
@@ -851,6 +950,10 @@ async function sendStage(stage,h){
  stageSending.add(sendingKey);drawStageActions();
  try{
   const r=await monitorCall(stage==='h'?'send-stage-hour-safe':'send-stage',{body:{target_day:d,target_shift:t,target_stage:stage,target_slot:stage==='h'?h:-1,reset_epoch:record.resetEpoch||null,items,...(stage==='h'?{target_hour_epoch:hourCorrection(record,h)?.epoch||null}:{})}});
+  if(["already_sent","turn_closed","not_applicable"].includes(r.data?.status)){
+   if(date===d&&turno===t){notify("Esta etapa ou o turno já foi finalizado no Portal.");void loadSharedProgress();}
+   return;
+  }
   if(r.failed||!r.data?.id||!r.data?.at){
    if(date===d&&turno===t){notify('O envio não foi confirmado. Os dados continuam neste aparelho; tente enviar novamente.');void loadResetState();if(stage==='h')void loadHourReset();}
    return;
@@ -860,7 +963,7 @@ async function sendStage(stage,h){
    if(stage==='h'&&hourCorrection(latest,h)?.open&&JSON.stringify(stageSnapshot(latest,stage,h))===JSON.stringify(items))latest.hourCorrections[h].open=false;
    (latest.stageSent??={})[key]=r.data;
    localStorage.setItem(store,JSON.stringify(latest));
-   if(date===d&&turno===t){data=latest;if(page==='h')render();notify('Relatório enviado ao Monitoramento Operacional.');}
+   if(date===d&&turno===t){data=latest;render();notify('Relatório enviado ao Monitoramento Operacional.');void loadSharedProgress();}
   }
  }catch{if(date===d&&turno===t)notify('Não foi possível confirmar o recibo neste aparelho. Tente enviar novamente.');}
  finally{stageSending.delete(sendingKey);drawStageActions();}
@@ -870,7 +973,7 @@ const hourResetStates=new Map(), hourResetRequests=new Map(), hourArchivePrefix=
 const hourResetKey=(d,t,h)=>d+':'+t+':'+h;
 const viewHourKey=()=>hourResetKey(date,turno,hourSelected);
 function hourCorrection(record,h){return record.hourCorrections?.[h]||null;}
-function lockedHour(record,h){return Boolean(record.closed)&&!(Number.isInteger(h)&&hourCorrection(record,h)?.open);}
+function lockedHour(record,h){return !sharedReady()||Boolean(hourException(record,h))||receivedStage(Number.isInteger(h)?"h":"s",h,record)||(Boolean(record.closed)&&!(Number.isInteger(h)&&hourCorrection(record,h)?.open));}
 function applyHourReset(d,t,h,dayEpoch,hourEpoch){
  const previous=read(d,t);
  if(previous&&(previous.resetEpoch||null)!==(dayEpoch||null))return false;
@@ -947,6 +1050,7 @@ hourResetForm.onsubmit=async e=>{
   if(previous&&(previous.resetEpoch||null)!==(r.data.dayEpoch||null)&&viewHourKey()===hourResetKey(i.day,i.shift,i.slot))await loadResetState();
   applyHourReset(i.day,i.shift,i.slot,r.data.dayEpoch,r.data.hourEpoch);
   notify('Só este horário foi anulado. Já pode preencher novamente.');
+  void loadSharedProgress();
  }catch{notify('Anulação confirmada no Portal. Não foi possível arquivar o horário neste aparelho; os dados locais foram preservados.');}
  void loadHourReset();
 };
@@ -967,7 +1071,9 @@ function hourArchives(){
 }
 
 function hourlyContent(info) {
-  const selector = hours().map(hour => `<button type="button" class="btn hour" data-slot="${hour}" aria-pressed="${hourSelected===hour}">${pad(hour)}h <small></small></button>`).join("");
+  const selector = hours().map(hour => `<button type="button" class="btn hour" data-slot="${hour}" aria-pressed="${hourSelected===hour}">${pad(hour)}h <small>${receivedStage('h',hour)?'Finalizado':'Pendente'}</small></button>`).join("");
+  if(hourException(data,hourSelected))return `<div class="hours" role="group" aria-label="Horários do turno">${selector}</div>`+
+    notice("Não se aplica: "+esc(hourException(data,hourSelected)));
   return `<div class="hours" role="group" aria-label="Horários do turno">${selector}</div>
     <section class="panel"><div class="section-head"><div><h2>${slot(hourSelected)}</h2><p>Quantidades de produção. Valores abaixo da meta exigem justificativa.</p></div></div>
     <div id="hour-reset-action" class="action-row"></div>
@@ -1054,7 +1160,7 @@ function render() {
     lead = head("Entrada","Confira o estado dos setores, equipamentos e insumos ao assumir o turno.");
     content = entry("e")+stageControl("e",-1)+`<div class="action-row end">${button("Ir para hora a hora "+icon("arrow-right"),'data-page="h"',"primary")}</div>`;
   } else if (page === "h") {
-    lead = head("Hora a hora","Selecione um horário para registrar as quantidades de cada insumo.");
+    lead = head("Hora a hora","Preencha só os horários pendentes. Os finalizados ficam disponíveis para consulta.");
     content = hourlyContent(info);
   } else if (page === "s") {
     lead = head("Saída","Registre o consumo e confira como a linha será entregue ao próximo turno.");
@@ -1073,7 +1179,7 @@ function render() {
   }
   if (page !== "history") {
     const locked = data.closed && page !== "r" ? notice(page==="h"&&hourCorrection(data,hourSelected)?.open?"Turno finalizado. Somente este horário está aberto para correção.":"Turno finalizado. Use o resumo para consultar ou exportar o registro.","good") : "";
-    target.innerHTML = lead+locked+`<div class="workspace"><div class="work-main">${content}</div>${aside(info)}</div>`;
+    target.innerHTML = lead+locked+(viaPortal?'<div class="action-row"><p id="shared-progress-status" class="shift-hours" role="status"></p>'+button("Atualizar horários","data-refresh-shared")+'</div>':'')+`<div class="workspace"><div class="work-main">${content}</div>${aside(info)}</div>`;
   }
   $("#breadcrumb").textContent = pages[page];
   document.querySelectorAll(".sidebar [data-page]").forEach(element=>{
@@ -1084,6 +1190,7 @@ function render() {
   drawResetControl();
   drawStageActions();
   drawHourReset();
+  drawProgressStatus();
 }
 
 function updateSave() {
@@ -1099,6 +1206,10 @@ function updateSave() {
 function refresh(info=audit()) {
   updateSave();
   const hourCount=$('[data-hour-audit-count]');
+  for(const b of document.querySelectorAll('.hour[data-slot]')){
+   const h=Number(b.dataset.slot),label=receivedStage('h',h)?'Finalizado':'Pendente';
+   b.setAttribute('aria-label',slot(h)+' · '+label);
+  }
   if(hourCount)hourCount.textContent=hourAuditCount(hourSelected)+"/"+HOURLY_INSPECTION.length;
   for (const step of ["e","h","s"]) {
     const value = stepCount(step,info);
@@ -1117,13 +1228,21 @@ function refresh(info=audit()) {
   });
   document.querySelectorAll(".hour").forEach(element=>{
     const h=Number(element.dataset.slot);
+    const exempt=hourException(data,h),received=receivedStage('h',h);
+    if(exempt||received){
+     const label=exempt?"Não se aplica":"Finalizado";
+     element.dataset.status=exempt?"partial":"good";
+     element.firstElementChild.textContent=label;
+     element.setAttribute("aria-label",slot(h)+" · "+label);
+     return;
+    }
     const audited=hourAuditCount(h);
     const states = info.hours[element.dataset.slot];
     const count = states.filter(state=>state!=="pending").length;
     const warn = states.includes("missing");
     const status = count===0 ? "pending" : warn ? "warn" : count<4 ? "partial" : "good";
     element.dataset.status = status;
-    const label = {pending:"Aberto",partial:`${count}/4`,warn:"Justificar",good:"Conferido"}[status];
+    const label = {pending:"Pendente",partial:`${count}/4`,warn:"Justificar",good:"Conferido"}[status];
     const routine=(!data.closed||Object.keys(data.hourOps||{}).length)?" · "+audited+"/7 rotina":"";
     element.firstElementChild.textContent = label+routine;
     element.setAttribute("aria-label",slot(h)+" · "+label+routine);
@@ -1159,7 +1278,9 @@ function records() {
       rows.push([pages[stage],"",row.sec,row.grp,row.txt,"","",answer?.v===1?"OK":answer?.v===0?"Não OK":"Pendente",answer?.v===0?answer.j || "": ""]);
     }
   }
+  for(const h of hours())if(hourException(data,h))rows.push(['Hora a hora',slot(h),'','','Produção','','','Não se aplica',hourException(data,h)]);
   for (const def of quantities()) {
+    if(hourException(data,def.hour))continue;
     const state = measure(def);
     rows.push([def.hour===undefined?"Consumo do turno":"Hora a hora",def.hour===undefined?"":slot(def.hour),def.equipment || "","",def.label,def.target,state==="pending"?"":data.n[def.key],{pending:"Pendente",good:"Meta atingida",low:"Abaixo da meta",missing:"Abaixo da meta"}[state],state==="low"||state==="missing"?data.n[def.key+"j"] || "":""]);
   }
@@ -1171,13 +1292,13 @@ function report(compact=true) {
   const info = audit();
   const result = [`CHECKLIST DE TURNO · ${recordId()}`,`${formatDate(date)} · Turno ${turno} (${shiftLabels[turno]})`,`Responsável: ${data.owner.trim() || "Pendente"}`,
     data.closed ? `Finalizado em ${stamp(data.closed)}` : "Rascunho", "",
-    `Respostas: ${info.answered}/${info.totalItems} · Horas conferidas: ${info.hoursDone}/8 · Desvios: ${info.deviations} · Sem justificativa: ${info.reasons.length}`];
+    `Respostas: ${info.answered}/${info.totalItems} · Horas conferidas: ${info.hoursDone}/${info.hoursExpected} · Desvios: ${info.deviations} · Sem justificativa: ${info.reasons.length}`];
   for (const row of records()) {
     const [stage,time,sector,equipment,label,goal,actual,status,reason] = row;
-    if (compact && status!=="Não OK" && status!=="Abaixo da meta") continue;
+    if (compact && status!=="Não OK" && status!=="Abaixo da meta" && status!=="Não se aplica") continue;
     const noteNeeded = status==="Não OK" || status==="Abaixo da meta";
     result.push("",`[${stage}${time ? " · "+time : ""}] ${[sector,equipment,label].filter(Boolean).join(" / ")}`,
-      `${status}${goal!=="" ? ` · Quantidade ${actual===""?"—":actual} / Meta ${goal}` : ""}${noteNeeded ? " · "+(reason.trim()||"Sem justificativa") : ""}`);
+      `${status}${goal!=="" ? ` · Quantidade ${actual===""?"—":actual} / Meta ${goal}` : ""}${noteNeeded || status==="Não se aplica" ? " · "+(reason.trim()||"Sem justificativa") : ""}`);
   }
   return result.join("\n");
 }
@@ -1224,6 +1345,7 @@ function jump(dataset) {
 }
 
 function requestClose() {
+  if(!sharedReady()){notify('Atualize os horários antes de finalizar.');return;}
   const info = audit();
   if (!data.owner.trim()) {
     $("#shift-owner").setAttribute("aria-invalid","true");
@@ -1253,7 +1375,7 @@ $("#close-dialog").addEventListener("close", event=>{
   let blocked=false;
   const committed = change(record=>{
     const info = audit(record);
-    if (!record.owner.trim() || info.pending.length || info.reasons.length || (sendsToMonitor()&&(!readyForMonitor(record)||missingAttribution(record)))) {
+    if (!sharedReady() || !record.owner.trim() || info.pending.length || info.reasons.length || (sendsToMonitor()&&(!readyForMonitor(record)||missingAttribution(record)))) {
       data = record;
       blocked = true;
       return false;
@@ -1273,7 +1395,8 @@ document.addEventListener("click", async event=>{
   const control = event.target.closest("button");
   if (!control) return;
   const dataset = control.dataset;
-  if (dataset.annulHour!==undefined)openHourReset();
+  if (dataset.refreshShared!==undefined)void loadSharedProgress();
+  else if (dataset.annulHour!==undefined)openHourReset();
   else if (dataset.resetChecklist!==undefined)openResetDialog();
   else if (dataset.sendStage)void sendStage(dataset.sendStage,Number(dataset.sendHour));
   else if (dataset.rosterRetry!==undefined)void loadRoster();
@@ -1297,6 +1420,7 @@ document.addEventListener("click", async event=>{
     refresh();
   } else if (dataset.answer) {
     const rowKey = dataset.answer;
+    if(!sharedReady()||receivedStage(rowKey[0]))return;
     const stage = page==="s"?"s":"e";
     expanded.add(stage+"|"+control.closest("details").dataset.sectorDetails);
     const value = Number(dataset.value);
@@ -1326,7 +1450,7 @@ document.addEventListener("click", async event=>{
     [date,turno] = dataset.record.split(":");
     load();
     navigate("r");
-    void loadRoster();void loadResetState();
+    void loadRoster();void loadResetState();void loadSharedProgress();
   } else if (dataset.close !== undefined) requestClose();
   else if (dataset.export !== undefined) exportCSV();
   else if (dataset.print !== undefined) {
@@ -1374,6 +1498,7 @@ document.addEventListener("change",event=>{
     void loadRoster();
     void loadResetState();
     void loadHourReset();
+    void loadSharedProgress();
     void sendFinalized();
     $("#"+fieldId).focus({preventScroll:true});
   } else if (field.dataset.areaResponsible) {
@@ -1469,7 +1594,10 @@ load();
 render();
 void loadRoster();
 void loadResetState();
+void loadSharedProgress();
 void sendFinalized();
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshSharedSoon();});
+setInterval(()=>{if(document.visibilityState==="visible")refreshSharedSoon();},20000);
 </script>
 </body>
 </html>
