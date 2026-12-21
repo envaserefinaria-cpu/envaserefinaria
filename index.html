@@ -4595,6 +4595,7 @@ const monitorTeam=(record,area)=>{
 function monitorTotals(records){
  const execution=new Map(),inspection=new Map();
  for(const r of records){
+  if(r.voidedAt)continue;
   for(const area of ['limpa','seca']){
    const team=monitorTeam(r,area);
    const separate=Array.isArray(area==='limpa'?r.cleanTeam:r.dryTeam);
@@ -4652,7 +4653,9 @@ function aOperationalMonitor(){
  [...items.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(v=>'<tr><th scope="row">'+esc(v.name)+'</th><td>'+monitorPct(v.earned,v.possible)+'</td>'+(denominator?'<td>'+v.possible+'</td>':'')+'<td>'+v.checks+'</td></tr>').join('')+'</tbody></table></div>';
  function draw(){
   if(!data||!active()||tab!=='notas')return;
-  const records=data.checks.filter(r=>(!shift.value||shift.value===r.shift)&&(!leader.value||leader.value===(r.leader||'Sem gestor cadastrado')));
+  const visible=data.checks.filter(r=>(!shift.value||shift.value===r.shift)&&(!leader.value||leader.value===(r.leader||'Sem gestor cadastrado')));
+  const records=visible.filter(r=>!r.voidedAt);
+  const annulled=visible.filter(r=>r.voidedAt);
   const {execution,inspection}=monitorTotals(records);
   const answerRow=(a,r)=>'<li>'+esc(a.label)+' · '+esc(monitorHour(a.at))+' · '+(a.value?'OK':'Não OK')+(a.note?' · '+esc(a.note):'')+(a.value===0&&a.area!=='utilidades'&&Array.isArray(r.cleanTeam)?' · Responsável: '+esc(a.responsibleName||'A identificar (sem desconto)'):'')+(a.double?' · desconto dobrado':'')+'</li>';
   const yn=(name,label,existing)=>'<label>'+label+'<br><select name="'+name+'" required><option value="">Selecione</option><option value="yes" '+(existing===true?'selected':'')+'>Atendido</option><option value="no" '+(existing===false?'selected':'')+'>Não atendido</option></select></label>';
@@ -4670,6 +4673,10 @@ function aOperationalMonitor(){
   root.innerHTML=(records.length?summary('Execução · Colaboradores por área',execution,'Inspeções por área',true)+
    '<p class="mut">Nos novos checklists, o item OK conta para a equipe da área. O item Não OK só entra na nota da pessoa identificada. Sem responsável identificado, não há desconto.</p>'+
    summary('Fiscalização · Operador 2',inspection,'Checklists revisados')+'<h3>Checklists finalizados</h3>'+recordsHtml:'<p>Não há checklists finalizados para este filtro.</p>');
+  if(annulled.length)root.insertAdjacentHTML('beforeend','<h3>Checklists anulados</h3>'+annulled.map(r=>
+   '<details class="card"><summary>'+esc(r.day.split('-').reverse().join('/')+' · Turno '+r.shift+' · Anulado')+'</summary>'+
+   '<p><strong>Motivo:</strong> '+esc(r.voidReason||'Não informado')+'<br><strong>Anulação:</strong> '+esc(monitorHour(r.voidedAt))+'<br><strong>Fiscalização:</strong> '+esc(r.inspector)+'</p>'+
+   '<p>Fora das notas de execução e fiscalização.</p><details><summary>Respostas originais</summary><ul>'+r.answers.map(a=>answerRow(a,r)).join('')+'</ul></details></details>').join(''));
   for(const form of root.querySelectorAll('.mo-review'))form.onsubmit=async e=>{
    e.preventDefault();const f=new FormData(form);
    const b=form.querySelector('button');b.disabled=true;
@@ -4751,7 +4758,12 @@ function bindOperationalChecklistBridge(){
      const roster=await supabaseClient.rpc('panel_monitor_roster',{target_shift:req.shift});
      result=roster.error?{error:true}:{data:{eligible:permitted.data===true,people:roster.data||[]}};
     }
-   }else if(['submit','submit-team'].includes(req.op)&&req.body&&Array.isArray(req.body.answers)&&req.body.answers.length<250)result=await supabaseClient.rpc(req.op==='submit-team'?'panel_monitor_submit_team':'panel_monitor_submit',req.body);
+   }else if(req.op==='reset-state'&&['A','B','C'].includes(req.shift)&&typeof req.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(req.day))
+    result=await supabaseClient.rpc('panel_monitor_reset_state',{target_day:req.day,target_shift:req.shift});
+   else if(req.op==='reset'&&req.body&&['A','B','C'].includes(req.body.target_shift)&&typeof req.body.pin==='string'&&req.body.pin.length<=12
+    &&typeof req.body.reason_text==='string'&&req.body.reason_text.length<=400)
+    result=await supabaseClient.rpc('panel_monitor_reset',req.body);
+   else if(['submit','submit-team'].includes(req.op)&&req.body&&Array.isArray(req.body.answers)&&req.body.answers.length<250)result=await supabaseClient.rpc(req.op==='submit-team'?'panel_monitor_submit_team':'panel_monitor_submit',req.body);
    else return;
   }catch{result={error:true};}
   if(checklistPage.open&&source===checklistFrame.contentWindow&&AREA==='envase'&&canOpenSector('envase'))
@@ -4765,7 +4777,7 @@ bindOperationalChecklistBridge();
 function openChecklist(){
  if(AREA!=='envase'||!canOpenSector('envase')||checklistPage.open)return;
  if($('#nav-toggle').getClientRects().length)setModuleMenu(false,$('#nav').contains(document.activeElement));
- checklistFrame.src='./checklist-envase.html?v=monitor-20261220r3-hora&monitor=1';
+ checklistFrame.src='./checklist-envase.html?v=monitor-20261220r4-hora&monitor=1';
  checklistPage.showModal();
 }
 $('#checklist-back').addEventListener('click',()=>checklistPage.close());

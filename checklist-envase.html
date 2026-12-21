@@ -219,6 +219,17 @@ dialog p{margin-top:9px;color:var(--muted)}
 </div>
 <div class="toast" role="status" hidden></div>
 <section id="print"></section>
+<dialog id="check-reset-dialog" aria-labelledby="check-reset-title" style="width:min(420px,calc(100% - 24px));padding:1.2rem">
+ <form id="check-reset-form" autocomplete="off">
+  <h2 id="check-reset-title">Resetar dia / turno</h2>
+  <p><strong id="check-reset-target"></strong></p>
+  <p id="check-reset-effect"></p>
+  <label class="field">Motivo da anulação<textarea name="reason" required minlength="4" maxlength="400" rows="2" placeholder="Descreva o motivo"></textarea></label>
+  <label class="field">Código do reset<input type="password" name="pin" required inputmode="numeric" autocomplete="off" pattern="[0-9]{4,12}" maxlength="12"></label>
+  <p id="check-reset-status" role="status"></p>
+  <div class="action-row"><button class="btn" id="check-reset-cancel" type="button">Cancelar</button><button class="btn primary" type="submit">Anular este turno</button></div>
+ </form>
+</dialog>
 <dialog id="close-dialog" aria-labelledby="close-title">
   <form method="dialog">
     <h2 id="close-title">Finalizar este turno?</h2>
@@ -338,6 +349,7 @@ function change(mutate) {
   const draft = structuredClone(failed ? data : latest || data);
   if (mutate(draft) === false) return false;
   draft.updated = new Date().toISOString();
+  if(resetStateByKey.get(cutoffId())?.resetAt&&!draft.resetEpoch)draft.resetEpoch=resetStateByKey.get(cutoffId()).resetAt;
   try {
     localStorage.setItem(key(), JSON.stringify(draft));
     failed = false;
@@ -494,12 +506,13 @@ async function sendFinalized(){
    answers:monitoringChecks().map(x=>{
     const ans=doc.c[x.k];
     const out={activity:x.k,answer:ans?.v,note:ans?.v===0?(ans.j||""):null,inspected_at:ans?.inspectedAt||null};
+    if(doc.resetEpoch)out.reset_at=doc.resetEpoch;
     if(teamSubmission)out.responsible_id=ans?.v===0&&areaMembers(doc,monitoredAreas[x.sec]).some(p=>p.id===ans.responsible)?ans.responsible:null;
     return out;
    })};
   const result=await monitorCall(teamSubmission?"submit-team":"submit",{body});
   if(result.failed||result.data==null){
-   if(date===d&&turno===t)notify("Finalizado no aparelho. Envio pendente; use Reenviar ao Monitoramento no Resumo.");
+   if(date===d&&turno===t){notify("Finalizado no aparelho. Envio pendente; use Reenviar ao Monitoramento no Resumo.");void loadResetState();}
    return;
   }
   const latest=read(d,t);
@@ -511,6 +524,111 @@ async function sendFinalized(){
  }catch{
   if(date===d&&turno===t)notify("Envio não confirmado. Tente reenviar pelo Resumo.");
  }finally{monitorSending.delete(k);}
+}
+
+const resetStateByKey=new Map(),resetRequests=new Map();
+const cutoffId=()=>date+':'+turno;
+const resetArchivePrefix='chk1-annulled:';
+function archiveBeforeReset(d,t,resetAt,force=false){
+ const current=read(d,t);
+ if(!current||(!force&&current.resetEpoch===resetAt))return false;
+ const historyKey=resetArchivePrefix+d+':'+t+':'+resetAt;
+ // Preserve the complete snapshot before touching the active checklist.
+ localStorage.setItem(historyKey,JSON.stringify({day:d,shift:t,annulledAt:resetAt,record:current}));
+ localStorage.removeItem(storeKey(d,t));
+ return true;
+}
+function drawResetControl(){
+ const holder=$('#check-reset-controls');
+ if(!holder)return;
+ const state=resetStateByKey.get(cutoffId());
+ holder.innerHTML=state?.allowed?button('Resetar dia / turno','data-reset-checklist',''):'';
+}
+async function loadResetState(){
+ if(!viaPortal)return;
+ const d=date,t=turno,k=d+':'+t,id=Symbol(k);
+ resetRequests.set(k,id);
+ const r=await monitorCall('reset-state',{day:d,shift:t});
+ if(resetRequests.get(k)!==id)return;
+ const result=r.failed?null:r.data;
+ resetStateByKey.set(k,result);
+ if(k!==cutoffId())return;
+ if(result?.resetAt)try{
+  if(archiveBeforeReset(d,t,result.resetAt)){
+   load();render();notify('O turno foi resetado pela liderança. O registro anterior está no Histórico.');
+  }
+ }catch{notify('Não foi possível arquivar neste aparelho. O preenchimento local foi preservado.');}
+ drawResetControl();
+}
+const resetDialog=$('#check-reset-dialog'),resetForm=$('#check-reset-form'),resetStatus=$('#check-reset-status');
+let resetIntent=null,resetBusy=false;
+function openResetDialog(){
+ const state=resetStateByKey.get(cutoffId());
+ if(!state?.allowed||resetBusy)return;
+ resetIntent={day:date,shift:turno,state,id:crypto.randomUUID(),localSnapshot:localStorage.getItem(key())};
+ resetForm.reset();resetForm.querySelector('[type=submit]').disabled=false;resetStatus.textContent='';
+ $('#check-reset-target').textContent=formatDate(date)+' · Turno '+turno;
+ $('#check-reset-effect').textContent=state.activeId||data.closed?
+  'O registro atual será anulado e preservado no histórico. Se já foi enviado, sai das notas do Monitoramento.':
+  'O preenchimento atual será arquivado e o turno ficará pronto para começar de novo.';
+ resetDialog.showModal();
+}
+resetDialog.addEventListener('cancel',e=>{if(resetBusy)e.preventDefault();});
+resetDialog.addEventListener('close',()=>{resetForm.reset();resetIntent=null;});
+$('#check-reset-cancel').onclick=()=>{if(!resetBusy)resetDialog.close();};
+resetForm.onsubmit=async e=>{
+ e.preventDefault();
+ const i=resetIntent;
+ if(!i||resetBusy||cutoffId()!==i.day+':'+i.shift||!resetForm.reportValidity())return;
+ const f=new FormData(resetForm),fields=[...resetForm.elements];
+ resetBusy=true;fields.forEach(x=>x.disabled=true);resetStatus.textContent='Confirmando com o Portal…';
+ const r=await monitorCall('reset',{body:{target_day:i.day,target_shift:i.shift,pin:f.get('pin'),
+   reason_text:f.get('reason'),request_id:i.id,expected_check:i.state.activeId??null,expected_reset:i.state.resetAt??null}});
+ resetBusy=false;fields.forEach(x=>x.disabled=false);resetForm.elements.namedItem('pin').value='';
+ const status=r.data?.status;
+ if(r.failed||status!=='ok'||!r.data.resetAt){
+  resetStatus.textContent={bad_pin:'Código incorreto.',locked:'Muitas tentativas. Aguarde 15 minutos.',stale:'O turno mudou. Feche e confira antes de tentar novamente.',invalid:'Confira a data e informe o motivo.',unavailable:'O reset ainda não está disponível.'}[status]||'Não foi possível confirmar. Tente novamente sem fechar para verificar a mesma solicitação.';
+  if(status==='stale'){resetForm.querySelector('[type=submit]').disabled=true;void loadResetState();}
+  return;
+ }
+ resetDialog.close();
+ try{
+  archiveBeforeReset(i.day,i.shift,r.data.resetAt,Boolean(i.localSnapshot)&&localStorage.getItem(storeKey(i.day,i.shift))===i.localSnapshot);
+  if(cutoffId()===i.day+':'+i.shift){load();navigate('home');}
+  notify('Turno resetado. Registro anterior preservado no Histórico.');
+ }catch{
+  notify('Reset confirmado pela Gestão. Não foi possível arquivar o registro neste aparelho, por isso o preenchimento local foi preservado.');
+ }
+ void loadResetState();
+};
+function localAnnulled(){
+ const found=[];
+ try{
+  for(let n=0;n<localStorage.length;n++){
+   const k=localStorage.key(n);
+   if(!k?.startsWith(resetArchivePrefix))continue;
+   try{const item=JSON.parse(localStorage.getItem(k));if(item?.record&&item.day&&item.shift)found.push(item);}catch{}
+  }
+ }catch{}
+ const search=normalized(historyQuery.trim());
+ return found.filter(({day,shift,record})=>normalized(day+' '+formatDate(day)+' Turno '+shift+' '+(record.owner||'')).includes(search))
+  .sort((a,b)=>b.annulledAt.localeCompare(a.annulledAt));
+}
+function showLocalAnnulled(){
+ if(historyStatus&&historyStatus!=='annulled')return '';
+ const history=localAnnulled();
+ if(!history.length)return historyStatus==='annulled'?'<p>Nenhum checklist anulado neste aparelho.</p>':'';
+ return '<h3>Anulados neste aparelho</h3>'+history.map(({day,shift,annulledAt,record})=>{
+  const answers=monitoringChecks().filter(row=>hasAnswer(record.c?.[row.k])).map(row=>{
+   const ans=record.c[row.k], who=areaMembers(record,monitoredAreas[row.sec]).find(m=>m.id===ans.responsible)?.name;
+   return '<li>'+esc(row.sec+' · '+row.grp+' · '+row.txt)+' · '+(ans.v===1?'OK':'Não OK')+
+    (ans.j?' · '+esc(ans.j):'')+(who?' · '+esc(who):'')+'</li>';
+  }).join('');
+  const hourRows=hourlyInspectionRecords(record,shift).map(row=>'<li>'+esc(row[1]+' · '+row[4]+' · '+row[7]+(row[8]?' · '+row[8]:''))+'</li>').join('');
+  const qty=quantities(shift).filter(d=>isNumber(record.n?.[d.key])).map(d=>'<li>'+esc((d.hour===undefined?'':slot(d.hour)+' · ')+d.label+': '+record.n[d.key])+'</li>').join('');
+  return '<details class="panel"><summary>'+esc(formatDate(day)+' · Turno '+shift+' · Anulado')+'</summary><p>'+esc((record.owner||'Sem responsável')+' · Anulado em '+stamp(annulledAt))+'</p>'+
+   (answers?'<h4>Respostas</h4><ul>'+answers+'</ul>':'')+(hourRows?'<h4>Verificações hora a hora</h4><ul>'+hourRows+'</ul>':'')+(qty?'<h4>Quantidades</h4><ul>'+qty+'</ul>':'')+'</details>';
+ }).join('');
 }
 
 function areaPeople(){
@@ -541,6 +659,7 @@ function aside(info) {
         <label class="field">Responsável<input id="shift-owner" placeholder="Nome do responsável" maxlength="100" value="${esc(data.owner)}" ${data.closed?"disabled":""}></label>
       </div>
       <p class="shift-hours">${shiftLabels[turno]}${turno==="C"?" do dia seguinte":""}</p>
+      <div class="action-row" id="check-reset-controls"></div>
     </section>
     ${areaPeople()}
     <section class="panel progress-panel">
@@ -735,16 +854,16 @@ function drawHistory() {
   const search = normalized(historyQuery.trim());
   const filtered = entries.filter(({day,shift,record}) => {
     const haystack = normalized(`${day} ${formatDate(day)} Turno ${shift} ${record.owner} ENV-${day}-${shift}`);
-    return (!historyStatus || (historyStatus==="closed" ? record.closed : !record.closed)) && haystack.includes(search);
+    return (historyStatus!=="annulled"&&(!historyStatus || (historyStatus==="closed" ? record.closed : !record.closed))) && haystack.includes(search);
   });
-  $("#history-results").innerHTML = filtered.length ? filtered.map(({day,shift,record})=>{
+  $("#history-results").innerHTML = (historyStatus==="annulled" ? "" : filtered.length ? filtered.map(({day,shift,record})=>{
     const info=audit(record,shift);
     return `<article class="record">${tile(record.closed?"archive":"report",record.closed?"green":"lilac")}
       <div><strong>${formatDate(day)} · Turno ${shift}</strong><small>${esc(record.owner || "Responsável pendente")} · ${info.answered}/${info.totalItems} itens</small></div>
       ${badge(record.closed?"Finalizado":"Rascunho",record.closed?"good":"warn")}
       ${button("Abrir "+icon("chevron-right"),`data-record="${day}:${shift}" aria-label="Abrir ${formatDate(day)}, turno ${shift}"`)}
     </article>`;
-  }).join("") : `<div class="panel empty">${tile("archive")}<h3>${entries.length?"Nenhum registro encontrado":"Ainda não há registros"}</h3><p>${entries.length?"Ajuste a busca ou o filtro.":"Quando você preencher um turno, o rascunho aparecerá aqui."}</p></div>`;
+  }).join("") : `<div class="panel empty">${tile("archive")}<h3>${entries.length?"Nenhum registro encontrado":"Ainda não há registros"}</h3><p>${entries.length?"Ajuste a busca ou o filtro.":"Quando você preencher um turno, o rascunho aparecerá aqui."}</p></div>`)+showLocalAnnulled();
 }
 
 function render() {
@@ -774,7 +893,7 @@ function render() {
   } else {
     target.innerHTML = head("Histórico","Consulte os rascunhos e turnos finalizados neste navegador.")+`<div class="history-tools">
       <label class="field">Buscar registro<input type="search" id="history-query" placeholder="Data, turno ou responsável" value="${esc(historyQuery)}"></label>
-      <label class="field">Status<select id="history-status"><option value="">Todos</option><option value="closed">Finalizados</option><option value="draft">Rascunhos</option></select></label>
+      <label class="field">Status<select id="history-status"><option value="">Todos</option><option value="closed">Finalizados</option><option value="draft">Rascunhos</option><option value="annulled">Anulados</option></select></label>
       </div><div class="record-list" id="history-results"></div>`;
     $("#history-status").value = historyStatus;
     drawHistory();
@@ -789,6 +908,7 @@ function render() {
     else element.removeAttribute("aria-current");
   });
   refresh(info);
+  drawResetControl();
 }
 
 function updateSave() {
@@ -977,7 +1097,8 @@ document.addEventListener("click", async event=>{
   const control = event.target.closest("button");
   if (!control) return;
   const dataset = control.dataset;
-  if (dataset.rosterRetry!==undefined)void loadRoster();
+  if (dataset.resetChecklist!==undefined)openResetDialog();
+  else if (dataset.rosterRetry!==undefined)void loadRoster();
   else if (dataset.retryMonitor!==undefined)void sendFinalized();
   else if (dataset.page) navigate(dataset.page);
   else if (dataset.jump) jump(dataset);
@@ -1027,6 +1148,7 @@ document.addEventListener("click", async event=>{
     [date,turno] = dataset.record.split(":");
     load();
     navigate("r");
+    void loadRoster();void loadResetState();
   } else if (dataset.close !== undefined) requestClose();
   else if (dataset.export !== undefined) exportCSV();
   else if (dataset.print !== undefined) {
@@ -1072,6 +1194,7 @@ document.addEventListener("change",event=>{
     load();
     render();
     void loadRoster();
+    void loadResetState();
     void sendFinalized();
     $("#"+fieldId).focus({preventScroll:true});
   } else if (field.dataset.areaResponsible) {
@@ -1165,6 +1288,7 @@ window.addEventListener("storage",event=>{
 load();
 render();
 void loadRoster();
+void loadResetState();
 void sendFinalized();
 </script>
 </body>
