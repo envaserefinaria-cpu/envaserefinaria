@@ -219,6 +219,15 @@ dialog p{margin-top:9px;color:var(--muted)}
 </div>
 <div class="toast" role="status" hidden></div>
 <section id="print"></section>
+<dialog id="hour-reset-dialog" aria-labelledby="hour-reset-title" style="width:min(420px,calc(100% - 24px));padding:1.2rem">
+ <form id="hour-reset-form" autocomplete="off">
+  <h2 id="hour-reset-title">Anular este horário?</h2><p><strong id="hour-reset-target"></strong></p>
+  <p>Isso zera as quantidades e as verificações só desta faixa. O registro anterior fica como anulado; a Entrada, a Saída e os outros horários não mudam.</p>
+  <label class="field">Motivo da anulação<textarea name="reason" required minlength="4" maxlength="400" rows="2"></textarea></label>
+  <label class="field">Código do reset<input type="password" name="pin" required inputmode="numeric" autocomplete="off" pattern="[0-9]{4,12}" maxlength="12"></label>
+  <p id="hour-reset-status" role="status"></p><div class="action-row"><button class="btn" id="hour-reset-cancel" type="button">Cancelar</button><button class="btn primary" type="submit">Anular só este horário</button></div>
+ </form>
+</dialog>
 <dialog id="check-reset-dialog" aria-labelledby="check-reset-title" style="width:min(420px,calc(100% - 24px));padding:1.2rem">
  <form id="check-reset-form" autocomplete="off">
   <h2 id="check-reset-title">Resetar dia / turno</h2>
@@ -333,14 +342,14 @@ function load() {
   pendingOnly = false;
 }
 
-function change(mutate) {
+function change(mutate,scopeHour=null) {
   let latest;
   try {
     latest = read(date,turno);
   } catch {
     failed = true;
   }
-  if (latest?.closed || data.closed) {
+  if ((latest?.closed || data.closed) && lockedHour(latest||data,scopeHour)) {
     data = latest?.closed ? latest : data;
     render();
     notify("Este turno já foi finalizado.");
@@ -715,9 +724,9 @@ function checkRow(row) {
     </div>`;
 }
 
-function note(rowKey, value, kind, hidden=false) {
+function note(rowKey, value, kind, hidden=false,locked=Boolean(data.closed)) {
   return `<div class="note" ${hidden?"hidden":""}><label>Justificativa obrigatória
-    <textarea rows="2" data-${kind}="${esc(rowKey)}" aria-invalid="${!filled(value)}" placeholder="Descreva o ocorrido" ${data.closed?"disabled":""}>${esc(value)}</textarea>
+    <textarea rows="2" data-${kind}="${esc(rowKey)}" aria-invalid="${!filled(value)}" placeholder="Descreva o ocorrido" ${locked?"disabled":""}>${esc(value)}</textarea>
   </label></div>`;
 }
 
@@ -749,9 +758,9 @@ function entry(stage) {
 function numberRow(def) {
   const state = measure(def);
   return `<div class="number-row" data-row="${def.key}"><div class="question">${esc(def.label)}<small>${def.equipment?esc(def.equipment)+" · ":""}Meta ${def.target}${esc(def.detail)}</small></div>
-    <div class="quantity"><input type="number" inputmode="numeric" name="${def.key}" data-quantity="${def.key}" min="0" max="${Number.MAX_SAFE_INTEGER}" step="1" placeholder="Qtd." aria-label="Quantidade — ${esc(def.label)}" value="${esc(data.n[def.key])}" ${data.closed?"disabled":""}>
-      ${data.closed?"":button("Preencher meta",`data-fill="${def.key}" aria-label="Preencher meta de ${esc(def.label)}"`)}
-    </div>${inspectionMark(data.inspectionTimes?.[def.key])}${note(def.key, data.n[def.key+"j"],"number-reason",state==="pending"||state==="good")}
+    <div class="quantity"><input type="number" inputmode="numeric" name="${def.key}" data-quantity="${def.key}" min="0" max="${Number.MAX_SAFE_INTEGER}" step="1" placeholder="Qtd." aria-label="Quantidade — ${esc(def.label)}" value="${esc(data.n[def.key])}" ${lockedHour(data,def.hour)?"disabled":""}>
+      ${lockedHour(data,def.hour)?"":button("Preencher meta",`data-fill="${def.key}" aria-label="Preencher meta de ${esc(def.label)}"`)}
+    </div>${inspectionMark(data.inspectionTimes?.[def.key])}${note(def.key, data.n[def.key+"j"],"number-reason",state==="pending"||state==="good",lockedHour(data,def.hour))}
   </div>`;
 }
 
@@ -767,14 +776,14 @@ const HOURLY_INSPECTION=[
 const hourAuditKey=(h,id)=>'rotina|'+h+'|'+id;
 const hourAuditCount=(h,record=data)=>HOURLY_INSPECTION.filter(([id])=>hasAnswer(record.hourOps?.[hourAuditKey(h,id)])).length;
 function hourlyInspectionRow(hour,[id,label]){
-  const k=hourAuditKey(hour,id),a=data.hourOps?.[k]||{},locked=data.closed?'disabled':'';
+  const k=hourAuditKey(hour,id),a=data.hourOps?.[k]||{},locked=lockedHour(data,hour)?'disabled':'';
   return `<div class="check-row" data-row="${esc(k)}">
     <div class="question">${esc(label)}${inspectionMark(a.inspectedAt)}</div>
     <div class="choices" role="group" aria-label="${esc(label)}">
       ${button(icon("check")+" OK",`data-hour-audit="${esc(k)}" data-value="1" aria-pressed="${a.v===1}" ${locked}`)}
       ${button(icon("x")+" Não OK",`data-hour-audit="${esc(k)}" data-value="0" aria-pressed="${a.v===0}" ${locked}`)}
     </div>
-    ${a.v===0?note(k,a.j,"hour-audit-reason"):""}
+    ${a.v===0?note(k,a.j,"hour-audit-reason",false,lockedHour(data,hour)):""}
   </div>`;
 }
 function hourlyInspectionPanel(info){
@@ -841,25 +850,127 @@ async function sendStage(stage,h){
  }
  stageSending.add(sendingKey);drawStageActions();
  try{
-  const r=await monitorCall('send-stage',{body:{target_day:d,target_shift:t,target_stage:stage,target_slot:stage==='h'?h:-1,reset_epoch:record.resetEpoch||null,items}});
+  const r=await monitorCall(stage==='h'?'send-stage-hour-safe':'send-stage',{body:{target_day:d,target_shift:t,target_stage:stage,target_slot:stage==='h'?h:-1,reset_epoch:record.resetEpoch||null,items,...(stage==='h'?{target_hour_epoch:hourCorrection(record,h)?.epoch||null}:{})}});
   if(r.failed||!r.data?.id||!r.data?.at){
-   if(date===d&&turno===t){notify('O envio não foi confirmado. Os dados continuam neste aparelho; tente enviar novamente.');void loadResetState();}
+   if(date===d&&turno===t){notify('O envio não foi confirmado. Os dados continuam neste aparelho; tente enviar novamente.');void loadResetState();if(stage==='h')void loadHourReset();}
    return;
   }
   const latest=read(d,t);
-  if(latest&&(latest.resetEpoch||null)===(record.resetEpoch||null)){
+  if(latest&&(latest.resetEpoch||null)===(record.resetEpoch||null)&&(stage!=='h'||(hourCorrection(latest,h)?.epoch||null)===(hourCorrection(record,h)?.epoch||null))){
+   if(stage==='h'&&hourCorrection(latest,h)?.open&&JSON.stringify(stageSnapshot(latest,stage,h))===JSON.stringify(items))latest.hourCorrections[h].open=false;
    (latest.stageSent??={})[key]=r.data;
    localStorage.setItem(store,JSON.stringify(latest));
-   if(date===d&&turno===t){data=latest;notify('Relatório enviado ao Monitoramento Operacional.');}
+   if(date===d&&turno===t){data=latest;if(page==='h')render();notify('Relatório enviado ao Monitoramento Operacional.');}
   }
  }catch{if(date===d&&turno===t)notify('Não foi possível confirmar o recibo neste aparelho. Tente enviar novamente.');}
  finally{stageSending.delete(sendingKey);drawStageActions();}
+}
+
+const hourResetStates=new Map(), hourResetRequests=new Map(), hourArchivePrefix='chk1-hour-annulled:';
+const hourResetKey=(d,t,h)=>d+':'+t+':'+h;
+const viewHourKey=()=>hourResetKey(date,turno,hourSelected);
+function hourCorrection(record,h){return record.hourCorrections?.[h]||null;}
+function lockedHour(record,h){return Boolean(record.closed)&&!(Number.isInteger(h)&&hourCorrection(record,h)?.open);}
+function applyHourReset(d,t,h,dayEpoch,hourEpoch){
+ const previous=read(d,t);
+ if(previous&&(previous.resetEpoch||null)!==(dayEpoch||null))return false;
+ if(previous&&hourCorrection(previous,h)?.epoch===hourEpoch)return false;
+ const rec=previous||fresh();
+ if(dayEpoch)rec.resetEpoch=dayEpoch;
+ if(previous){
+  const items=stageSnapshot(rec,'h',h).filter(Boolean);
+  if(items.length||rec.stageSent?.[stageLocalKey('h',h)]){
+   localStorage.setItem(hourArchivePrefix+hourResetKey(d,t,h)+':'+hourEpoch,JSON.stringify({day:d,shift:t,slot:h,at:hourEpoch,items}));
+  }
+ }
+ for(const def of hourly(h)){delete rec.n[def.key];delete rec.n[def.key+'j'];if(rec.inspectionTimes)delete rec.inspectionTimes[def.key];}
+ for(const [id] of HOURLY_INSPECTION)if(rec.hourOps)delete rec.hourOps[hourAuditKey(h,id)];
+ if(rec.stageSent)delete rec.stageSent[stageLocalKey('h',h)];
+ (rec.hourCorrections??={})[h]={epoch:hourEpoch,open:true};
+ localStorage.setItem(storeKey(d,t),JSON.stringify(rec));
+ if(d===date&&t===turno){data=rec;saved=true;render();}
+ return true;
+}
+function drawHourReset(){
+ const nav=$('#hour-reset-action');
+ if(!nav)return;
+ const s=hourResetStates.get(viewHourKey());
+ nav.innerHTML=(s?.allowed?button('Anular este horário','data-annul-hour',''):'')+
+ (hourCorrection(data,hourSelected)?.open?'<p class="shift-hours">Horário liberado para correção. Preencha somente esta faixa e envie o relatório corrigido.</p>':'');
+}
+async function loadHourReset(){
+ if(!viaPortal||page!=='h')return;
+ const d=date,t=turno,h=hourSelected,k=viewHourKey(),ticket=Symbol(k);
+ hourResetRequests.set(k,ticket);
+ const r=await monitorCall('hour-reset-state',{day:d,shift:t,slot:h});
+ if(hourResetRequests.get(k)!==ticket)return;
+ const result=r.failed?null:r.data;
+ hourResetStates.set(k,result);
+ if(viewHourKey()!==k||page!=='h')return;
+ if(result?.hourEpoch)try{
+  const previous=read(d,t);
+  if(previous&&(previous.resetEpoch||null)!==(result.dayEpoch||null)){await loadResetState();}
+  if(viewHourKey()===k&&page==='h')applyHourReset(d,t,h,result.dayEpoch,result.hourEpoch);
+ }catch{notify('Não foi possível arquivar o horário. O preenchimento local foi preservado.');}
+ drawHourReset();
+}
+const hourResetDialog=$('#hour-reset-dialog'),hourResetForm=$('#hour-reset-form'),hourResetStatus=$('#hour-reset-status');
+let hourIntent=null,hourBusy=false;
+function openHourReset(){
+ const state=hourResetStates.get(viewHourKey());if(!state?.allowed||hourBusy)return;
+ hourIntent={day:date,shift:turno,slot:hourSelected,state,id:crypto.randomUUID()};
+ hourResetForm.reset();hourResetForm.querySelector('[type=submit]').disabled=false;hourResetStatus.textContent='';
+ const actual=new Date(date+'T12:00:00Z');if(turno==='C'&&hourSelected<6)actual.setUTCDate(actual.getUTCDate()+1);
+ $('#hour-reset-target').textContent=formatDate(actual.toISOString().slice(0,10))+' · '+slot(hourSelected)+' · Turno '+turno;
+ hourResetDialog.showModal();
+}
+$('#hour-reset-cancel').onclick=()=>{if(!hourBusy)hourResetDialog.close();};
+hourResetDialog.addEventListener('cancel',e=>{if(hourBusy)e.preventDefault();});
+hourResetDialog.addEventListener('close',()=>{hourResetForm.reset();hourIntent=null;});
+hourResetForm.onsubmit=async e=>{
+ e.preventDefault();
+ const i=hourIntent;if(hourBusy||!i||viewHourKey()!==hourResetKey(i.day,i.shift,i.slot)||!hourResetForm.reportValidity())return;
+ const f=new FormData(hourResetForm),fields=[...hourResetForm.elements];
+ hourBusy=true;fields.forEach(x=>x.disabled=true);hourResetStatus.textContent='Confirmando…';
+ const r=await monitorCall('hour-reset',{body:{target_day:i.day,target_shift:i.shift,target_slot:i.slot,pin:f.get('pin'),
+  reason_text:f.get('reason'),request_id:i.id,expected_report:i.state.activeId??null,expected_day_epoch:i.state.dayEpoch??null,expected_hour_epoch:i.state.hourEpoch??null}});
+ hourBusy=false;fields.forEach(x=>x.disabled=false);hourResetForm.elements.namedItem('pin').value='';
+ const status=r.data?.status;
+ if(r.failed||status!=='ok'||!r.data.hourEpoch){
+  hourResetStatus.textContent={bad_pin:'Código incorreto.',locked:'Muitas tentativas. Aguarde 15 minutos.',stale:'O horário mudou. Feche e confira antes de tentar novamente.',invalid:'Confira a data e o motivo.',unavailable:'A anulação não está disponível.'}[status]||'Não foi possível confirmar. Tente novamente sem fechar a janela.';
+  if(status==='stale'){hourResetForm.querySelector('[type=submit]').disabled=true;void loadHourReset();}
+  return;
+ }
+ hourResetDialog.close();
+ try{
+  const previous=read(i.day,i.shift);
+  if(previous&&(previous.resetEpoch||null)!==(r.data.dayEpoch||null)&&viewHourKey()===hourResetKey(i.day,i.shift,i.slot))await loadResetState();
+  applyHourReset(i.day,i.shift,i.slot,r.data.dayEpoch,r.data.hourEpoch);
+  notify('Só este horário foi anulado. Já pode preencher novamente.');
+ }catch{notify('Anulação confirmada no Portal. Não foi possível arquivar o horário neste aparelho; os dados locais foram preservados.');}
+ void loadHourReset();
+};
+function hourArchives(){
+ if(historyStatus&&historyStatus!=='annulled')return '';
+ const found=[],search=normalized(historyQuery.trim());
+ try{
+  for(let i=0;i<localStorage.length;i++){
+   const k=localStorage.key(i);if(!k?.startsWith(hourArchivePrefix))continue;
+   try{const v=JSON.parse(localStorage.getItem(k));
+    if(v?.day&&Array.isArray(v.items)&&normalized(formatDate(v.day)+' '+v.day+' turno '+v.shift+' '+slot(v.slot)).includes(search))found.push(v);
+   }catch{}
+  }
+ }catch{}
+ return found.length?'<h3>Horários anulados neste aparelho</h3>'+found.sort((a,b)=>b.at.localeCompare(a.at)).map(v=>
+ '<details class="panel"><summary>'+esc(formatDate(v.day)+' · Turno '+v.shift+' · '+slot(v.slot)+' · Anulado')+'</summary><ul>'+
+ v.items.map(x=>'<li>'+esc(x.label+' · '+x.status+(x.value!=null?' · '+x.value:'')+(x.note?' · '+x.note:''))+'</li>').join('')+'</ul></details>').join(''):'';
 }
 
 function hourlyContent(info) {
   const selector = hours().map(hour => `<button type="button" class="btn hour" data-slot="${hour}" aria-pressed="${hourSelected===hour}">${pad(hour)}h <small></small></button>`).join("");
   return `<div class="hours" role="group" aria-label="Horários do turno">${selector}</div>
     <section class="panel"><div class="section-head"><div><h2>${slot(hourSelected)}</h2><p>Quantidades de produção. Valores abaixo da meta exigem justificativa.</p></div></div>
+    <div id="hour-reset-action" class="action-row"></div>
     ${hourly(hourSelected).map(numberRow).join("")}</section>
     ${hourlyInspectionPanel(info)}
     ${stageControl("h",hourSelected)}
@@ -925,7 +1036,7 @@ function drawHistory() {
       ${badge(record.closed?"Finalizado":"Rascunho",record.closed?"good":"warn")}
       ${button("Abrir "+icon("chevron-right"),`data-record="${day}:${shift}" aria-label="Abrir ${formatDate(day)}, turno ${shift}"`)}
     </article>`;
-  }).join("") : `<div class="panel empty">${tile("archive")}<h3>${entries.length?"Nenhum registro encontrado":"Ainda não há registros"}</h3><p>${entries.length?"Ajuste a busca ou o filtro.":"Quando você preencher um turno, o rascunho aparecerá aqui."}</p></div>`)+showLocalAnnulled();
+  }).join("") : `<div class="panel empty">${tile("archive")}<h3>${entries.length?"Nenhum registro encontrado":"Ainda não há registros"}</h3><p>${entries.length?"Ajuste a busca ou o filtro.":"Quando você preencher um turno, o rascunho aparecerá aqui."}</p></div>`)+showLocalAnnulled()+hourArchives();
 }
 
 function render() {
@@ -961,7 +1072,7 @@ function render() {
     drawHistory();
   }
   if (page !== "history") {
-    const locked = data.closed && page !== "r" ? notice("Turno finalizado. Use o resumo para consultar ou exportar o registro.","good") : "";
+    const locked = data.closed && page !== "r" ? notice(page==="h"&&hourCorrection(data,hourSelected)?.open?"Turno finalizado. Somente este horário está aberto para correção.":"Turno finalizado. Use o resumo para consultar ou exportar o registro.","good") : "";
     target.innerHTML = lead+locked+`<div class="workspace"><div class="work-main">${content}</div>${aside(info)}</div>`;
   }
   $("#breadcrumb").textContent = pages[page];
@@ -972,6 +1083,7 @@ function render() {
   refresh(info);
   drawResetControl();
   drawStageActions();
+  drawHourReset();
 }
 
 function updateSave() {
@@ -1034,6 +1146,7 @@ function navigate(destination, focus=true) {
   page = destination;
   render();
   window.scrollTo(0,0);
+  if(destination==="h")void loadHourReset();
   if (focus) $("#main").focus({preventScroll:true});
 }
 
@@ -1160,7 +1273,8 @@ document.addEventListener("click", async event=>{
   const control = event.target.closest("button");
   if (!control) return;
   const dataset = control.dataset;
-  if (dataset.resetChecklist!==undefined)openResetDialog();
+  if (dataset.annulHour!==undefined)openHourReset();
+  else if (dataset.resetChecklist!==undefined)openResetDialog();
   else if (dataset.sendStage)void sendStage(dataset.sendStage,Number(dataset.sendHour));
   else if (dataset.rosterRetry!==undefined)void loadRoster();
   else if (dataset.retryMonitor!==undefined)void sendFinalized();
@@ -1176,7 +1290,7 @@ document.addEventListener("click", async event=>{
     if(!change(record=>{
       const rows=(record.hourOps??={}),old=rows[key]||{};
       rows[key]={v:value,inspectedAt:value===old.v&&old.inspectedAt?old.inspectedAt:new Date().toISOString(),j:value===0&&old.v===0?old.j||"":"",};
-    }))return;
+    },hourSelected))return;
     const row=control.closest('[data-row]');
     if(row?.isConnected)row.outerHTML=hourlyInspectionRow(hourSelected,spec);
     $(`[data-hour-audit="${CSS.escape(key)}"][data-value="${value}"]`)?.focus({preventScroll:true});
@@ -1200,7 +1314,7 @@ document.addEventListener("click", async event=>{
     refresh();
   } else if (dataset.slot !== undefined) {
     hourSelected = Number(dataset.slot);
-    render();
+    render();void loadHourReset();
     $(`.hour[data-slot="${hourSelected}"]`).focus();
   } else if (dataset.fill) {
     const def = quantities().find(item=>item.key===dataset.fill);
@@ -1259,6 +1373,7 @@ document.addEventListener("change",event=>{
     render();
     void loadRoster();
     void loadResetState();
+    void loadHourReset();
     void sendFinalized();
     $("#"+fieldId).focus({preventScroll:true});
   } else if (field.dataset.areaResponsible) {
@@ -1311,10 +1426,11 @@ document.addEventListener("input",event=>{
     change(record=>{if(record.c[dataset.reason]?.v===0) record.c[dataset.reason].j=field.value;});
     field.setAttribute("aria-invalid",!filled(field.value));
   } else if (dataset.hourAuditReason) {
-    change(record=>{if(record.hourOps?.[dataset.hourAuditReason]?.v===0)record.hourOps[dataset.hourAuditReason].j=field.value;});
+    change(record=>{if(record.hourOps?.[dataset.hourAuditReason]?.v===0)record.hourOps[dataset.hourAuditReason].j=field.value;},hourSelected);
     field.setAttribute("aria-invalid",!filled(field.value));
   } else if (dataset.numberReason) {
-    change(record=>{record.n[dataset.numberReason+"j"]=field.value;});
+    const def=quantities().find(item=>item.key===dataset.numberReason);
+    change(record=>{record.n[dataset.numberReason+"j"]=field.value;},def?.hour);
     field.setAttribute("aria-invalid",!filled(field.value));
   } else if (dataset.quantity) {
     const def = quantities().find(item=>item.key===dataset.quantity);
@@ -1323,7 +1439,7 @@ document.addEventListener("input",event=>{
     change(record=>{
       record.n[def.key]=valid?field.value:"";
       (record.inspectionTimes??={})[def.key]=valid?new Date().toISOString():null;
-    });
+    },def.hour);
     const timeNode=field.closest(".number-row").querySelector("[data-inspection-time]");
     timeNode.textContent=inspectionStamp(data.inspectionTimes?.[def.key]);
     timeNode.hidden=!timeNode.textContent;
