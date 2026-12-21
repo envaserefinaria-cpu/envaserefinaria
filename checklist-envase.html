@@ -469,6 +469,7 @@ async function loadRoster(){
  monitorRoster.set(shift,{eligible,people,status,failed:result.failed});
  const aside=$("#inspection-areas");
  if(turno===shift&&aside)aside.outerHTML=areaPeople();
+ drawStageActions();
 }
 const sendsToMonitor=()=>viaPortal&&monitorRoster.get(turno)?.eligible===true;
 const monitoringChecks=()=>[...ENTRADA_COM_CAIXA,...L.s];
@@ -795,12 +796,73 @@ function hourlyInspectionRecords(record=data,shift=turno){
   return rows;
 }
 
+const stageSending=new Set();
+const stageLocalKey=(stage,h)=>stage+(stage==='h'?':'+h:'');
+function stageControl(stage,h){
+ if(!viaPortal)return '';
+ const k=stageLocalKey(stage,h);
+ return `<div class="action-row end" data-stage-control="${esc(k)}" style="align-items:center;margin-bottom:1rem">
+ <span class="shift-hours" data-stage-state role="status"></span>
+ ${button("Salvar e enviar relatório",`data-send-stage="${stage}" data-send-hour="${h}" hidden`,"primary")}
+ </div>`;
+}
+function drawStageActions(){
+ for(const block of document.querySelectorAll('[data-stage-control]')){
+  const key=block.dataset.stageControl,button=block.querySelector('button'),status=block.querySelector('[data-stage-state]'),old=data.stageSent?.[key];
+  button.hidden=!sendsToMonitor();button.disabled=stageSending.has(cutoffId()+':'+key);
+  status.textContent=old?.at?"Último envio ao Monitoramento: "+stamp(old.at):sendsToMonitor()?"Envie os dados desta etapa ao Monitoramento.":"Envio disponível para o Operador 2 vinculado ao turno.";
+ }
+}
+function stageSnapshot(record,stage,h){
+ const check=(k,label,a)=>hasAnswer(a)?{key:k,label,status:a.v?'OK':'Não OK',note:a.v===0?a.j||'':'',at:a.inspectedAt}:null;
+ const num=def=>{
+  if(!isNumber(record.n[def.key]))return null;
+  const value=Number(record.n[def.key]);
+  return {key:def.key,label:def.label,value,goal:def.target,status:value<def.target?'Abaixo da meta':'Meta atingida',note:value<def.target?record.n[def.key+'j']||'':'',at:record.inspectionTimes?.[def.key]};
+ };
+ let list=[];
+ if(stage==='e'||stage==='s')list=checkRows(stage,record).map(r=>check(r.k,[r.sec,r.grp,r.txt].join(' · '),record.c[r.k]));
+ if(stage==='h')list=[...hourly(h).map(num),...HOURLY_INSPECTION.map(([id,title])=>{
+  const k=hourAuditKey(h,id);return check(k,title,record.hourOps?.[k]);
+ })];
+ if(stage==='s')list.push(...totals.map(num));
+ return list;
+}
+async function sendStage(stage,h){
+ if(!sendsToMonitor()||!['e','h','s'].includes(stage)||stage==='h'&&!hours().includes(h))return;
+ const d=date,t=turno,key=stageLocalKey(stage,h),sendingKey=cutoffId()+':'+key,store=storeKey(d,t);
+ if(stageSending.has(sendingKey))return;
+ let record;
+ try{record=read(d,t)||data;}catch{notify('Não foi possível ler os dados salvos.');return;}
+ const items=stageSnapshot(record,stage,h);
+ if(failed||!items.length||items.some(x=>!x||!inspectionTime(x.at)||(['Não OK','Abaixo da meta'].includes(x.status)&&!filled(x.note)))){
+  notify('Complete os itens desta etapa, confira os horários e justifique os desvios antes de enviar.');
+  return;
+ }
+ stageSending.add(sendingKey);drawStageActions();
+ try{
+  const r=await monitorCall('send-stage',{body:{target_day:d,target_shift:t,target_stage:stage,target_slot:stage==='h'?h:-1,reset_epoch:record.resetEpoch||null,items}});
+  if(r.failed||!r.data?.id||!r.data?.at){
+   if(date===d&&turno===t){notify('O envio não foi confirmado. Os dados continuam neste aparelho; tente enviar novamente.');void loadResetState();}
+   return;
+  }
+  const latest=read(d,t);
+  if(latest&&(latest.resetEpoch||null)===(record.resetEpoch||null)){
+   (latest.stageSent??={})[key]=r.data;
+   localStorage.setItem(store,JSON.stringify(latest));
+   if(date===d&&turno===t){data=latest;notify('Relatório enviado ao Monitoramento Operacional.');}
+  }
+ }catch{if(date===d&&turno===t)notify('Não foi possível confirmar o recibo neste aparelho. Tente enviar novamente.');}
+ finally{stageSending.delete(sendingKey);drawStageActions();}
+}
+
 function hourlyContent(info) {
   const selector = hours().map(hour => `<button type="button" class="btn hour" data-slot="${hour}" aria-pressed="${hourSelected===hour}">${pad(hour)}h <small></small></button>`).join("");
   return `<div class="hours" role="group" aria-label="Horários do turno">${selector}</div>
     <section class="panel"><div class="section-head"><div><h2>${slot(hourSelected)}</h2><p>Quantidades de produção. Valores abaixo da meta exigem justificativa.</p></div></div>
     ${hourly(hourSelected).map(numberRow).join("")}</section>
     ${hourlyInspectionPanel(info)}
+    ${stageControl("h",hourSelected)}
     <div class="action-row end">${hours().indexOf(hourSelected)<7 ? button("Próxima hora "+icon("arrow-right"),`data-slot="${hours()[hours().indexOf(hourSelected)+1]}"`,"primary") : button("Ir para saída "+icon("arrow-right"),'data-page="s"',"primary")}</div>`;
 }
 
@@ -879,14 +941,14 @@ function render() {
     content = entry("e");
   } else if (page === "e") {
     lead = head("Entrada","Confira o estado dos setores, equipamentos e insumos ao assumir o turno.");
-    content = entry("e")+`<div class="action-row end">${button("Ir para hora a hora "+icon("arrow-right"),'data-page="h"',"primary")}</div>`;
+    content = entry("e")+stageControl("e",-1)+`<div class="action-row end">${button("Ir para hora a hora "+icon("arrow-right"),'data-page="h"',"primary")}</div>`;
   } else if (page === "h") {
     lead = head("Hora a hora","Selecione um horário para registrar as quantidades de cada insumo.");
     content = hourlyContent(info);
   } else if (page === "s") {
     lead = head("Saída","Registre o consumo e confira como a linha será entregue ao próximo turno.");
     content = `<section class="panel" style="margin-bottom:16px"><h2 class="panel-title">${icon("package")} Consumo do turno</h2>${totals.map(numberRow).join("")}</section>`+
-      entry("s")+`<div class="action-row end">${button("Revisar turno "+icon("arrow-right"),'data-page="r"',"primary")}</div>`;
+      entry("s")+stageControl("s",-1)+`<div class="action-row end">${button("Revisar turno "+icon("arrow-right"),'data-page="r"',"primary")}</div>`;
   } else if (page === "r") {
     lead = head("Resumo do turno","Revise o preenchimento e gere o registro da operação.")+metrics(info);
     content = summary(info);
@@ -909,6 +971,7 @@ function render() {
   });
   refresh(info);
   drawResetControl();
+  drawStageActions();
 }
 
 function updateSave() {
@@ -1098,6 +1161,7 @@ document.addEventListener("click", async event=>{
   if (!control) return;
   const dataset = control.dataset;
   if (dataset.resetChecklist!==undefined)openResetDialog();
+  else if (dataset.sendStage)void sendStage(dataset.sendStage,Number(dataset.sendHour));
   else if (dataset.rosterRetry!==undefined)void loadRoster();
   else if (dataset.retryMonitor!==undefined)void sendFinalized();
   else if (dataset.page) navigate(dataset.page);

@@ -4613,9 +4613,19 @@ function monitorTotals(records){
  }
  return {execution,inspection};
 }
+const stageName=(stage,slot)=>stage==='e'?'Entrada':stage==='s'?'Saída':String(slot).padStart(2,'0')+'h–'+String((slot+1)%24).padStart(2,'0')+'h';
+function stageReportCards(records){
+ return records.length?records.map(r=>{
+  const status=r.annulled?'Anulado':'Recebido';
+  return '<details class="card"><summary>'+esc(r.day.split('-').reverse().join('/')+' · Turno '+r.shift+' · '+stageName(r.stage,r.slot)+' · '+status)+'</summary>'+
+   '<p>Fiscalização: '+esc(r.inspector_name)+'<br>Recebido em: '+esc(monitorHour(r.sent_at))+'</p>'+
+   '<ul>'+r.rows.map(x=>'<li><strong>'+esc(x.label)+'</strong> · '+esc(x.status)+(x.value!=null?' · '+esc(x.value+' / meta '+x.goal):'')+' · '+esc(monitorHour(x.at))+(x.note?' · '+esc(x.note):'')+'</li>').join('')+'</ul></details>';
+ }).join(''):'<p>Nenhum relatório recebido para este filtro.</p>';
+}
+
 function vOperationalMonitor(){
  return '<section class="card"><h2>Monitoramento Operacional</h2><p id="mo-intro" class="mut">Só entram checklists finalizados e recebidos. As notas de execução e de fiscalização são separadas.</p>'+
- '<div class="bar" role="group" aria-label="Seções do monitoramento" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch"><button type="button" id="mo-results" class="b" aria-pressed="true">Notas e checklists</button><button type="button" id="mo-trainings" class="b" aria-pressed="false">Treinamentos realizados</button></div>'+
+ '<div class="bar" role="group" aria-label="Seções do monitoramento" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch"><button type="button" id="mo-results" class="b" aria-pressed="true">Notas e checklists</button><button type="button" id="mo-trainings" class="b" aria-pressed="false">Treinamentos realizados</button><button type="button" id="mo-stages" class="b" aria-pressed="false">Relatórios por etapa</button></div>'+
  '<div id="mo-filters" class="bar"><label>Mês <input type="month" id="mo-month" value="'+monitorMonthDefault()+'"></label>'+
  '<label>Turno <select id="mo-shift">'+monitorOptions([["A","A"],["B","B"],["C","C"]],"Todos os turnos")+'</select></label>'+
  '<label>Gestor <select id="mo-leader"><option value="">Todos os gestores</option></select></label></div>'+
@@ -4623,18 +4633,18 @@ function vOperationalMonitor(){
 }
 function aOperationalMonitor(){
  const root=$('#mo-content'),month=$('#mo-month'),shift=$('#mo-shift'),leader=$('#mo-leader'),status=$('#mo-status');
- let data, ticket=0, tab='notas';
- const results=$('#mo-results'), trainings=$('#mo-trainings'), filters=$('#mo-filters');
+ let data, stageData=[], ticket=0, tab='notas';
+ const results=$('#mo-results'), trainings=$('#mo-trainings'), stages=$('#mo-stages'), filters=$('#mo-filters');
  const openTab=next=>{
   if(!active()||next===tab)return;
   tab=next;++ticket;$('#mo-intro').hidden=tab==='treinamentos';filters.hidden=tab==='treinamentos';filters.style.display=filters.hidden?'none':'';
-  results.setAttribute('aria-pressed',String(tab==='notas'));trainings.setAttribute('aria-pressed',String(tab==='treinamentos'));
-  for(const [button,selected] of [[results,tab==='notas'],[trainings,tab==='treinamentos']])button.style.opacity=selected?'1':'.65';
+  results.setAttribute('aria-pressed',String(tab==='notas'));trainings.setAttribute('aria-pressed',String(tab==='treinamentos'));stages.setAttribute('aria-pressed',String(tab==='etapas'));
+  for(const [button,selected] of [[results,tab==='notas'],[trainings,tab==='treinamentos'],[stages,tab==='etapas']])button.style.opacity=selected?'1':'.65';
   root.replaceChildren();status.textContent='';
-  if(tab==='notas'||!data)void pull();else drawTraining();
+  if(tab==='etapas')void pullStages();else if(tab==='notas'||!data)void pull();else drawTraining();
  };
- trainings.style.opacity='.65';
- results.onclick=()=>openTab('notas');trainings.onclick=()=>openTab('treinamentos');
+ trainings.style.opacity='.65';stages.style.opacity='.65';
+ results.onclick=()=>openTab('notas');trainings.onclick=()=>openTab('treinamentos');stages.onclick=()=>openTab('etapas');
  const failure=()=>status.textContent='Não foi possível concluir. Confira a conexão e as permissões e tente novamente.';
  const active=()=>root.isConnected&&AREA==='envase'&&M==='monitor-operacional'&&canOpenLeadership();
  async function pull(){
@@ -4741,7 +4751,25 @@ function aOperationalMonitor(){
   };
   if(shift.value){fshift.value=shift.value;void loadPeople();}
  }
- month.onchange=pull;shift.onchange=draw;leader.onchange=draw;void pull();
+ async function pullStages(){
+  if(!month.value||!active()||tab!=='etapas')return;
+  const token=++ticket;status.textContent='Carregando relatórios…';
+  let result;try{result=await supabaseClient.rpc('panel_monitor_stage_month',{target_month:month.value+'-01'});}catch{result={error:true};}
+  if(!active()||token!==ticket)return;
+  if(result.error){root.replaceChildren();failure();return;}
+  stageData=result.data||[];status.textContent='';
+  const saved=leader.value;
+  leader.innerHTML=monitorOptions([...new Set(stageData.map(x=>x.leader_name||'Sem gestor cadastrado'))].sort().map(x=>[x,x]),'Todos os gestores');
+  leader.value=[...leader.options].some(o=>o.value===saved)?saved:'';
+  drawStages();
+ }
+ function drawStages(){
+  if(!active()||tab!=='etapas')return;
+  const filter=stageData.filter(x=>(!shift.value||shift.value===x.shift)&&(!leader.value||leader.value===(x.leader_name||'Sem gestor cadastrado')));
+  root.innerHTML='<h3>Relatórios por etapa</h3><p class="mut">Entrada, cada horário e Saída podem ser recebidos antes do fechamento. A pontuação só usa o checklist finalizado.</p>'+stageReportCards(filter.filter(x=>!x.annulled))+
+   (filter.some(x=>x.annulled)?'<h3>Relatórios anulados</h3>'+stageReportCards(filter.filter(x=>x.annulled)):'');
+ }
+ month.onchange=()=>tab==='etapas'?pullStages():pull();shift.onchange=()=>tab==='etapas'?drawStages():draw();leader.onchange=shift.onchange;void pull();
 }
 function bindOperationalChecklistBridge(){
  window.addEventListener('message',async event=>{
@@ -4763,6 +4791,7 @@ function bindOperationalChecklistBridge(){
    else if(req.op==='reset'&&req.body&&['A','B','C'].includes(req.body.target_shift)&&typeof req.body.pin==='string'&&req.body.pin.length<=12
     &&typeof req.body.reason_text==='string'&&req.body.reason_text.length<=400)
     result=await supabaseClient.rpc('panel_monitor_reset',req.body);
+   else if(req.op==='send-stage'&&req.body&&Array.isArray(req.body.items)&&req.body.items.length<=150)result=await supabaseClient.rpc('panel_monitor_send_stage',req.body);
    else if(['submit','submit-team'].includes(req.op)&&req.body&&Array.isArray(req.body.answers)&&req.body.answers.length<250)result=await supabaseClient.rpc(req.op==='submit-team'?'panel_monitor_submit_team':'panel_monitor_submit',req.body);
    else return;
   }catch{result={error:true};}
@@ -4777,7 +4806,7 @@ bindOperationalChecklistBridge();
 function openChecklist(){
  if(AREA!=='envase'||!canOpenSector('envase')||checklistPage.open)return;
  if($('#nav-toggle').getClientRects().length)setModuleMenu(false,$('#nav').contains(document.activeElement));
- checklistFrame.src='./checklist-envase.html?v=monitor-20261220r4-hora&monitor=1';
+ checklistFrame.src='./checklist-envase.html?v=monitor-20261220r4-etapas&monitor=1';
  checklistPage.showModal();
 }
 $('#checklist-back').addEventListener('click',()=>checklistPage.close());
