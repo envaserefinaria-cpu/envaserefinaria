@@ -4630,13 +4630,14 @@ function hourReviewCards(list){
  if(!list.length)return '<p>Nenhum desvio do Hora a hora neste filtro.</p>';
  return list.map(x=>{
   const reviewable=x.owner_id&&!x.absence;
-  const situation=x.absence?'Fora da pontuação · '+x.absence:!x.owner_id?'Sem responsável identificado · sem desconto':x.decision==='apply'?'Desconto aprovado':x.decision==='waive'?'Sem desconto':'Aguardando decisão';
+  const situation=x.absence?'Fora da pontuação · '+x.absence:!x.owner_id?'Sem responsável identificado · sem desconto':x.decision==='apply'?'Decisão registrada: desconto aprovado':x.decision==='waive'?'Decisão registrada: sem desconto':'Aguardando decisão';
   return '<article class="card" style="overflow-wrap:anywhere"><h4>'+esc(x.label)+'</h4><p>'+esc(x.day.split('-').reverse().join('/')+' · Turno '+x.shift+' · '+stageName('h',x.slot))+'</p>'+
    '<p><strong>Responsável:</strong> '+esc(x.owner_name||'Não identificado')+'<br><strong>Fiscalização:</strong> '+esc(x.inspector_name)+
    '<br><strong>Ocorrência:</strong> '+esc(x.status+(x.actual!=null?' · '+x.actual+' de '+x.goal:''))+'<br><strong>Justificativa:</strong> '+esc(x.note)+'</p>'+
    '<p><strong>'+esc(situation)+'</strong>'+(x.double?' · treinamento anterior na mesma atividade':'')+'</p>'+
-   (reviewable?'<div class="bar"><button type="button" class="b" data-hour-decision="apply" data-report="'+x.report_id+'" data-row-key="'+esc(x.item_key)+'" '+(x.decision==='apply'?'disabled':'')+'>Aprovar desconto</button> '+
-   '<button type="button" class="b" data-hour-decision="waive" data-report="'+x.report_id+'" data-row-key="'+esc(x.item_key)+'" '+(x.decision==='waive'?'disabled':'')+'>Não descontar</button></div>':'')+'</article>';
+   (reviewable?'<div class="bar">'+[['apply',x.decision==='waive'?'Alterar para desconto':'Aprovar desconto'],['waive',x.decision==='apply'?'Retirar desconto':'Não descontar']]
+    .filter(([decision])=>decision!==x.decision).map(([decision,label])=>'<button type="button" class="b" data-hour-decision="'+decision+'" data-report="'+x.report_id+'" data-row-key="'+esc(x.item_key)+'">'+label+'</button>').join(' ')+'</div>':'')+
+   '<p data-hour-save-status role="status" aria-live="polite" '+(x.savedNow?'':'hidden')+'>'+(x.savedNow?'Decisão salva no Monitoramento.':'')+'</p></article>';
  }).join('');
 }
 
@@ -4701,11 +4702,20 @@ function aOperationalMonitor(){
   root.innerHTML='<h3>Desvios por hora</h3><p class="mut">Leia a justificativa antes de decidir. O desvio não muda a nota até a aprovação do desconto.</p>'+hourReviewCards(visibleHours());
   for(const b of root.querySelectorAll('[data-hour-decision]'))b.onclick=async()=>{
    const d=b.dataset, controls=[...b.parentElement.querySelectorAll('button:not(:disabled)')];
+   const item=hourDeviations.find(x=>String(x.report_id)===d.report&&x.item_key===d.rowKey);
+   const feedback=b.closest('article')?.querySelector('[data-hour-save-status]');
+   if(!item||!feedback)return;
+   if(item.decision==='waive'&&d.hourDecision==='apply'&&!window.confirm('Este desvio já está sem desconto. Alterar e descontar na nota de '+item.owner_name+'?'))return;
    controls.forEach(x=>x.disabled=true);
+   feedback.hidden=false;feedback.textContent='Salvando decisão…';
    let r;try{r=await supabaseClient.rpc('panel_monitor_review_hour',{target_report:Number(d.report),target_key:d.rowKey,decision:d.hourDecision});}catch{r={error:true};}
    if(!b.isConnected)return;
-   if(r.error){controls.forEach(x=>x.disabled=false);failure();return;}
-   await pullHourReview();
+   if(r.error||!Number.isSafeInteger(Number(r.data))||Number(r.data)<=0){
+    controls.forEach(x=>x.disabled=false);
+    feedback.textContent=r.error?.code==='42501'?'Seu login não tem permissão para revisar este turno.':r.error?.code==='22023'?'O desvio mudou ou não pode receber pontuação. Atualize os relatórios.':'O portal não confirmou a decisão. Confira a conexão e tente novamente.';
+    return;
+   }
+   item.decision=d.hourDecision;item.savedNow=true;drawHourReview();
   };
  }
  function draw(){
