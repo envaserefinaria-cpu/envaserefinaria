@@ -478,13 +478,17 @@ async function loadRoster(){
  const status=result.failed?"Não foi possível carregar a equipe.":people.length?
   (eligible?"Equipe do turno "+shift:"Equipe do turno "+shift+" · Você pode selecionar os responsáveis. O envio das notas exige o Operador 2 vinculado a este turno."):
   eligible?"Nenhum colaborador cadastrado neste turno.":"A equipe não está disponível para sua conta neste turno. Abra com a liderança do turno ou com o Operador 2 vinculado.";
- monitorRoster.set(shift,{eligible,people,status,failed:result.failed});
+ monitorRoster.set(shift,{eligible,recover:result.data?.recover===true,people,status,failed:result.failed});
  const aside=$("#inspection-areas");
  if(turno===shift&&aside)aside.outerHTML=areaPeople();
  if(turno===shift&&page==="h"&&$("#hour-crew")){ $("#hour-crew").outerHTML=hourCrewUI(hourSelected);for(const row of document.querySelectorAll("[data-hour-owner-wrap]")){const k=row.closest("[data-row]").dataset.row;row.outerHTML=hourOwnerUI(k,hourSelected,!row.hidden);} }
  drawStageActions();
+ if(turno===shift&&data.monitorPending)void sendFinalized();
 }
 const sendsToMonitor=()=>viaPortal&&monitorRoster.get(turno)?.eligible===true;
+const canManageResend=()=>viaPortal&&monitorRoster.get(turno)?.recover===true;
+const canCloseInPortal=(record=data)=>sendsToMonitor()||(canManageResend()&&Boolean(record.recoveryFiscal));
+const rosterRecoveryNames=new Map();
 const monitoringChecks=()=>[...ENTRADA_COM_CAIXA,...L.s];
 const monitoredAreas={Resfriamento:"utilidades",Sopradora:"limpa",Enchedora:"limpa",Rotuladora:"limpa",Encaixotadora:"seca",Paletizador:"seca",Robopac:"seca"};
 const cleanDry=["limpa","seca"];
@@ -513,7 +517,9 @@ async function sendFinalized(){
  if(monitorSending.has(k))return;
  monitorSending.add(k);
  try{
-  const teamSubmission=doc.monitorSchema===2;
+  const managed=canManageResend()&&!!doc.recoveryFiscal;
+  if(!managed&&!sendsToMonitor())return;
+  const teamSubmission=managed||doc.monitorSchema===2;
   const body={target_day:d,target_shift:t,
    clean_staff:teamSubmission?areaMembers(doc,"limpa").map(p=>p.id):doc.areaPeople.limpa.responsibleId,
    dry_staff:teamSubmission?areaMembers(doc,"seca").map(p=>p.id):doc.areaPeople.seca.responsibleId,
@@ -524,7 +530,8 @@ async function sendFinalized(){
     if(teamSubmission)out.responsible_id=ans?.v===0&&areaMembers(doc,monitoredAreas[x.sec]).some(p=>p.id===ans.responsible)?ans.responsible:null;
     return out;
    })};
-  const result=await monitorCall(teamSubmission?"submit-team":"submit",{body});
+  if(managed)body.fiscal=doc.recoveryFiscal;
+  const result=await monitorCall(managed?"submit-recovery":teamSubmission?"submit-team":"submit",{body});
   if(result.failed||result.data==null){
    if(date===d&&turno===t){notify("Finalizado no aparelho. Envio pendente; use Reenviar ao Monitoramento no Resumo.");void loadResetState();}
    return;
@@ -1152,11 +1159,12 @@ function notice(text, tone="") {
 }
 
 async function recoverLocalClose(){
+ const chosen=$("[data-recovery-fiscal]")?.value||"";
  const d=date,t=turno,k=key();
  await loadRoster();
  await loadSharedProgress();
- if(date!==d||turno!==t||!sendsToMonitor()||!sharedReady()){
-  notify("Entre com um operador autorizado do turno ou atualize a conexão. Nada foi apagado.");return;
+ if(date!==d||turno!==t||!(sendsToMonitor()||canManageResend())||!sharedReady()){
+  notify("Entre com um operador ou gestor autorizado deste turno. Se já estiver, atualize a conexão. Nada foi apagado.");return;
  }
  try{
   const live=await monitorCall("shift-progress",{day:d,shift:t});
@@ -1166,6 +1174,19 @@ async function recoverLocalClose(){
   if(live.data.final?.id||existing.monitorReceipt){void loadSharedProgress();notify("O fechamento já foi recebido no Portal.");return;}
   if(monitorSending.has(k)||(existing.resetEpoch||null)!==(live.data.dayEpoch||null)){notify("O registro mudou. Atualize antes de continuar.");return;}
   const updated=structuredClone(existing),info=audit(updated,t);
+  if(canManageResend()&&(!sendsToMonitor()||chosen||updated.recoveryFiscal)){
+   const req=await monitorCall("recovery-fiscals",{day:d,shift:t});
+   if(date!==d||turno!==t)return;
+   const people=Array.isArray(req.data)?req.data:[];
+   if(!people.length){notify("Ainda não há fiscalização recebida que permita identificar o fiscal do turno.");return;}
+   rosterRecoveryNames.set(k,people);
+   const pick=chosen||updated.recoveryFiscal||(people.length===1?people[0].id:"");
+   if(!people.some(person=>person.id===pick)){
+    render();$("[data-recovery-fiscal]")?.focus();
+    notify("Selecione quem fez a fiscalização original e toque em Reenviar.");return;
+   }
+   updated.recoveryFiscal=pick;
+  }
   const complete=Boolean(updated.owner.trim()&&!info.pending.length&&!info.reasons.length&&readyForMonitor(updated)&&!missingAttribution(updated));
   if(complete){updated.monitorSchema=2;updated.monitorPending=true;}
   else{
@@ -1186,6 +1207,8 @@ function summary(info) {
   return `<section class="panel">
       <h2 class="panel-title">${icon("archive")} Registro do turno</h2>
       ${message}
+      ${data.closed&&!data.monitorReceipt&&canManageResend()&&rosterRecoveryNames.get(key())?.length?
+       '<label class="field">Fiscalização original<select data-recovery-fiscal><option value="">Selecione quem fiscalizou</option>'+rosterRecoveryNames.get(key()).map(person=>crewOpt(person,data.recoveryFiscal)).join('')+'</select></label>':''}
       <div class="action-row">
         ${data.closed?"":button(icon("lock")+" Finalizar turno","data-close","primary")}
         ${viaPortal&&data.closed&&!data.monitorReceipt?button("Reenviar ao Monitoramento","data-recover-local","primary"):''}
@@ -1433,8 +1456,8 @@ function jump(dataset) {
 }
 
 function requestClose() {
-  if(viaPortal&&!sendsToMonitor()){
-   notify("Para finalizar e enviar, use um login autorizado deste turno. As respostas ficam salvas neste aparelho.");
+  if(viaPortal&&!canCloseInPortal()){
+   notify("Para um primeiro fechamento, use o login de quem fiscalizou. O gestor pode reenviar um fechamento salvo no Resumo.");
    void loadRoster();return;
   }
   if(!sharedReady()){notify('Atualize os horários antes de finalizar.');return;}
@@ -1447,10 +1470,10 @@ function requestClose() {
     const task = nextTask(info);
     jump({jump:task.stage,sector:task.sector,hour:task.hour,focusRow:task.key});
     notify("Complete os itens e justifique os desvios para finalizar.");
-  } else if(viaPortal&&monitorRoster.get(turno)?.eligible!==false&&!readyForMonitor()){
+  } else if(viaPortal&&canCloseInPortal()&&!readyForMonitor()){
     notify("Selecione os responsáveis da equipe do turno e confirme os horários das respostas sem registro.");
     $("#inspection-areas")?.scrollIntoView({block:"center"});
-  } else if(sendsToMonitor()&&missingAttribution(data)){
+  } else if(canCloseInPortal()&&missingAttribution(data)){
     const row=missingAttribution(data);
     jump({jump:row.k[0],sector:row.sec,focusRow:row.k});
     $(`[data-deviation-owner="${CSS.escape(row.k)}"]`)?.focus({preventScroll:true});
@@ -1467,14 +1490,14 @@ $("#close-dialog").addEventListener("close", event=>{
   let blocked=false;
   const committed = change(record=>{
     const info = audit(record);
-    if (!sharedReady() || (viaPortal&&!sendsToMonitor()) || !record.owner.trim() || info.pending.length || info.reasons.length || (sendsToMonitor()&&(!readyForMonitor(record)||missingAttribution(record)))) {
+    if (!sharedReady() || (viaPortal&&!canCloseInPortal(record)) || !record.owner.trim() || info.pending.length || info.reasons.length || (canCloseInPortal(record)&&(!readyForMonitor(record)||missingAttribution(record)))) {
       data = record;
       blocked = true;
       return false;
     }
     record.closed = new Date().toISOString();
     if(viaPortal)record.monitorSchema=2;
-    if(sendsToMonitor())record.monitorPending=true;
+    if(canCloseInPortal(record))record.monitorPending=true;
   });
   render();
   if (committed&&data.monitorPending)void sendFinalized();
