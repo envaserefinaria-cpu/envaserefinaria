@@ -4592,6 +4592,7 @@ const monitorTeam=(record,area)=>{
  const list=area==='limpa'?record.cleanTeam:record.dryTeam;
  return Array.isArray(list)?list:[area==='limpa'?{id:record.cleanId,name:record.clean}:{id:record.dryId,name:record.dry}];
 };
+const monitorAbsence=(record,id)=>record.absence&&Object.prototype.hasOwnProperty.call(record.absence,id)?record.absence[id]:null;
 function monitorTotals(records){
  const execution=new Map(),inspection=new Map();
  for(const r of records){
@@ -4601,11 +4602,13 @@ function monitorTotals(records){
    const separate=Array.isArray(area==='limpa'?r.cleanTeam:r.dryTeam);
    const inArea=r.answers.filter(a=>a.area===area);
    for(const {id,name} of team){
+    if(monitorAbsence(r,id))continue;
     const parts=separate?inArea.filter(a=>a.value===1||a.responsibleId===id):inArea;
     const v=execution.get(id)||{name,earned:0,possible:0,checks:0};if(parts.length)v.checks++;
     v.earned+=parts.reduce((n,a)=>n+(a.value===1?1:a.double?-1:0),0);v.possible+=parts.length;execution.set(id,v);
    }
   }
+  if(r.inspectorAbsence)continue;
   const i=inspection.get(r.inspectorId)||{name:r.inspector,earned:0,possible:0,checks:0};
   if(r.review){const fields=[r.review.timing,r.review.quality,r.review.followup].filter(x=>typeof x==='boolean');
    i.possible+=fields.length;i.earned+=fields.filter(Boolean).length;i.checks++;}
@@ -4624,7 +4627,7 @@ function stageReportCards(records){
 }
 
 function vOperationalMonitor(){
- return '<section class="card"><h2>Monitoramento Operacional</h2><p id="mo-intro" class="mut">Só entram checklists finalizados e recebidos. As notas de execução e de fiscalização são separadas.</p>'+
+ return '<section class="card"><h2>Monitoramento Operacional</h2><p id="mo-intro" class="mut">Só entram checklists finalizados e recebidos. Folga, banco de horas aprovado e férias da escala publicada não contam na nota.</p>'+
  '<div class="bar" role="group" aria-label="Seções do monitoramento" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch"><button type="button" id="mo-results" class="b" aria-pressed="true">Notas e checklists</button><button type="button" id="mo-trainings" class="b" aria-pressed="false">Treinamentos realizados</button><button type="button" id="mo-stages" class="b" aria-pressed="false">Relatórios por etapa</button></div>'+
  '<div id="mo-filters" class="bar"><label>Mês <input type="month" id="mo-month" value="'+monitorMonthDefault()+'"></label>'+
  '<label>Turno <select id="mo-shift">'+monitorOptions([["A","A"],["B","B"],["C","C"]],"Todos os turnos")+'</select></label>'+
@@ -4667,13 +4670,16 @@ function aOperationalMonitor(){
   const records=visible.filter(r=>!r.voidedAt);
   const annulled=visible.filter(r=>r.voidedAt);
   const {execution,inspection}=monitorTotals(records);
-  const answerRow=(a,r)=>'<li>'+esc(a.label)+' · '+esc(monitorHour(a.at))+' · '+(a.value?'OK':'Não OK')+(a.note?' · '+esc(a.note):'')+(a.value===0&&a.area!=='utilidades'&&Array.isArray(r.cleanTeam)?' · Responsável: '+esc(a.responsibleName||'A identificar (sem desconto)'):'')+(a.double?' · desconto dobrado':'')+'</li>';
+  const answerRow=(a,r)=>'<li>'+esc(a.label)+' · '+esc(monitorHour(a.at))+' · '+(a.value?'OK':'Não OK')+(a.note?' · '+esc(a.note):'')+(a.value===0&&a.area!=='utilidades'&&Array.isArray(r.cleanTeam)?' · Responsável: '+esc(a.responsibleName||'A identificar (sem desconto)'):'')+(a.double&&!monitorAbsence(r,a.responsibleId||(a.area==='limpa'?r.cleanId:a.area==='seca'?r.dryId:null))?' · desconto dobrado':'')+'</li>';
   const yn=(name,label,existing)=>'<label>'+label+'<br><select name="'+name+'" required><option value="">Selecione</option><option value="yes" '+(existing===true?'selected':'')+'>Atendido</option><option value="no" '+(existing===false?'selected':'')+'>Não atendido</option></select></label>';
   const recordsHtml=records.map(r=>{
    const deviations=r.answers.filter(a=>a.value===0);
    const reviewable=deviations.filter(a=>a.area!=='utilidades'&&(!Array.isArray(r.cleanTeam)||a.responsibleId));
+   const absent=[...new Map(['limpa','seca'].flatMap(area=>monitorTeam(r,area)).filter(p=>monitorAbsence(r,p.id)).map(p=>[p.id,p.name+' ('+monitorAbsence(r,p.id)+')'])).values()];
+   if(r.inspectorAbsence)absent.push(r.inspector+' ('+r.inspectorAbsence+' · fiscalização)');
    return '<details class="card"><summary>'+esc(r.day.split('-').reverse().join('/')+' · Turno '+r.shift+' · '+r.inspector+(r.review?' · Revisado':' · Sem revisão'))+'</summary>'+
     '<p>Área limpa: '+esc(monitorTeam(r,'limpa').map(p=>p.name).join(', '))+'<br>Área seca: '+esc(monitorTeam(r,'seca').map(p=>p.name).join(', '))+'<br>Gestor: '+esc(r.leader||'Não cadastrado')+'</p>'+
+    (absent.length?'<p class="mut"><strong>Não pontuados no dia pela escala publicada:</strong> '+esc(absent.join('; '))+'</p>':'')+
     '<details><summary>Fiscalizações e horários</summary><ul>'+r.answers.map(a=>answerRow(a,r)).join('')+'</ul></details>'+
     '<form class="mo-review" data-check="'+r.id+'"><h4>Avaliação do Operador 2</h4><div class="bar">'+yn('timing','Prazo',r.review?.timing)+yn('quality','Qualidade do registro',r.review?.quality)+(deviations.length?yn('followup','Encaminhamento',r.review?.followup):'')+'</div>'+
     (reviewable.length?'<fieldset><legend>Desvios cuja responsabilidade foi confirmada</legend><p class="mut">O desconto só dobra quando há treinamento anterior exatamente nesta atividade.</p>'+
@@ -4681,7 +4687,7 @@ function aOperationalMonitor(){
     '<button class="b" type="submit">Salvar revisão</button></form></details>';
   }).join('');
   root.innerHTML=(records.length?summary('Execução · Colaboradores por área',execution,'Inspeções por área',true)+
-   '<p class="mut">Nos novos checklists, o item OK conta para a equipe da área. O item Não OK só entra na nota da pessoa identificada. Sem responsável identificado, não há desconto.</p>'+
+   '<p class="mut">O item OK conta para a equipe da área, exceto quem não pontua no dia. O Não OK só entra na nota da pessoa identificada e elegível. Nenhum desconto é transferido para outra pessoa.</p>'+
    summary('Fiscalização · Operador 2',inspection,'Checklists revisados')+'<h3>Checklists finalizados</h3>'+recordsHtml:'<p>Não há checklists finalizados para este filtro.</p>');
   if(annulled.length)root.insertAdjacentHTML('beforeend','<h3>Checklists anulados</h3>'+annulled.map(r=>
    '<details class="card"><summary>'+esc(r.day.split('-').reverse().join('/')+' · Turno '+r.shift+' · Anulado')+'</summary>'+
