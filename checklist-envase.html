@@ -393,6 +393,10 @@ function audit(record=data, shift=turno) {
   result.hoursDone = Object.values(result.hours).filter(states => states.every(state => state === "good" || state === "low")).length;
   result.totalItems = result.checkTotals.e + result.checkTotals.s + quantities(shift).length;
   result.percent = Math.floor(result.answered / result.totalItems * 100);
+  for(const h of hours(shift))for(const [id,label] of HOURLY_INSPECTION){
+    const k=hourAuditKey(h,id),a=record.hourOps?.[k];
+    if(a?.v===0&&!filled(a.j))result.reasons.push({stage:"h",hour:h,key:k,label:slot(h)+" · "+label});
+  }
   return result;
 }
 
@@ -631,11 +635,53 @@ function numberRow(def) {
   </div>`;
 }
 
+const HOURLY_INSPECTION=[
+  ['insumo','Documentos preenchidos com o insumo correto'],
+  ['rasuras','Documentos preenchidos corretamente e sem rasuras'],
+  ['manchas','Folhas dos documentos sem manchas'],
+  ['descartes','Descartes da produção organizados'],
+  ['organizacao','Setor organizado durante a produção'],
+  ['garrafas','Sem garrafas no chão'],
+  ['limpeza','Setor limpo durante a produção']
+];
+const hourAuditKey=(h,id)=>'rotina|'+h+'|'+id;
+const hourAuditCount=(h,record=data)=>HOURLY_INSPECTION.filter(([id])=>hasAnswer(record.hourOps?.[hourAuditKey(h,id)])).length;
+function hourlyInspectionRow(hour,[id,label]){
+  const k=hourAuditKey(hour,id),a=data.hourOps?.[k]||{},locked=data.closed?'disabled':'';
+  return `<div class="check-row" data-row="${esc(k)}">
+    <div class="question">${esc(label)}${inspectionMark(a.inspectedAt)}</div>
+    <div class="choices" role="group" aria-label="${esc(label)}">
+      ${button(icon("check")+" OK",`data-hour-audit="${esc(k)}" data-value="1" aria-pressed="${a.v===1}" ${locked}`)}
+      ${button(icon("x")+" Não OK",`data-hour-audit="${esc(k)}" data-value="0" aria-pressed="${a.v===0}" ${locked}`)}
+    </div>
+    ${a.v===0?note(k,a.j,"hour-audit-reason"):""}
+  </div>`;
+}
+function hourlyInspectionPanel(info){
+  if(data.closed&&!Object.keys(data.hourOps||{}).length)return '';
+  return `<section class="panel" id="hourly-inspections">
+    <div class="section-head"><div><h2>Verificações da operação</h2><p>Confira os itens de ${slot(hourSelected)}. Se marcar Não OK, justifique.</p></div>
+    <span data-hour-audit-count aria-live="polite">${esc(hourAuditCount(hourSelected)+"/"+HOURLY_INSPECTION.length)}</span></div>
+    ${HOURLY_INSPECTION.map(item=>hourlyInspectionRow(hourSelected,item)).join("")}
+  </section>`;
+}
+function hourlyInspectionRecords(record=data,shift=turno){
+  const rows=[];
+  for(const h of hours(shift))for(const [id,label] of HOURLY_INSPECTION){
+    const a=record.hourOps?.[hourAuditKey(h,id)];
+    if(!hasAnswer(a))continue;
+    const time=[slot(h),inspectionStamp(a.inspectedAt)].filter(Boolean).join(" · ");
+    rows.push(["Hora a hora — Verificações",time,"Operação","",label,"","",a.v===1?"OK":"Não OK",a.v===0?a.j||"":""]);
+  }
+  return rows;
+}
+
 function hourlyContent(info) {
   const selector = hours().map(hour => `<button type="button" class="btn hour" data-slot="${hour}" aria-pressed="${hourSelected===hour}">${pad(hour)}h <small></small></button>`).join("");
   return `<div class="hours" role="group" aria-label="Horários do turno">${selector}</div>
-    <section class="panel"><div class="section-head"><div><h2>${slot(hourSelected)}</h2><p>Informe as quantidades. Valores abaixo da meta exigem justificativa.</p></div></div>
+    <section class="panel"><div class="section-head"><div><h2>${slot(hourSelected)}</h2><p>Quantidades de produção. Valores abaixo da meta exigem justificativa.</p></div></div>
     ${hourly(hourSelected).map(numberRow).join("")}</section>
+    ${hourlyInspectionPanel(info)}
     <div class="action-row end">${hours().indexOf(hourSelected)<7 ? button("Próxima hora "+icon("arrow-right"),`data-slot="${hours()[hours().indexOf(hourSelected)+1]}"`,"primary") : button("Ir para saída "+icon("arrow-right"),'data-page="s"',"primary")}</div>`;
 }
 
@@ -757,6 +803,8 @@ function updateSave() {
 
 function refresh(info=audit()) {
   updateSave();
+  const hourCount=$('[data-hour-audit-count]');
+  if(hourCount)hourCount.textContent=hourAuditCount(hourSelected)+"/"+HOURLY_INSPECTION.length;
   for (const step of ["e","h","s"]) {
     const value = stepCount(step,info);
     $("#nav-"+step).textContent = value;
@@ -773,14 +821,17 @@ function refresh(info=audit()) {
     element.innerHTML = sectorBadge(page==="s"?"s":"e",element.dataset.sectorBadge);
   });
   document.querySelectorAll(".hour").forEach(element=>{
+    const h=Number(element.dataset.slot);
+    const audited=hourAuditCount(h);
     const states = info.hours[element.dataset.slot];
     const count = states.filter(state=>state!=="pending").length;
     const warn = states.includes("missing");
     const status = count===0 ? "pending" : warn ? "warn" : count<4 ? "partial" : "good";
     element.dataset.status = status;
     const label = {pending:"Aberto",partial:`${count}/4`,warn:"Justificar",good:"Conferido"}[status];
-    element.firstElementChild.textContent = label;
-    element.setAttribute("aria-label",slot(Number(element.dataset.slot))+" · "+label);
+    const routine=(!data.closed||Object.keys(data.hourOps||{}).length)?" · "+audited+"/7 rotina":"";
+    element.firstElementChild.textContent = label+routine;
+    element.setAttribute("aria-label",slot(h)+" · "+label+routine);
   });
   if (page==="home") {
     $(".metrics").outerHTML = metrics(info);
@@ -816,6 +867,7 @@ function records() {
     const state = measure(def);
     rows.push([def.hour===undefined?"Consumo do turno":"Hora a hora",def.hour===undefined?"":slot(def.hour),def.equipment || "","",def.label,def.target,state==="pending"?"":data.n[def.key],{pending:"Pendente",good:"Meta atingida",low:"Abaixo da meta",missing:"Abaixo da meta"}[state],state==="low"||state==="missing"?data.n[def.key+"j"] || "":""]);
   }
+  rows.push(...hourlyInspectionRecords());
   return rows;
 }
 
@@ -933,6 +985,17 @@ document.addEventListener("click", async event=>{
     pendingOnly = !pendingOnly;
     render();
     $("[data-filter]").focus();
+  } else if (dataset.hourAudit) {
+    const key=dataset.hourAudit, spec=HOURLY_INSPECTION.find(([id])=>hourAuditKey(hourSelected,id)===key), value=Number(dataset.value);
+    if(!spec||page!=="h"||![0,1].includes(value))return;
+    if(!change(record=>{
+      const rows=(record.hourOps??={}),old=rows[key]||{};
+      rows[key]={v:value,inspectedAt:value===old.v&&old.inspectedAt?old.inspectedAt:new Date().toISOString(),j:value===0&&old.v===0?old.j||"":"",};
+    }))return;
+    const row=control.closest('[data-row]');
+    if(row?.isConnected)row.outerHTML=hourlyInspectionRow(hourSelected,spec);
+    $(`[data-hour-audit="${CSS.escape(key)}"][data-value="${value}"]`)?.focus({preventScroll:true});
+    refresh();
   } else if (dataset.answer) {
     const rowKey = dataset.answer;
     const stage = page==="s"?"s":"e";
@@ -1059,6 +1122,9 @@ document.addEventListener("input",event=>{
     if (field.value.trim()) field.removeAttribute("aria-invalid");
   } else if (dataset.reason) {
     change(record=>{if(record.c[dataset.reason]?.v===0) record.c[dataset.reason].j=field.value;});
+    field.setAttribute("aria-invalid",!filled(field.value));
+  } else if (dataset.hourAuditReason) {
+    change(record=>{if(record.hourOps?.[dataset.hourAuditReason]?.v===0)record.hourOps[dataset.hourAuditReason].j=field.value;});
     field.setAttribute("aria-invalid",!filled(field.value));
   } else if (dataset.numberReason) {
     change(record=>{record.n[dataset.numberReason+"j"]=field.value;});
