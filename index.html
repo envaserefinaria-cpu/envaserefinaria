@@ -4622,13 +4622,27 @@ function stageReportCards(records){
   const status=r.annulled?'Anulado':'Recebido';
   return '<details class="card"><summary>'+esc(r.day.split('-').reverse().join('/')+' · Turno '+r.shift+' · '+stageName(r.stage,r.slot)+' · '+status)+'</summary>'+
    '<p>Fiscalização: '+esc(r.inspector_name)+'<br>Recebido em: '+esc(monitorHour(r.sent_at))+'</p>'+
-   '<ul>'+r.rows.map(x=>'<li><strong>'+esc(x.label)+'</strong> · '+esc(x.status)+(x.value!=null?' · '+esc(x.value+' / meta '+x.goal):'')+' · '+esc(monitorHour(x.at))+(x.note?' · '+esc(x.note):'')+'</li>').join('')+'</ul></details>';
+   '<ul>'+r.rows.map(x=>'<li><strong>'+esc(x.label)+'</strong> · '+esc(x.status)+(x.value!=null?' · '+esc(x.value+' / meta '+x.goal):'')+' · '+esc(monitorHour(x.at))+(x.note?' · '+esc(x.note):'')+(x.ownerName?' · Responsável: '+esc(x.ownerName):'')+'</li>').join('')+'</ul></details>';
  }).join(''):'<p>Nenhum relatório recebido para este filtro.</p>';
+}
+
+function hourReviewCards(list){
+ if(!list.length)return '<p>Nenhum desvio do Hora a hora neste filtro.</p>';
+ return list.map(x=>{
+  const reviewable=x.owner_id&&!x.absence;
+  const situation=x.absence?'Fora da pontuação · '+x.absence:!x.owner_id?'Sem responsável identificado · sem desconto':x.decision==='apply'?'Desconto aprovado':x.decision==='waive'?'Sem desconto':'Aguardando decisão';
+  return '<article class="card" style="overflow-wrap:anywhere"><h4>'+esc(x.label)+'</h4><p>'+esc(x.day.split('-').reverse().join('/')+' · Turno '+x.shift+' · '+stageName('h',x.slot))+'</p>'+
+   '<p><strong>Responsável:</strong> '+esc(x.owner_name||'Não identificado')+'<br><strong>Fiscalização:</strong> '+esc(x.inspector_name)+
+   '<br><strong>Ocorrência:</strong> '+esc(x.status+(x.actual!=null?' · '+x.actual+' de '+x.goal:''))+'<br><strong>Justificativa:</strong> '+esc(x.note)+'</p>'+
+   '<p><strong>'+esc(situation)+'</strong>'+(x.double?' · treinamento anterior na mesma atividade':'')+'</p>'+
+   (reviewable?'<div class="bar"><button type="button" class="b" data-hour-decision="apply" data-report="'+x.report_id+'" data-row-key="'+esc(x.item_key)+'" '+(x.decision==='apply'?'disabled':'')+'>Aprovar desconto</button> '+
+   '<button type="button" class="b" data-hour-decision="waive" data-report="'+x.report_id+'" data-row-key="'+esc(x.item_key)+'" '+(x.decision==='waive'?'disabled':'')+'>Não descontar</button></div>':'')+'</article>';
+ }).join('');
 }
 
 function vOperationalMonitor(){
  return '<section class="card"><h2>Monitoramento Operacional</h2><p id="mo-intro" class="mut">Só entram checklists finalizados e recebidos. Folga, banco de horas aprovado e férias da escala publicada não contam na nota.</p>'+
- '<div class="bar" role="group" aria-label="Seções do monitoramento" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch"><button type="button" id="mo-results" class="b" aria-pressed="true">Notas e checklists</button><button type="button" id="mo-trainings" class="b" aria-pressed="false">Treinamentos realizados</button><button type="button" id="mo-stages" class="b" aria-pressed="false">Relatórios por etapa</button></div>'+
+ '<div class="bar" role="group" aria-label="Seções do monitoramento" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch"><button type="button" id="mo-results" class="b" aria-pressed="true">Notas e checklists</button><button type="button" id="mo-trainings" class="b" aria-pressed="false">Treinamentos realizados</button><button type="button" id="mo-stages" class="b" aria-pressed="false">Relatórios por etapa</button><button type="button" id="mo-hour-review" class="b" aria-pressed="false">Revisar desvios por hora</button></div>'+
  '<div id="mo-filters" class="bar"><label>Mês <input type="month" id="mo-month" value="'+monitorMonthDefault()+'"></label>'+
  '<label>Turno <select id="mo-shift">'+monitorOptions([["A","A"],["B","B"],["C","C"]],"Todos os turnos")+'</select></label>'+
  '<label>Gestor <select id="mo-leader"><option value="">Todos os gestores</option></select></label></div>'+
@@ -4636,40 +4650,79 @@ function vOperationalMonitor(){
 }
 function aOperationalMonitor(){
  const root=$('#mo-content'),month=$('#mo-month'),shift=$('#mo-shift'),leader=$('#mo-leader'),status=$('#mo-status');
- let data, stageData=[], ticket=0, tab='notas';
+ let data, stageData=[], hourDeviations=[], ticket=0, tab='notas';
  const results=$('#mo-results'), trainings=$('#mo-trainings'), stages=$('#mo-stages'), filters=$('#mo-filters');
+ const hourReview=$('#mo-hour-review');
  const openTab=next=>{
   if(!active()||next===tab)return;
   tab=next;++ticket;$('#mo-intro').hidden=tab==='treinamentos';filters.hidden=tab==='treinamentos';filters.style.display=filters.hidden?'none':'';
   results.setAttribute('aria-pressed',String(tab==='notas'));trainings.setAttribute('aria-pressed',String(tab==='treinamentos'));stages.setAttribute('aria-pressed',String(tab==='etapas'));
   for(const [button,selected] of [[results,tab==='notas'],[trainings,tab==='treinamentos'],[stages,tab==='etapas']])button.style.opacity=selected?'1':'.65';
+  hourReview.setAttribute('aria-pressed',String(tab==='revisao'));hourReview.style.opacity=tab==='revisao'?'1':'.65';
   root.replaceChildren();status.textContent='';
-  if(tab==='etapas')void pullStages();else if(tab==='notas'||!data)void pull();else drawTraining();
+  if(tab==='revisao')void pullHourReview();else if(tab==='etapas')void pullStages();else if(tab==='notas'||!data)void pull();else drawTraining();
  };
  trainings.style.opacity='.65';stages.style.opacity='.65';
- results.onclick=()=>openTab('notas');trainings.onclick=()=>openTab('treinamentos');stages.onclick=()=>openTab('etapas');
+ results.onclick=()=>openTab('notas');trainings.onclick=()=>openTab('treinamentos');stages.onclick=()=>openTab('etapas');hourReview.style.opacity='.65';hourReview.onclick=()=>openTab('revisao');
  const failure=()=>status.textContent='Não foi possível concluir. Confira a conexão e as permissões e tente novamente.';
  const active=()=>root.isConnected&&AREA==='envase'&&M==='monitor-operacional'&&canOpenLeadership();
  async function pull(){
   if(!month.value||!active())return;
   const token=++ticket;status.textContent='Carregando…';
-  let result;try{result=await supabaseClient.rpc('panel_monitor_month',{target_month:month.value+'-01'});}catch{result={error:true};}
+  let result,hoursResult;try{[result,hoursResult]=await Promise.all([supabaseClient.rpc('panel_monitor_month',{target_month:month.value+'-01'}),supabaseClient.rpc('panel_monitor_hour_review_month',{target_month:month.value+'-01'})]);}catch{result={error:true};}
   if(!active()||token!==ticket)return;
-  if(result.error){root.replaceChildren();failure();return;}
+  if(result.error||hoursResult?.error){root.replaceChildren();failure();return;}
+  hourDeviations=hoursResult.data||[];
   data=result.data;status.textContent='';
   const choice=leader.value;
-  leader.innerHTML=monitorOptions([...new Set(data.checks.map(x=>x.leader||'Sem gestor cadastrado'))].sort().map(x=>[x,x]),'Todos os gestores');
+  leader.innerHTML=monitorOptions([...new Set([...data.checks.map(x=>x.leader),...hourDeviations.map(x=>x.leader_name)].map(x=>x||'Sem gestor cadastrado'))].sort().map(x=>[x,x]),'Todos os gestores');
   leader.value=[...leader.options].some(x=>x.value===choice)?choice:'';
   if(tab==='treinamentos')drawTraining();else draw();
  }
  const summary=(title,items,unit,denominator=false)=>'<h3>'+title+'</h3><div class="table-wrap"><table><thead><tr><th>Nome</th><th>Nota</th>'+(denominator?'<th>Itens avaliados</th>':'')+'<th>'+unit+'</th></tr></thead><tbody>'+
  [...items.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(v=>'<tr><th scope="row">'+esc(v.name)+'</th><td>'+monitorPct(v.earned,v.possible)+'</td>'+(denominator?'<td>'+v.possible+'</td>':'')+'<td>'+v.checks+'</td></tr>').join('')+'</tbody></table></div>';
+ function visibleHours(){
+  return hourDeviations.filter(x=>(!shift.value||x.shift===shift.value)&&(!leader.value||leader.value===(x.leader_name||'Sem gestor cadastrado')));
+ }
+ async function pullHourReview(){
+  if(!active()||tab!=='revisao'||!month.value)return;
+  const token=++ticket;status.textContent='Carregando desvios…';root.replaceChildren();
+  let r;try{r=await supabaseClient.rpc('panel_monitor_hour_review_month',{target_month:month.value+'-01'});}catch{r={error:true};}
+  if(!active()||token!==ticket)return;
+  if(r.error){failure();return;}
+  hourDeviations=r.data||[];status.textContent='';
+  const saved=leader.value;
+  leader.innerHTML=monitorOptions([...new Set(hourDeviations.map(x=>x.leader_name||'Sem gestor cadastrado'))].sort().map(x=>[x,x]),'Todos os gestores');
+  leader.value=[...leader.options].some(x=>x.value===saved)?saved:'';
+  drawHourReview();
+ }
+ function drawHourReview(){
+  if(!active()||tab!=='revisao')return;
+  root.innerHTML='<h3>Desvios por hora</h3><p class="mut">Leia a justificativa antes de decidir. O desvio não muda a nota até a aprovação do desconto.</p>'+hourReviewCards(visibleHours());
+  for(const b of root.querySelectorAll('[data-hour-decision]'))b.onclick=async()=>{
+   const d=b.dataset, controls=[...b.parentElement.querySelectorAll('button:not(:disabled)')];
+   controls.forEach(x=>x.disabled=true);
+   let r;try{r=await supabaseClient.rpc('panel_monitor_review_hour',{target_report:Number(d.report),target_key:d.rowKey,decision:d.hourDecision});}catch{r={error:true};}
+   if(!b.isConnected)return;
+   if(r.error){controls.forEach(x=>x.disabled=false);failure();return;}
+   await pullHourReview();
+  };
+ }
  function draw(){
   if(!data||!active()||tab!=='notas')return;
   const visible=data.checks.filter(r=>(!shift.value||shift.value===r.shift)&&(!leader.value||leader.value===(r.leader||'Sem gestor cadastrado')));
   const records=visible.filter(r=>!r.voidedAt);
   const annulled=visible.filter(r=>r.voidedAt);
   const {execution,inspection}=monitorTotals(records);
+  const discounts=visibleHours().filter(x=>x.decision==='apply'&&x.owner_id&&!x.absence);
+  const hourChecks=new Set();
+  for(const x of discounts){
+   const v=execution.get(x.owner_id)||{name:x.owner_name,earned:0,possible:0,checks:0};
+   const check=x.owner_id+':'+x.report_id;
+   if(!hourChecks.has(check)){v.checks++;hourChecks.add(check);}
+   v.possible++;if(x.double)v.earned--;
+   execution.set(x.owner_id,v);
+  }
   const answerRow=(a,r)=>'<li>'+esc(a.label)+' · '+esc(monitorHour(a.at))+' · '+(a.value?'OK':'Não OK')+(a.note?' · '+esc(a.note):'')+(a.value===0&&a.area!=='utilidades'&&Array.isArray(r.cleanTeam)?' · Responsável: '+esc(a.responsibleName||'A identificar (sem desconto)'):'')+(a.double&&!monitorAbsence(r,a.responsibleId||(a.area==='limpa'?r.cleanId:a.area==='seca'?r.dryId:null))?' · desconto dobrado':'')+'</li>';
   const yn=(name,label,existing)=>'<label>'+label+'<br><select name="'+name+'" required><option value="">Selecione</option><option value="yes" '+(existing===true?'selected':'')+'>Atendido</option><option value="no" '+(existing===false?'selected':'')+'>Não atendido</option></select></label>';
   const recordsHtml=records.map(r=>{
@@ -4686,7 +4739,7 @@ function aOperationalMonitor(){
      reviewable.map(a=>'<label style="display:block"><input type="checkbox" name="confirmed" value="'+esc(a.activity)+'" '+(r.review?.confirmed?.includes(a.activity)?'checked':'')+'> '+esc(a.label)+(a.responsibleName?' · '+esc(a.responsibleName):'')+'</label>').join('')+'</fieldset>':'')+
     '<button class="b" type="submit">Salvar revisão</button></form></details>';
   }).join('');
-  root.innerHTML=(records.length?summary('Execução · Colaboradores por área',execution,'Inspeções por área',true)+
+  root.innerHTML=(records.length||discounts.length?summary('Execução · Colaboradores por área',execution,'Inspeções por área',true)+
    '<p class="mut">O item OK conta para a equipe da área, exceto quem não pontua no dia. O Não OK só entra na nota da pessoa identificada e elegível. Nenhum desconto é transferido para outra pessoa.</p>'+
    summary('Fiscalização · Operador 2',inspection,'Checklists revisados')+'<h3>Checklists finalizados</h3>'+recordsHtml:'<p>Não há checklists finalizados para este filtro.</p>');
   if(annulled.length)root.insertAdjacentHTML('beforeend','<h3>Checklists anulados</h3>'+annulled.map(r=>
@@ -4772,10 +4825,10 @@ function aOperationalMonitor(){
  function drawStages(){
   if(!active()||tab!=='etapas')return;
   const filter=stageData.filter(x=>(!shift.value||shift.value===x.shift)&&(!leader.value||leader.value===(x.leader_name||'Sem gestor cadastrado')));
-  root.innerHTML='<h3>Relatórios por etapa</h3><p class="mut">Entrada, cada horário e Saída podem ser recebidos antes do fechamento. A pontuação só usa o checklist finalizado.</p>'+stageReportCards(filter.filter(x=>!x.annulled))+
+  root.innerHTML='<h3>Relatórios por etapa</h3><p class="mut">Entrada, cada horário e Saída podem ser recebidos antes do fechamento. Os descontos do Hora a hora só entram nas notas após revisão da liderança.</p>'+stageReportCards(filter.filter(x=>!x.annulled))+
    (filter.some(x=>x.annulled)?'<h3>Relatórios anulados</h3>'+stageReportCards(filter.filter(x=>x.annulled)):'');
  }
- month.onchange=()=>tab==='etapas'?pullStages():pull();shift.onchange=()=>tab==='etapas'?drawStages():draw();leader.onchange=shift.onchange;void pull();
+ month.onchange=()=>tab==='revisao'?pullHourReview():tab==='etapas'?pullStages():pull();shift.onchange=()=>tab==='revisao'?drawHourReview():tab==='etapas'?drawStages():draw();leader.onchange=shift.onchange;void pull();
 }
 function bindOperationalChecklistBridge(){
  window.addEventListener('message',async event=>{
@@ -4820,7 +4873,7 @@ bindOperationalChecklistBridge();
 function openChecklist(){
  if(AREA!=='envase'||!canOpenSector('envase')||checklistPage.open)return;
  if($('#nav-toggle').getClientRects().length)setModuleMenu(false,$('#nav').contains(document.activeElement));
- checklistFrame.src='./checklist-envase.html?v=monitor-20261221r7-passagem&monitor=1';
+ checklistFrame.src='./checklist-envase.html?v=monitor-20261221r8-revisao-hora&monitor=1';
  checklistPage.showModal();
 }
 $('#checklist-back').addEventListener('click',()=>checklistPage.close());

@@ -481,6 +481,7 @@ async function loadRoster(){
  monitorRoster.set(shift,{eligible,people,status,failed:result.failed});
  const aside=$("#inspection-areas");
  if(turno===shift&&aside)aside.outerHTML=areaPeople();
+ if(turno===shift&&page==="h"&&$("#hour-crew")){ $("#hour-crew").outerHTML=hourCrewUI(hourSelected);for(const row of document.querySelectorAll("[data-hour-owner-wrap]")){const k=row.closest("[data-row]").dataset.row;row.outerHTML=hourOwnerUI(k,hourSelected,!row.hidden);} }
  drawStageActions();
 }
 const sendsToMonitor=()=>viaPortal&&monitorRoster.get(turno)?.eligible===true;
@@ -764,7 +765,7 @@ function numberRow(def) {
   return `<div class="number-row" data-row="${def.key}"><div class="question">${esc(def.label)}<small>${def.equipment?esc(def.equipment)+" · ":""}Meta ${def.target}${esc(def.detail)}</small></div>
     <div class="quantity"><input type="number" inputmode="numeric" name="${def.key}" data-quantity="${def.key}" min="0" max="${Number.MAX_SAFE_INTEGER}" step="1" placeholder="Qtd." aria-label="Quantidade — ${esc(def.label)}" value="${esc(data.n[def.key])}" ${lockedHour(data,def.hour)?"disabled":""}>
       ${lockedHour(data,def.hour)?"":button("Preencher meta",`data-fill="${def.key}" aria-label="Preencher meta de ${esc(def.label)}"`)}
-    </div>${inspectionMark(data.inspectionTimes?.[def.key])}${note(def.key, data.n[def.key+"j"],"number-reason",state==="pending"||state==="good",lockedHour(data,def.hour))}
+    </div>${inspectionMark(data.inspectionTimes?.[def.key])}${note(def.key, data.n[def.key+"j"],"number-reason",state==="pending"||state==="good",lockedHour(data,def.hour))}${hourOwnerUI(def.key,def.hour,state!=="pending"&&state!=="good")}
   </div>`;
 }
 
@@ -787,7 +788,7 @@ function hourlyInspectionRow(hour,[id,label]){
       ${button(icon("check")+" OK",`data-hour-audit="${esc(k)}" data-value="1" aria-pressed="${a.v===1}" ${locked}`)}
       ${button(icon("x")+" Não OK",`data-hour-audit="${esc(k)}" data-value="0" aria-pressed="${a.v===0}" ${locked}`)}
     </div>
-    ${a.v===0?note(k,a.j,"hour-audit-reason",false,lockedHour(data,hour)):""}
+    ${a.v===0?note(k,a.j,"hour-audit-reason",false,lockedHour(data,hour))+hourOwnerUI(k,hour,true):""}
   </div>`;
 }
 function hourlyInspectionPanel(info){
@@ -809,6 +810,41 @@ function hourlyInspectionRecords(record=data,shift=turno){
   return rows;
 }
 
+const hourCrew=(rec,h,area)=>rec.hourCrew?.[h]?.[area]??(receivedStage("h",h,rec)?[]:areaSlots(rec,area));
+function hourScope(k){
+ return /^h\d+\|/.test(k)?(k.endsWith('|cx')?'seca':'limpa'):null;
+}
+function hourCandidates(rec,h,k){
+ const area=hourScope(k);
+ return [...new Map((area?hourCrew(rec,h,area):cleanDry.flatMap(a=>hourCrew(rec,h,a))).filter(p=>p?.id).map(p=>[p.id,p])).values()];
+}
+function crewOpt(p,id){
+ return '<option value="'+esc(p.id)+'" '+(p.id===id?'selected':'')+'>'+esc(p.name)+'</option>';
+}
+function hourCrewUI(h){
+ if(!viaPortal)return '';
+ const roster=monitorRoster.get(turno), people=roster?.people||[],locked=lockedHour(data,h),old=receivedStage('h',h);
+ return '<section class="panel" id="hour-crew"><h2>Equipe neste horário</h2><p>Selecione até três colaboradores por área. A lista segue o turno.</p>'+
+ (!people.length&&!locked?'<p class="shift-hours">'+esc(roster?.status||'Carregando colaboradores…')+'</p>'+button('Atualizar equipe','data-roster-retry'):'')+
+ cleanDry.map(a=>'<fieldset style="min-width:0;margin:.6rem 0"><legend>Área '+a+'</legend>'+
+ (locked?'<p>'+esc(hourCrew(data,h,a).filter(Boolean).map(p=>p.name).join(', ')||(old?'Não registrada neste envio':'Sem preenchimento'))+'</p>':
+ Array.from({length:3},(_,i)=>{
+  const members=hourCrew(data,h,a),current=members[i];
+  return '<label class="field" style="width:100%;min-width:0;margin:.4rem 0">Colaborador '+(i+1)+(i?' (opcional)':'')+
+   '<select style="width:100%;min-width:0" data-hour-crew="'+a+'" data-index="'+i+'" '+(!people.length?'disabled':'')+'><option value="">Selecione</option>'+
+   people.filter(p=>!members.some((q,j)=>j!==i&&p.id===q?.id)).map(p=>crewOpt(p,current?.id)).join('')+'</select></label>';
+ }).join(''))+'</fieldset>').join('')+'</section>';
+}
+function hourOwnerUI(k,h,isDeviation){
+ if(!viaPortal||!Number.isInteger(h))return '';
+ const selected=data.hourOwners?.[k],who=hourCandidates(data,h,k),locked=lockedHour(data,h);
+ return '<div data-hour-owner-wrap style="grid-column:1/-1" '+(isDeviation?'':'hidden')+'>'+
+ (locked?'<p>Responsável pelo desvio: '+esc(data.hourOwnerNames?.[k]||who.find(p=>p.id===selected)?.name||(selected===pendingAttribution?'A identificar':'Não registrado'))+'</p>':
+ '<label class="field" style="width:100%;min-width:0">Responsável pelo desvio<select data-hour-owner="'+esc(k)+'" style="width:100%;min-width:0"><option value="">Selecione</option>'+
+ who.map(p=>crewOpt(p,selected)).join('')+'<option value="'+pendingAttribution+'" '+(selected===pendingAttribution?'selected':'')+'>A identificar (sem desconto)</option></select></label>'+
+ (!who.length?'<small>Adicione os colaboradores na equipe deste horário acima.</small>':''))+'</div>';
+}
+
 const stageSending=new Set();
 const progressRequests=new Map(),progressStatus=new Map();
 const hourException=(record,h)=>record?.hourExceptions?.[h]||null;
@@ -819,6 +855,14 @@ function sharedBadge(receipt){
  return '<span class="shift-hours" style="font-weight:650">Finalizado'+(receipt.by?' · '+esc(receipt.by):'')+' · '+esc(stamp(receipt.at))+'</span>';
 }
 function applySharedRows(rec,s){
+ if(s.stage==="h"){
+  const team=s.rows?.[0]?.crew;
+  (rec.hourCrew??={})[s.slot]=team||{limpa:[],seca:[]};
+  for(const x of s.rows||[]){
+   (rec.hourOwners??={})[x.key]=x.ownerId||null;
+   (rec.hourOwnerNames??={})[x.key]=x.ownerName||null;
+  }
+ }
  for(const x of s.rows||[]){
   if(!x||typeof x.key!=="string")continue;
   if(x.value!=null){
@@ -933,6 +977,10 @@ function stageSnapshot(record,stage,h){
  if(stage==='h')list=[...hourly(h).map(num),...HOURLY_INSPECTION.map(([id,title])=>{
   const k=hourAuditKey(h,id);return check(k,title,record.hourOps?.[k]);
  })];
+ if(stage==='h'&&viaPortal&&list[0]){
+  list[0].crew=Object.fromEntries(cleanDry.map(a=>[a,hourCrew(record,h,a).filter(Boolean).map(p=>({id:p.id,name:p.name}))]));
+  for(const x of list)if(x&&['Não OK','Abaixo da meta'].includes(x.status))x.ownerId=record.hourOwners?.[x.key]||null;
+ }
  if(stage==='s')list.push(...totals.map(num));
  return list;
 }
@@ -946,6 +994,13 @@ async function sendStage(stage,h){
  if(failed||!items.length||items.some(x=>!x||!inspectionTime(x.at)||(['Não OK','Abaixo da meta'].includes(x.status)&&!filled(x.note)))){
   notify('Complete os itens desta etapa, confira os horários e justifique os desvios antes de enviar.');
   return;
+ }
+ if(stage==='h'){
+  const crew=items[0].crew;
+  const validCrew=cleanDry.every(a=>crew?.[a]?.length&&crew[a].every(p=>monitorRoster.get(t)?.people.some(r=>r.id===p.id)));
+  if(!validCrew){notify('Informe pelo menos um colaborador do turno em cada área.');$("#hour-crew")?.scrollIntoView({block:"center"});return;}
+  const ownerMissing=items.find(x=>['Não OK','Abaixo da meta'].includes(x.status)&&x.ownerId!==pendingAttribution&&!hourCandidates(record,h,x.key).some(p=>p.id===x.ownerId));
+  if(ownerMissing){notify('Selecione o responsável pelo desvio ou marque A identificar.');$('[data-hour-owner="'+CSS.escape(ownerMissing.key)+'"]')?.focus();return;}
  }
  stageSending.add(sendingKey);drawStageActions();
  try{
@@ -988,6 +1043,10 @@ function applyHourReset(d,t,h,dayEpoch,hourEpoch){
  }
  for(const def of hourly(h)){delete rec.n[def.key];delete rec.n[def.key+'j'];if(rec.inspectionTimes)delete rec.inspectionTimes[def.key];}
  for(const [id] of HOURLY_INSPECTION)if(rec.hourOps)delete rec.hourOps[hourAuditKey(h,id)];
+ if(rec.hourCrew)delete rec.hourCrew[h];
+ for(const k of [...hourly(h).map(d=>d.key),...HOURLY_INSPECTION.map(([id])=>hourAuditKey(h,id))]){
+  if(rec.hourOwners)delete rec.hourOwners[k];if(rec.hourOwnerNames)delete rec.hourOwnerNames[k];
+ }
  if(rec.stageSent)delete rec.stageSent[stageLocalKey('h',h)];
  (rec.hourCorrections??={})[h]={epoch:hourEpoch,open:true};
  localStorage.setItem(storeKey(d,t),JSON.stringify(rec));
@@ -1077,7 +1136,7 @@ function hourlyContent(info) {
   return `<div class="hours" role="group" aria-label="Horários do turno">${selector}</div>
     <section class="panel"><div class="section-head"><div><h2>${slot(hourSelected)}</h2><p>Quantidades de produção. Valores abaixo da meta exigem justificativa.</p></div></div>
     <div id="hour-reset-action" class="action-row"></div>
-    ${hourly(hourSelected).map(numberRow).join("")}</section>
+    </section>${hourCrewUI(hourSelected)}<section class="panel" aria-label="Quantidades do horário">${hourly(hourSelected).map(numberRow).join("")}</section>
     ${hourlyInspectionPanel(info)}
     ${stageControl("h",hourSelected)}
     <div class="action-row end">${hours().indexOf(hourSelected)<7 ? button("Próxima hora "+icon("arrow-right"),`data-slot="${hours()[hours().indexOf(hourSelected)+1]}"`,"primary") : button("Ir para saída "+icon("arrow-right"),'data-page="s"',"primary")}</div>`;
@@ -1412,6 +1471,7 @@ document.addEventListener("click", async event=>{
     if(!spec||page!=="h"||![0,1].includes(value))return;
     if(!change(record=>{
       const rows=(record.hourOps??={}),old=rows[key]||{};
+      if(value===1&&record.hourOwners)delete record.hourOwners[key];
       rows[key]={v:value,inspectedAt:value===old.v&&old.inspectedAt?old.inspectedAt:new Date().toISOString(),j:value===0&&old.v===0?old.j||"":"",};
     },hourSelected))return;
     const row=control.closest('[data-row]');
@@ -1501,6 +1561,25 @@ document.addEventListener("change",event=>{
     void loadSharedProgress();
     void sendFinalized();
     $("#"+fieldId).focus({preventScroll:true});
+  } else if(field.dataset.hourCrew){
+    const area=field.dataset.hourCrew,index=Number(field.dataset.index),h=hourSelected,member=monitorRoster.get(turno)?.people.find(p=>p.id===field.value);
+    if(!cleanDry.includes(area)||![0,1,2].includes(index)||field.value&&!member)return;
+    if(change(rec=>{
+     const selected=[...hourCrew(rec,h,area)];
+     if(member&&selected.some((p,i)=>i!==index&&p?.id===member.id))return false;
+     selected[index]=member||null;
+     ((rec.hourCrew??={})[h]??={})[area]=selected;
+     for(const k of [...hourly(h).map(d=>d.key),...HOURLY_INSPECTION.map(([id])=>hourAuditKey(h,id))]){
+      const saved=rec.hourOwners?.[k];
+      if(saved&&saved!==pendingAttribution&&!hourCandidates(rec,h,k).some(p=>p.id===saved))delete rec.hourOwners[k];
+     }
+    },h)){
+     render();document.querySelector('[data-hour-crew="'+area+'"][data-index="'+index+'"]')?.focus({preventScroll:true});
+    }
+  } else if(field.dataset.hourOwner){
+    const k=field.dataset.hourOwner,h=hourSelected;
+    if(field.value!==pendingAttribution&&field.value&&!hourCandidates(data,h,k).some(p=>p.id===field.value))return;
+    change(rec=>{(rec.hourOwners??={})[k]=field.value||null;},h);
   } else if (field.dataset.areaResponsible) {
     const area=field.dataset.areaResponsible, index=Number(field.dataset.areaIndex);
     if(!cleanDry.includes(area)||![0,1,2].includes(index))return;
@@ -1563,6 +1642,7 @@ document.addEventListener("input",event=>{
     field.setAttribute("aria-invalid",field.validity.badInput || (field.value!=="" && !valid));
     change(record=>{
       record.n[def.key]=valid?field.value:"";
+      if((!valid||Number(field.value)>=def.target)&&record.hourOwners)delete record.hourOwners[def.key];
       (record.inspectionTimes??={})[def.key]=valid?new Date().toISOString():null;
     },def.hour);
     const timeNode=field.closest(".number-row").querySelector("[data-inspection-time]");
@@ -1572,6 +1652,11 @@ document.addEventListener("input",event=>{
     const status=measure(def);
     reason.closest(".note").hidden = status==="good" || status==="pending";
     reason.setAttribute("aria-invalid",status==="missing");
+    const who=field.closest(".number-row").querySelector("[data-hour-owner-wrap]");
+    if(who){
+     const hide=status==="good"||status==="pending";
+     who.hidden=hide;if(hide)who.querySelector('select').value="";
+    }
   } else return;
   refresh();
 });
