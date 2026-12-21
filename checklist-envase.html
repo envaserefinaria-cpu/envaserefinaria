@@ -456,10 +456,26 @@ async function loadRoster(){
 }
 const sendsToMonitor=()=>viaPortal&&monitorRoster.get(turno)?.eligible===true;
 const monitoringChecks=()=>[...ENTRADA_COM_CAIXA,...L.s];
-function readyForMonitor(){
+const monitoredAreas={Resfriamento:"utilidades",Sopradora:"limpa",Enchedora:"limpa",Rotuladora:"limpa",Encaixotadora:"seca",Paletizador:"seca",Robopac:"seca"};
+const cleanDry=["limpa","seca"];
+const pendingAttribution="__a_identificar__";
+function areaSlots(record,area){
+ const prev=record.areaPeople?.[area];
+ return Array.isArray(prev?.members)?prev.members.slice(0,3):prev?.responsibleId?[{id:prev.responsibleId,name:prev.responsibleName}]:[];
+}
+const areaMembers=(record,area)=>areaSlots(record,area).filter(v=>v?.id);
+function missingAttribution(record){
+ return monitoringChecks().find(row=>{
+  const area=monitoredAreas[row.sec],ans=record.c[row.k];
+  return cleanDry.includes(area)&&ans?.v===0&&ans.responsible!==pendingAttribution&&!areaMembers(record,area).some(p=>p.id===ans.responsible);
+ });
+}
+function readyForMonitor(record=data){
  const team=monitorRoster.get(turno)?.people||[];
- if(!["limpa","seca"].every(area=>team.some(p=>p.id===data.areaPeople?.[area]?.responsibleId)))return false;
- return monitoringChecks().every(x=>Boolean(inspectionTime(data.c[x.k]?.inspectedAt)));
+ return cleanDry.every(area=>{
+  const members=areaMembers(record,area);
+  return members.length>=1&&members.length<=3&&new Set(members.map(p=>p.id)).size===members.length&&members.every(m=>team.some(t=>t.id===m.id));
+ })&&monitoringChecks().every(x=>Boolean(inspectionTime(record.c[x.k]?.inspectedAt)));
 }
 async function sendFinalized(){
  if(!viaPortal||!data.closed||!data.monitorPending)return;
@@ -467,9 +483,17 @@ async function sendFinalized(){
  if(monitorSending.has(k))return;
  monitorSending.add(k);
  try{
-  const body={target_day:d,target_shift:t,clean_staff:doc.areaPeople.limpa.responsibleId,dry_staff:doc.areaPeople.seca.responsibleId,
-   answers:monitoringChecks().map(x=>({activity:x.k,answer:doc.c[x.k]?.v,note:doc.c[x.k]?.v===0?(doc.c[x.k]?.j||""):null,inspected_at:doc.c[x.k]?.inspectedAt||null}))};
-  const result=await monitorCall("submit",{body});
+  const teamSubmission=doc.monitorSchema===2;
+  const body={target_day:d,target_shift:t,
+   clean_staff:teamSubmission?areaMembers(doc,"limpa").map(p=>p.id):doc.areaPeople.limpa.responsibleId,
+   dry_staff:teamSubmission?areaMembers(doc,"seca").map(p=>p.id):doc.areaPeople.seca.responsibleId,
+   answers:monitoringChecks().map(x=>{
+    const ans=doc.c[x.k];
+    const out={activity:x.k,answer:ans?.v,note:ans?.v===0?(ans.j||""):null,inspected_at:ans?.inspectedAt||null};
+    if(teamSubmission)out.responsible_id=ans?.v===0&&areaMembers(doc,monitoredAreas[x.sec]).some(p=>p.id===ans.responsible)?ans.responsible:null;
+    return out;
+   })};
+  const result=await monitorCall(teamSubmission?"submit-team":"submit",{body});
   if(result.failed||result.data==null){
    if(date===d&&turno===t)notify("Finalizado no aparelho. Envio pendente; use Reenviar ao Monitoramento no Resumo.");
    return;
@@ -489,13 +513,17 @@ function areaPeople(){
   if(!viaPortal)return '';
   const team=monitorRoster.get(turno)?.people||[];
   const group=(area,name)=>{
-    const selected=data.areaPeople?.[area]?.responsibleId;
-    if(data.closed)return `<p><strong>${name}:</strong> ${esc(data.areaPeople?.[area]?.responsibleName||"Sem responsável registrado")}</p>`;
-    return `<label class="field" for="area-${area}">${name}<select id="area-${area}" data-area-responsible="${area}" ${data.closed||!team.length?"disabled":""}>
-      <option value="">Selecione o responsável</option>${team.map(person=>
-        `<option value="${esc(person.id)}" ${person.id===selected?"selected":""}>${esc(person.name)}</option>`).join("")}</select></label>`;
+    const current=areaSlots(data,area);
+    if(data.closed)return `<p><strong>${name}:</strong> ${esc(areaMembers(data,area).map(p=>p.name).join(", ")||"Sem responsável registrado")}</p>`;
+    return `<fieldset class="inspection-area"><legend>${name}</legend>${[0,1,2].map(i=>{
+     const selected=current[i]?.id;
+     const others=new Set(current.filter((p,j)=>i!==j).map(p=>p?.id));
+     const id="area-"+area+(i?"-"+(i+1):"");
+     return `<label class="field" for="${id}">Colaborador ${i+1}${i?" (opcional)":""}<select id="${id}" data-area-responsible="${area}" data-area-index="${i}" ${!team.length?"disabled":""}>
+      <option value="">Selecione</option>${team.filter(p=>!others.has(p.id)).map(p=>`<option value="${esc(p.id)}" ${p.id===selected?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>`;
+    }).join("")}</fieldset>`;
   };
-  return `<section class="panel" id="inspection-areas"><h2 class="panel-title">Responsáveis por área</h2><p class="shift-hours">${esc(monitorRoster.get(turno)?.status||"Buscando equipe do turno "+turno+"…")}</p>${monitorRoster.get(turno)?.failed&&!data.closed?button("Tentar carregar equipe","data-roster-retry"):""}${group("limpa","Área limpa")}${group("seca","Área seca")}</section>`;
+  return `<section class="panel" id="inspection-areas"><h2 class="panel-title">Responsáveis por área</h2><p class="shift-hours">${esc(monitorRoster.get(turno)?.status||"Buscando equipe do turno "+turno+"…")}</p>${monitorRoster.get(turno)?.failed&&!data.closed?button("Tentar carregar equipe","data-roster-retry"):""}<p class="shift-hours">Selecione de 1 a 3 por área. Os nomes vêm do turno escolhido.</p>${group("limpa","Área limpa")}${group("seca","Área seca")}</section>`;
 }
 function aside(info) {
   return `<aside class="work-aside" aria-label="Dados do turno">
@@ -537,6 +565,20 @@ function inspectionMark(value) {
   const label=inspectionStamp(value);
   return `<small class="inspection-time" data-inspection-time ${label?"":"hidden"}>${esc(label)}</small>`;
 }
+function deviationOwner(row,answer){
+ const area=monitoredAreas[row.sec];
+ if(!viaPortal||!cleanDry.includes(area))return "";
+ const members=areaMembers(data,area);
+ if(data.closed){
+  if(data.monitorSchema!==2&&!answer.responsible)return "";
+  const who=members.find(p=>p.id===answer.responsible)?.name;
+  return `<p class="shift-hours">Responsável pela não conformidade: ${esc(who||"A identificar")}</p>`;
+ }
+ if(!members.length)return `<p class="shift-hours">Selecione os colaboradores da área em Dados do turno.</p>`;
+ return `<label class="field" style="width:100%;min-width:0;grid-column:1/-1">Quem gerou a não conformidade?<select data-deviation-owner="${esc(row.k)}">
+  <option value="">Selecione o responsável</option>${members.map(p=>`<option value="${esc(p.id)}" ${answer.responsible===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}
+  <option value="${pendingAttribution}" ${answer.responsible===pendingAttribution?"selected":""}>A identificar (sem desconto)</option></select></label>`;
+}
 function checkRow(row) {
   const answer = data.c[row.k] || {};
   return `<div class="check-row" data-row="${esc(row.k)}">
@@ -545,7 +587,7 @@ function checkRow(row) {
         ${button(icon("check")+" OK",`data-answer="${esc(row.k)}" data-value="1" aria-pressed="${answer.v===1}" ${data.closed?"disabled":""}`)}
         ${button(icon("x")+" Não OK",`data-answer="${esc(row.k)}" data-value="0" aria-pressed="${answer.v===0}" ${data.closed?"disabled":""}`)}
       </div>
-      ${answer.v===0 ? note(row.k, answer.j, "reason") : ""}
+      ${answer.v===0 ? note(row.k, answer.j, "reason")+deviationOwner(row,answer) : ""}
     </div>`;
 }
 
@@ -846,6 +888,11 @@ function requestClose() {
   } else if(viaPortal&&monitorRoster.get(turno)?.eligible!==false&&!readyForMonitor()){
     notify("Selecione os responsáveis da equipe do turno e confirme os horários das respostas sem registro.");
     $("#inspection-areas")?.scrollIntoView({block:"center"});
+  } else if(sendsToMonitor()&&missingAttribution(data)){
+    const row=missingAttribution(data);
+    jump({jump:row.k[0],sector:row.sec,focusRow:row.k});
+    $(`[data-deviation-owner="${CSS.escape(row.k)}"]`)?.focus({preventScroll:true});
+    notify("Informe quem gerou o desvio ou marque A identificar.");
   } else {
     const dialog = $("#close-dialog");
     dialog.returnValue = "cancel";
@@ -858,12 +905,13 @@ $("#close-dialog").addEventListener("close", event=>{
   let blocked=false;
   const committed = change(record=>{
     const info = audit(record);
-    if (!record.owner.trim() || info.pending.length || info.reasons.length) {
+    if (!record.owner.trim() || info.pending.length || info.reasons.length || (sendsToMonitor()&&(!readyForMonitor(record)||missingAttribution(record)))) {
       data = record;
       blocked = true;
       return false;
     }
     record.closed = new Date().toISOString();
+    if(viaPortal)record.monitorSchema=2;
     if(sendsToMonitor())record.monitorPending=true;
   });
   render();
@@ -893,7 +941,7 @@ document.addEventListener("click", async event=>{
     change(record=>{
       const prior=record.c[rowKey] || {};
       const changed=prior.v!==value;
-      record.c[rowKey]={...prior,v:value,inspectedAt:changed||!prior.inspectedAt?new Date().toISOString():prior.inspectedAt};
+      record.c[rowKey]={...prior,v:value,responsible:value===1?null:prior.responsible,inspectedAt:changed||!prior.inspectedAt?new Date().toISOString():prior.inspectedAt};
     });
     const row = control.closest("[data-row]");
     if (row?.isConnected) {
@@ -964,11 +1012,31 @@ document.addEventListener("change",event=>{
     void sendFinalized();
     $("#"+fieldId).focus({preventScroll:true});
   } else if (field.dataset.areaResponsible) {
-    const area=field.dataset.areaResponsible;
-    if(!["limpa","seca"].includes(area))return;
+    const area=field.dataset.areaResponsible, index=Number(field.dataset.areaIndex);
+    if(!cleanDry.includes(area)||![0,1,2].includes(index))return;
     const member=monitorRoster.get(turno)?.people.find(person=>person.id===field.value);
     if(field.value&&!member)return;
-    change(record=>{(record.areaPeople??={})[area]={responsibleId:member?.id??null,responsibleName:member?.name??null};});
+    if(change(record=>{
+      const slots=areaSlots(record,area);
+      if(member&&slots.some((p,i)=>i!==index&&p?.id===member.id))return false;
+      slots[index]=member||null;(record.areaPeople??={})[area]={members:slots};
+      for(const row of monitoringChecks().filter(x=>monitoredAreas[x.sec]===area)){
+       const ans=record.c[row.k];
+       if(ans?.responsible&&ans.responsible!==pendingAttribution&&!slots.some(p=>p?.id===ans.responsible))ans.responsible=null;
+      }
+    })){
+      const id=field.id;
+      render();document.getElementById(id)?.focus({preventScroll:true});
+    }
+  } else if (field.dataset.deviationOwner) {
+    const key=field.dataset.deviationOwner, row=monitoringChecks().find(x=>x.k===key);
+    if(!row)return;
+    change(record=>{
+      if(record.c[key]?.v!==0)return false;
+      const allowed=areaMembers(record,monitoredAreas[row.sec]).some(p=>p.id===field.value);
+      record.c[key].responsible=allowed||field.value===pendingAttribution?field.value:null;
+    });
+    refresh();
   } else if (field.id==="history-status") {
     historyStatus=field.value;
     drawHistory();

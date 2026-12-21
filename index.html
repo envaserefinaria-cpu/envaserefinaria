@@ -4588,13 +4588,22 @@ const monitorMonthDefault=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America
 const monitorHour=iso=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Campo_Grande',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(iso));
 const monitorOptions=(values,empty='Todos')=>'<option value="">'+esc(empty)+'</option>'+values.map(([k,n])=>'<option value="'+esc(k)+'">'+esc(n)+'</option>').join('');
 const monitorPct=(earned,possible)=>possible?nf(Math.max(0,earned)*100/possible,1)+'%':'Sem nota';
+const monitorTeam=(record,area)=>{
+ const list=area==='limpa'?record.cleanTeam:record.dryTeam;
+ return Array.isArray(list)?list:[area==='limpa'?{id:record.cleanId,name:record.clean}:{id:record.dryId,name:record.dry}];
+};
 function monitorTotals(records){
  const execution=new Map(),inspection=new Map();
  for(const r of records){
-  for(const [area,id,name] of [['limpa',r.cleanId,r.clean],['seca',r.dryId,r.dry]]){
-   const parts=r.answers.filter(a=>a.area===area);
-   const v=execution.get(id)||{name,earned:0,possible:0,checks:0};v.checks++;
-   v.earned+=parts.reduce((n,a)=>n+(a.value===1?1:a.double?-1:0),0);v.possible+=parts.length;execution.set(id,v);
+  for(const area of ['limpa','seca']){
+   const team=monitorTeam(r,area);
+   const separate=Array.isArray(area==='limpa'?r.cleanTeam:r.dryTeam);
+   const inArea=r.answers.filter(a=>a.area===area);
+   for(const {id,name} of team){
+    const parts=separate?inArea.filter(a=>a.value===1||a.responsibleId===id):inArea;
+    const v=execution.get(id)||{name,earned:0,possible:0,checks:0};if(parts.length)v.checks++;
+    v.earned+=parts.reduce((n,a)=>n+(a.value===1?1:a.double?-1:0),0);v.possible+=parts.length;execution.set(id,v);
+   }
   }
   const i=inspection.get(r.inspectorId)||{name:r.inspector,earned:0,possible:0,checks:0};
   if(r.review){const fields=[r.review.timing,r.review.quality,r.review.followup].filter(x=>typeof x==='boolean');
@@ -4639,25 +4648,27 @@ function aOperationalMonitor(){
   leader.value=[...leader.options].some(x=>x.value===choice)?choice:'';
   if(tab==='treinamentos')drawTraining();else draw();
  }
- const summary=(title,items,unit)=>'<h3>'+title+'</h3><div class="table-wrap"><table><thead><tr><th>Nome</th><th>Nota</th><th>'+unit+'</th></tr></thead><tbody>'+
- [...items.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(v=>'<tr><th scope="row">'+esc(v.name)+'</th><td>'+monitorPct(v.earned,v.possible)+'</td><td>'+v.checks+'</td></tr>').join('')+'</tbody></table></div>';
+ const summary=(title,items,unit,denominator=false)=>'<h3>'+title+'</h3><div class="table-wrap"><table><thead><tr><th>Nome</th><th>Nota</th>'+(denominator?'<th>Itens avaliados</th>':'')+'<th>'+unit+'</th></tr></thead><tbody>'+
+ [...items.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(v=>'<tr><th scope="row">'+esc(v.name)+'</th><td>'+monitorPct(v.earned,v.possible)+'</td>'+(denominator?'<td>'+v.possible+'</td>':'')+'<td>'+v.checks+'</td></tr>').join('')+'</tbody></table></div>';
  function draw(){
   if(!data||!active()||tab!=='notas')return;
   const records=data.checks.filter(r=>(!shift.value||shift.value===r.shift)&&(!leader.value||leader.value===(r.leader||'Sem gestor cadastrado')));
   const {execution,inspection}=monitorTotals(records);
-  const answerRow=a=>'<li>'+esc(a.label)+' · '+esc(monitorHour(a.at))+' · '+(a.value?'OK':'Não OK')+(a.note?' · '+esc(a.note):'')+(a.double?' · desconto dobrado':'')+'</li>';
+  const answerRow=(a,r)=>'<li>'+esc(a.label)+' · '+esc(monitorHour(a.at))+' · '+(a.value?'OK':'Não OK')+(a.note?' · '+esc(a.note):'')+(a.value===0&&a.area!=='utilidades'&&Array.isArray(r.cleanTeam)?' · Responsável: '+esc(a.responsibleName||'A identificar (sem desconto)'):'')+(a.double?' · desconto dobrado':'')+'</li>';
   const yn=(name,label,existing)=>'<label>'+label+'<br><select name="'+name+'" required><option value="">Selecione</option><option value="yes" '+(existing===true?'selected':'')+'>Atendido</option><option value="no" '+(existing===false?'selected':'')+'>Não atendido</option></select></label>';
   const recordsHtml=records.map(r=>{
    const deviations=r.answers.filter(a=>a.value===0);
+   const reviewable=deviations.filter(a=>a.area!=='utilidades'&&(!Array.isArray(r.cleanTeam)||a.responsibleId));
    return '<details class="card"><summary>'+esc(r.day.split('-').reverse().join('/')+' · Turno '+r.shift+' · '+r.inspector+(r.review?' · Revisado':' · Sem revisão'))+'</summary>'+
-    '<p>Área limpa: '+esc(r.clean)+'<br>Área seca: '+esc(r.dry)+'<br>Gestor: '+esc(r.leader||'Não cadastrado')+'</p>'+
-    '<details><summary>Fiscalizações e horários</summary><ul>'+r.answers.map(answerRow).join('')+'</ul></details>'+
+    '<p>Área limpa: '+esc(monitorTeam(r,'limpa').map(p=>p.name).join(', '))+'<br>Área seca: '+esc(monitorTeam(r,'seca').map(p=>p.name).join(', '))+'<br>Gestor: '+esc(r.leader||'Não cadastrado')+'</p>'+
+    '<details><summary>Fiscalizações e horários</summary><ul>'+r.answers.map(a=>answerRow(a,r)).join('')+'</ul></details>'+
     '<form class="mo-review" data-check="'+r.id+'"><h4>Avaliação do Operador 2</h4><div class="bar">'+yn('timing','Prazo',r.review?.timing)+yn('quality','Qualidade do registro',r.review?.quality)+(deviations.length?yn('followup','Encaminhamento',r.review?.followup):'')+'</div>'+
-    (deviations.some(a=>a.area!=='utilidades')?'<fieldset><legend>Desvios cuja responsabilidade foi confirmada</legend><p class="mut">O desconto só dobra quando há treinamento anterior exatamente nesta atividade.</p>'+
-     deviations.filter(a=>a.area!=='utilidades').map(a=>'<label style="display:block"><input type="checkbox" name="confirmed" value="'+esc(a.activity)+'" '+(r.review?.confirmed?.includes(a.activity)?'checked':'')+'> '+esc(a.label)+'</label>').join('')+'</fieldset>':'')+
+    (reviewable.length?'<fieldset><legend>Desvios cuja responsabilidade foi confirmada</legend><p class="mut">O desconto só dobra quando há treinamento anterior exatamente nesta atividade.</p>'+
+     reviewable.map(a=>'<label style="display:block"><input type="checkbox" name="confirmed" value="'+esc(a.activity)+'" '+(r.review?.confirmed?.includes(a.activity)?'checked':'')+'> '+esc(a.label)+(a.responsibleName?' · '+esc(a.responsibleName):'')+'</label>').join('')+'</fieldset>':'')+
     '<button class="b" type="submit">Salvar revisão</button></form></details>';
   }).join('');
-  root.innerHTML=(records.length?summary('Execução · Operador 1 e ajudante responsáveis',execution,'Inspeções por área')+
+  root.innerHTML=(records.length?summary('Execução · Colaboradores por área',execution,'Inspeções por área',true)+
+   '<p class="mut">Nos novos checklists, o item OK conta para a equipe da área. O item Não OK só entra na nota da pessoa identificada. Sem responsável identificado, não há desconto.</p>'+
    summary('Fiscalização · Operador 2',inspection,'Checklists revisados')+'<h3>Checklists finalizados</h3>'+recordsHtml:'<p>Não há checklists finalizados para este filtro.</p>');
   for(const form of root.querySelectorAll('.mo-review'))form.onsubmit=async e=>{
    e.preventDefault();const f=new FormData(form);
@@ -4740,7 +4751,7 @@ function bindOperationalChecklistBridge(){
      const roster=await supabaseClient.rpc('panel_monitor_roster',{target_shift:req.shift});
      result=roster.error?{error:true}:{data:{eligible:permitted.data===true,people:roster.data||[]}};
     }
-   }else if(req.op==='submit'&&req.body&&Array.isArray(req.body.answers)&&req.body.answers.length<250)result=await supabaseClient.rpc('panel_monitor_submit',req.body);
+   }else if(['submit','submit-team'].includes(req.op)&&req.body&&Array.isArray(req.body.answers)&&req.body.answers.length<250)result=await supabaseClient.rpc(req.op==='submit-team'?'panel_monitor_submit_team':'panel_monitor_submit',req.body);
    else return;
   }catch{result={error:true};}
   if(checklistPage.open&&source===checklistFrame.contentWindow&&AREA==='envase'&&canOpenSector('envase'))
@@ -4754,7 +4765,7 @@ bindOperationalChecklistBridge();
 function openChecklist(){
  if(AREA!=='envase'||!canOpenSector('envase')||checklistPage.open)return;
  if($('#nav-toggle').getClientRects().length)setModuleMenu(false,$('#nav').contains(document.activeElement));
- checklistFrame.src='./checklist-envase.html?v=monitor-20261220r2&monitor=1';
+ checklistFrame.src='./checklist-envase.html?v=monitor-20261220r3&monitor=1';
  checklistPage.showModal();
 }
 $('#checklist-back').addEventListener('click',()=>checklistPage.close());
