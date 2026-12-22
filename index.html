@@ -4616,13 +4616,19 @@ function monitorTotals(records){
  }
  return {execution,inspection};
 }
-const stageName=(stage,slot)=>stage==='e'?'Entrada':stage==='s'?'Saída':String(slot).padStart(2,'0')+'h–'+String((slot+1)%24).padStart(2,'0')+'h';
+const stageName=(stage,slot)=>{if(stage==='e')return 'Entrada';if(stage==='s')return 'Saída';
+ const pad=n=>String(n).padStart(2,'0'),h=slot<24?slot:Math.floor((slot-24)/2);
+ return slot<24?pad(h)+'h–'+pad((h+1)%24)+'h':(slot-24)%2===0?pad(h)+'h–'+pad(h)+'h30':pad(h)+'h30–'+pad((h+1)%24)+'h';};
 function stageReportCards(records){
  return records.length?records.map(r=>{
-  const status=r.annulled?'Anulado':'Recebido';
-  return '<details class="card"><summary>'+esc(r.day.split('-').reverse().join('/')+' · Turno '+r.shift+' · '+stageName(r.stage,r.slot)+' · '+status)+'</summary>'+
-   '<p>Fiscalização: '+esc(r.inspector_name)+'<br>Recebido em: '+esc(monitorHour(r.sent_at))+'</p>'+
-   '<ul>'+r.rows.map(x=>'<li><strong>'+esc(x.label)+'</strong> · '+esc(x.status)+(x.value!=null?' · '+esc(x.value+' / meta '+x.goal):'')+' · '+esc(monitorHour(x.at))+(x.note?' · '+esc(x.note):'')+(x.ownerName?' · Responsável: '+esc(x.ownerName):'')+'</li>').join('')+'</ul></details>';
+  const status=r.annulled?'Anulado':'Recebido',rows=Array.isArray(r.rows)?r.rows:[],
+   good=rows.filter(x=>['OK','Meta atingida'].includes(x.status)),bad=rows.filter(x=>['Não OK','Abaixo da meta'].includes(x.status)),total=good.length+bad.length;
+  const percent=total?(100*good.length/total).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'—';
+  const line=x=>'<li><strong>'+esc(x.label)+'</strong> · '+esc(x.status)+(x.value!=null?' · '+esc(x.value+' / meta '+x.goal):'')+' · '+esc(monitorHour(x.at))+(x.note?' · Justificativa: '+esc(x.note):'')+(x.ownerName?' · Responsável: '+esc(x.ownerName):'')+'</li>';
+  return '<details class="card"><summary>'+esc(r.day.split('-').reverse().join('/')+' · Turno '+r.shift+' · '+stageName(r.stage,r.slot)+' · '+status)+'<br>✓ '+good.length+' Conforme · ✗ '+bad.length+' Não conforme · '+esc(percent)+'</summary>'+
+   '<p>Fiscalização: '+esc(r.inspector_name)+'<br>Recebido em: '+esc(monitorHour(r.sent_at))+'<br>Total avaliado: '+total+'</p>'+
+   (bad.length?'<h4>Não conformidades</h4><ul>'+bad.map(line).join('')+'</ul>':'<p>Nenhuma não conformidade registrada.</p>')+
+   '<details><summary>Consultar respostas completas</summary><ul>'+rows.map(line).join('')+'</ul></details></details>';
  }).join(''):'<p>Nenhum relatório recebido para este filtro.</p>';
 }
 
@@ -4888,7 +4894,7 @@ bindOperationalChecklistBridge();
 function openChecklist(){
  if(AREA!=='envase'||!canOpenSector('envase')||checklistPage.open)return;
  if($('#nav-toggle').getClientRects().length)setModuleMenu(false,$('#nav').contains(document.activeElement));
- checklistFrame.src='./checklist-envase.html?v=monitor-20261221r10-gestor&monitor=1';
+ checklistFrame.src='./checklist-envase.html?v=monitor-20261222r11-meia-hora&monitor=1';
  checklistPage.showModal();
 }
 $('#checklist-back').addEventListener('click',()=>checklistPage.close());

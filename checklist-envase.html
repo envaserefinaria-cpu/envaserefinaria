@@ -288,11 +288,17 @@ const today = localDate(now);
 const currentShift = startHour < 6 || startHour >= 22 ? "C" : startHour < 14 ? "A" : "B";
 const storeKey = (day, shift) => `chk1:${day}:${shift}`;
 const key = () => storeKey(date, turno);
-const hours = (shift=turno) => Array.from({length:8}, (_, i) => (({A:6, B:14, C:22}[shift])+i)%24);
-const slot = hour => `${pad(hour)}h–${pad((hour+1)%24)}h`;
-const hourly = hour => NH.map(([code,label,equipment,target,detail]) => ({key:`h${hour}|${code}`,label,equipment,target,detail,hour}));
+// New IDs do not overlap the legacy hourly records. Operational date stays the shift start date.
+const HALF_START="2026-12-22";
+const halfMode=day=>day>=HALF_START;
+const halfSlot=h=>Number(h)>=24;
+const wallHour=h=>halfSlot(h)?Math.floor((Number(h)-24)/2):Number(h);
+const secondHalf=h=>halfSlot(h)&&(Number(h)-24)%2===1;
+const hours = (shift=turno,day=date) => Array.from({length:8}, (_, i) => (({A:6, B:14, C:22}[shift])+i)%24).flatMap(h=>halfMode(day)?[24+2*h,25+2*h]:[h]);
+const slot = h => {const hour=wallHour(h);return halfSlot(h)?(secondHalf(h)?pad(hour)+"h30–"+pad((hour+1)%24)+"h":pad(hour)+"h–"+pad(hour)+"h30"):pad(hour)+"h–"+pad((hour+1)%24)+"h";};
+const hourly = hour => (halfSlot(hour)&&!secondHalf(hour)?[]:NH).map(([code,label,equipment,target,detail]) => ({key:`h${hour}|${code}`,label,equipment,target,detail,hour}));
 const totals = NT.map(([code,label,target,detail]) => ({key:`t|${code}`,label,target,detail}));
-const quantities = (shift=turno) => [...hours(shift).flatMap(hourly), ...totals];
+const quantities = (shift=turno,day=date) => [...hours(shift,day).flatMap(hourly), ...totals];
 const isNumber = value => /^\d+$/.test(String(value ?? "")) && Number.isSafeInteger(Number(value));
 const hasAnswer = answer => answer?.v === 0 || answer?.v === 1;
 const filled = value => typeof value === "string" && !!value.trim();
@@ -337,7 +343,8 @@ function load() {
     failed = true;
   }
   const time = new Date().getHours();
-  hourSelected = hours().includes(time) ? time : hours()[0];
+  const selected=halfMode(date)?24+2*time+(new Date().getMinutes()>=30?1:0):time;
+  hourSelected = hours().includes(selected) ? selected : hours()[0];
   expanded.clear();
   pendingOnly = false;
 }
@@ -380,7 +387,7 @@ function measure(def, record=data) {
   return filled(record.n[def.key+"j"]) ? "low" : "missing";
 }
 
-function audit(record=data, shift=turno) {
+function audit(record=data, shift=turno, day=date) {
   const result = {checks:{}, checkTotals:{}, hours:{}, pending:[], reasons:[], deviations:0, answered:0};
   for (const stage of ["e","s"]) {
     const rows = checkRows(stage,record);
@@ -400,7 +407,7 @@ function audit(record=data, shift=turno) {
       }
     }
   }
-  for (const def of quantities(shift)) {
+  for (const def of quantities(shift,day)) {
     if(hourException(record,def.hour))continue;
     const state = measure(def,record);
     const task = {stage:def.hour === undefined ? "s" : "h", hour:def.hour, key:def.key, label:`${def.hour === undefined ? "" : slot(def.hour)+" · "}${def.label}`};
@@ -411,15 +418,27 @@ function audit(record=data, shift=turno) {
       if (state === "missing") result.reasons.push(task);
     }
   }
-  for (const hour of hours(shift)) result.hours[hour] = hourly(hour).map(def => measure(def,record));
-  result.hoursExpected=hours(shift).filter(h=>!hourException(record,h)).length;
-  result.hoursDone = Object.entries(result.hours).filter(([h])=>!hourException(record,h)).map(([,v])=>v).filter(states => states.every(state => state === "good" || state === "low")).length;
-  result.totalItems = result.checkTotals.e + result.checkTotals.s + quantities(shift).filter(q=>!hourException(record,q.hour)).length;
+  const modern=halfMode(day);
+  for (const hour of hours(shift,day)) result.hours[hour] = hourly(hour).map(def => measure(def,record));
+  const active=hours(shift,day).filter(h=>!hourException(record,h));
+  result.hoursExpected=active.length;
+  let routineTotal=0;
+  for(const h of active)for(const [id,label] of auditItems(h)){
+    const k=hourAuditKey(h,id),a=record.hourOps?.[k],task={stage:"h",hour:h,key:k,label:slot(h)+" · "+label};
+    if(modern){
+      routineTotal++;
+      if(!hasAnswer(a))result.pending.push(task);
+      else{result.answered++;if(a.v===0)result.deviations++;}
+    }
+    if(a?.v===0&&!filled(a.j))result.reasons.push(task);
+  }
+  result.hoursDone=active.filter(h=>modern?(viaPortal?receivedStage("h",h,record):auditItems(h).every(([id])=>{const a=record.hourOps?.[hourAuditKey(h,id)];return hasAnswer(a)&&(a.v===1||filled(a.j));})&&result.hours[h].every(v=>v==="good"||v==="low")):result.hours[h].every(v=>v==="good"||v==="low")).length;
+  result.totalItems = result.checkTotals.e + result.checkTotals.s + quantities(shift,day).filter(q=>!hourException(record,q.hour)).length+routineTotal;
   result.percent = Math.floor(result.answered / result.totalItems * 100);
-  for(const h of hours(shift))for(const [id,label] of HOURLY_INSPECTION){
-    if(hourException(record,h))continue;
-    const k=hourAuditKey(h,id),a=record.hourOps?.[k];
-    if(a?.v===0&&!filled(a.j))result.reasons.push({stage:"h",hour:h,key:k,label:slot(h)+" · "+label});
+  // New turns require every applicable stage to actually reach the server.
+  if(modern&&viaPortal&&!record.closed){
+    for(const step of ["e","s"])if(!receivedStage(step,undefined,record))result.pending.push({stage:step,label:(step==="e"?"Entrada":"Saída")+" · Enviar relatório"});
+    for(const h of active)if(!receivedStage("h",h,record))result.pending.push({stage:"h",hour:h,label:slot(h)+" · Enviar relatório"});
   }
   return result;
 }
@@ -443,7 +462,7 @@ const head = (title, description) => `<header class="page-head"><div><div class=
 function metrics(info) {
   const cards = [
     ["list-check","","Itens respondidos",info.answered,`/ ${info.totalItems}`],
-    ["clock-hour-4","lilac","Horas conferidas",info.hoursDone,"/ "+info.hoursExpected],
+    ["clock-hour-4","lilac","Faixas conferidas",info.hoursDone,"/ "+info.hoursExpected],
     ["alert-triangle","amber","Desvios registrados",info.deviations,""],
     ["report",info.reasons.length ? "amber" : "green","Falta justificar",info.reasons.length,""]
   ];
@@ -645,8 +664,8 @@ function showLocalAnnulled(){
    return '<li>'+esc(row.sec+' · '+row.grp+' · '+row.txt)+' · '+(ans.v===1?'OK':'Não OK')+
     (ans.j?' · '+esc(ans.j):'')+(who?' · '+esc(who):'')+'</li>';
   }).join('');
-  const hourRows=hourlyInspectionRecords(record,shift).map(row=>'<li>'+esc(row[1]+' · '+row[4]+' · '+row[7]+(row[8]?' · '+row[8]:''))+'</li>').join('');
-  const qty=quantities(shift).filter(d=>isNumber(record.n?.[d.key])).map(d=>'<li>'+esc((d.hour===undefined?'':slot(d.hour)+' · ')+d.label+': '+record.n[d.key])+'</li>').join('');
+  const hourRows=hourlyInspectionRecords(record,shift,day).map(row=>'<li>'+esc(row[1]+' · '+row[4]+' · '+row[7]+(row[8]?' · '+row[8]:''))+'</li>').join('');
+  const qty=quantities(shift,day).filter(d=>isNumber(record.n?.[d.key])).map(d=>'<li>'+esc((d.hour===undefined?'':slot(d.hour)+' · ')+d.label+': '+record.n[d.key])+'</li>').join('');
   return '<details class="panel"><summary>'+esc(formatDate(day)+' · Turno '+shift+' · Anulado')+'</summary><p>'+esc((record.owner||'Sem responsável')+' · Anulado em '+stamp(annulledAt))+'</p>'+
    (answers?'<h4>Respostas</h4><ul>'+answers+'</ul>':'')+(hourRows?'<h4>Verificações hora a hora</h4><ul>'+hourRows+'</ul>':'')+(qty?'<h4>Quantidades</h4><ul>'+qty+'</ul>':'')+'</details>';
  }).join('');
@@ -687,14 +706,14 @@ function aside(info) {
       <div class="progress-head"><h2 class="panel-title">${icon("list-check")} Progresso do turno</h2><strong data-percent>${info.percent}%</strong></div>
       <div class="progress" role="progressbar" aria-label="Itens respondidos" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${info.percent}"><span style="width:${info.percent}%"></span></div>
       <div class="path">
-        ${[["e","login","Entrada"],["h","clock-hour-4","Hora a hora"],["s","logout","Saída"]].map(([step,name,label])=> `<button type="button" data-page="${step}">${icon(name)} ${label}<span class="count" data-path="${step}">${stepCount(step,info)}</span></button>`).join("")}
+        ${[["e","login","Entrada"],["h","clock-hour-4",pages.h],["s","logout","Saída"]].map(([step,name,label])=> `<button type="button" data-page="${step}">${icon(name)} ${label}<span class="count" data-path="${step}">${stepCount(step,info)}</span></button>`).join("")}
       </div>
     </section>
   </aside>`;
 }
 
 function stepCount(step, info) {
-  return step === "h" ? `${info.hoursDone}/8` : `${info.checks[step]}/${info.checkTotals[step]}`;
+  return step === "h" ? `${info.hoursDone}/${info.hoursExpected}` : `${info.checks[step]}/${info.checkTotals[step]}`;
 }
 
 function sectorBadge(stage, name) {
@@ -785,8 +804,9 @@ const HOURLY_INSPECTION=[
   ['garrafas','Sem garrafas no chão'],
   ['limpeza','Setor limpo durante a produção']
 ];
+const auditItems=h=>halfSlot(h)?[...HOURLY_INSPECTION,['prensa','Garrafas posicionadas na prensa para teste de qualidade'],...(secondHalf(h)&&wallHour(h)%2===0?[['peso','Controle de peso da enchedora realizado']]:[])]:HOURLY_INSPECTION;
 const hourAuditKey=(h,id)=>'rotina|'+h+'|'+id;
-const hourAuditCount=(h,record=data)=>HOURLY_INSPECTION.filter(([id])=>hasAnswer(record.hourOps?.[hourAuditKey(h,id)])).length;
+const hourAuditCount=(h,record=data)=>auditItems(h).filter(([id])=>hasAnswer(record.hourOps?.[hourAuditKey(h,id)])).length;
 function hourlyInspectionRow(hour,[id,label]){
   const k=hourAuditKey(hour,id),a=data.hourOps?.[k]||{},locked=lockedHour(data,hour)?'disabled':'';
   return `<div class="check-row" data-row="${esc(k)}">
@@ -802,17 +822,18 @@ function hourlyInspectionPanel(info){
   if(data.closed&&!Object.keys(data.hourOps||{}).length)return '';
   return `<section class="panel" id="hourly-inspections">
     <div class="section-head"><div><h2>Verificações da operação</h2><p>Confira os itens de ${slot(hourSelected)}. Se marcar Não OK, justifique.</p></div>
-    <span data-hour-audit-count aria-live="polite">${esc(hourAuditCount(hourSelected)+"/"+HOURLY_INSPECTION.length)}</span></div>
-    ${HOURLY_INSPECTION.map(item=>hourlyInspectionRow(hourSelected,item)).join("")}
+    <span data-hour-audit-count aria-live="polite">${esc(hourAuditCount(hourSelected)+"/"+auditItems(hourSelected).length)}</span></div>
+    ${auditItems(hourSelected).map(item=>hourlyInspectionRow(hourSelected,item)).join("")}
   </section>`;
 }
-function hourlyInspectionRecords(record=data,shift=turno){
+function hourlyInspectionRecords(record=data,shift=turno,day=date){
   const rows=[];
-  for(const h of hours(shift))for(const [id,label] of HOURLY_INSPECTION){
+  for(const h of hours(shift,day))for(const [id,label] of auditItems(h)){
     const a=record.hourOps?.[hourAuditKey(h,id)];
-    if(!hasAnswer(a))continue;
-    const time=[slot(h),inspectionStamp(a.inspectedAt)].filter(Boolean).join(" · ");
-    rows.push(["Hora a hora — Verificações",time,"Operação","",label,"","",a.v===1?"OK":"Não OK",a.v===0?a.j||"":""]);
+    if(!hasAnswer(a)&&!halfMode(day))continue;
+    if(hourException(record,h))continue;
+    const time=[slot(h),inspectionStamp(a?.inspectedAt)].filter(Boolean).join(" · ");
+    rows.push([halfSlot(h)?"Meia em meia hora — Verificações":"Hora a hora — Verificações",time,"Operação","",label,"","",a?.v===1?"OK":a?.v===0?"Não OK":"Pendente",a?.v===0?a.j||"":""]);
   }
   return rows;
 }
@@ -911,7 +932,7 @@ async function loadSharedProgress(){
    rec={...fresh(),resetEpoch:p.dayEpoch};
    localStorage.setItem(storeKey(d,t),JSON.stringify(rec));
   }
-  for(const [h,epoch] of Object.entries(p.hourEpochs||{}))if(hours(t).includes(Number(h))&&epoch){
+  for(const [h,epoch] of Object.entries(p.hourEpochs||{}))if(hours(t,d).includes(Number(h))&&epoch){
    if(hourCorrection(rec,Number(h))?.epoch!==epoch){
     applyHourReset(d,t,Number(h),p.dayEpoch,epoch);
     rec=read(d,t)||rec;
@@ -920,7 +941,7 @@ async function loadSharedProgress(){
   const before=JSON.stringify(rec);
   if(Object.keys(p.exceptions||{}).length||rec.hourExceptions)rec.hourExceptions=p.exceptions||{};
   for(const s of p.stages){
-   if(!s.id||!s.at||!["e","h","s"].includes(s.stage)||s.stage==="h"&&!hours(t).includes(s.slot))continue;
+   if(!s.id||!s.at||!["e","h","s"].includes(s.stage)||s.stage==="h"&&!hours(t,d).includes(s.slot))continue;
    const sent=stageReceipt(s.stage,s.slot,rec),k=stageLocalKey(s.stage,s.slot);
    if(sent?.id!==s.id){
     const local=stageSnapshot(rec,s.stage,s.slot).filter(Boolean);
@@ -981,7 +1002,7 @@ function stageSnapshot(record,stage,h){
  };
  let list=[];
  if(stage==='e'||stage==='s')list=checkRows(stage,record).map(r=>check(r.k,[r.sec,r.grp,r.txt].join(' · '),record.c[r.k]));
- if(stage==='h')list=[...hourly(h).map(num),...HOURLY_INSPECTION.map(([id,title])=>{
+ if(stage==='h')list=[...hourly(h).map(num),...auditItems(h).map(([id,title])=>{
   const k=hourAuditKey(h,id);return check(k,title,record.hourOps?.[k]);
  })];
  if(stage==='h'&&viaPortal&&list[0]){
@@ -1049,9 +1070,9 @@ function applyHourReset(d,t,h,dayEpoch,hourEpoch){
   }
  }
  for(const def of hourly(h)){delete rec.n[def.key];delete rec.n[def.key+'j'];if(rec.inspectionTimes)delete rec.inspectionTimes[def.key];}
- for(const [id] of HOURLY_INSPECTION)if(rec.hourOps)delete rec.hourOps[hourAuditKey(h,id)];
+ for(const [id] of auditItems(h))if(rec.hourOps)delete rec.hourOps[hourAuditKey(h,id)];
  if(rec.hourCrew)delete rec.hourCrew[h];
- for(const k of [...hourly(h).map(d=>d.key),...HOURLY_INSPECTION.map(([id])=>hourAuditKey(h,id))]){
+ for(const k of [...hourly(h).map(d=>d.key),...auditItems(h).map(([id])=>hourAuditKey(h,id))]){
   if(rec.hourOwners)delete rec.hourOwners[k];if(rec.hourOwnerNames)delete rec.hourOwnerNames[k];
  }
  if(rec.stageSent)delete rec.stageSent[stageLocalKey('h',h)];
@@ -1089,7 +1110,7 @@ function openHourReset(){
  const state=hourResetStates.get(viewHourKey());if(!state?.allowed||hourBusy)return;
  hourIntent={day:date,shift:turno,slot:hourSelected,state,id:crypto.randomUUID()};
  hourResetForm.reset();hourResetForm.querySelector('[type=submit]').disabled=false;hourResetStatus.textContent='';
- const actual=new Date(date+'T12:00:00Z');if(turno==='C'&&hourSelected<6)actual.setUTCDate(actual.getUTCDate()+1);
+ const actual=new Date(date+'T12:00:00Z');if(turno==='C'&&wallHour(hourSelected)<6)actual.setUTCDate(actual.getUTCDate()+1);
  $('#hour-reset-target').textContent=formatDate(actual.toISOString().slice(0,10))+' · '+slot(hourSelected)+' · Turno '+turno;
  hourResetDialog.showModal();
 }
@@ -1137,16 +1158,16 @@ function hourArchives(){
 }
 
 function hourlyContent(info) {
-  const selector = hours().map(hour => `<button type="button" class="btn hour" data-slot="${hour}" aria-pressed="${hourSelected===hour}">${pad(hour)}h <small>${receivedStage('h',hour)?'Finalizado':'Pendente'}</small></button>`).join("");
+  const selector = hours().map(hour => `<button type="button" class="btn hour" data-slot="${hour}" aria-pressed="${hourSelected===hour}">${halfSlot(hour)?pad(wallHour(hour))+(secondHalf(hour)?"h30":"h"):pad(hour)+"h"} <small>${receivedStage('h',hour)?'Finalizado':'Pendente'}</small></button>`).join("");
   if(hourException(data,hourSelected))return `<div class="hours" role="group" aria-label="Horários do turno">${selector}</div>`+
     notice("Não se aplica: "+esc(hourException(data,hourSelected)));
   return `<div class="hours" role="group" aria-label="Horários do turno">${selector}</div>
-    <section class="panel"><div class="section-head"><div><h2>${slot(hourSelected)}</h2><p>Quantidades de produção. Valores abaixo da meta exigem justificativa.</p></div></div>
+    <section class="panel"><div class="section-head"><div><h2>${slot(hourSelected)}</h2><p>${hourly(hourSelected).length?"Conferência de insumos e verificações operacionais. Valores abaixo da meta exigem justificativa.":"Verificações operacionais desta meia hora."}</p></div></div>
     <div id="hour-reset-action" class="action-row"></div>
-    </section>${hourCrewUI(hourSelected)}<section class="panel" aria-label="Quantidades do horário">${hourly(hourSelected).map(numberRow).join("")}</section>
+    </section>${hourCrewUI(hourSelected)}${hourly(hourSelected).length?`<section class="panel" aria-label="Insumos do horário"><h2>Conferência de insumos</h2>${hourly(hourSelected).map(numberRow).join("")}</section>`:""}
     ${hourlyInspectionPanel(info)}
     ${stageControl("h",hourSelected)}
-    <div class="action-row end">${hours().indexOf(hourSelected)<7 ? button("Próxima hora "+icon("arrow-right"),`data-slot="${hours()[hours().indexOf(hourSelected)+1]}"`,"primary") : button("Ir para saída "+icon("arrow-right"),'data-page="s"',"primary")}</div>`;
+    <div class="action-row end">${hours().indexOf(hourSelected)<hours().length-1 ? button("Próxima faixa "+icon("arrow-right"),`data-slot="${hours()[hours().indexOf(hourSelected)+1]}"`,"primary") : button("Ir para saída "+icon("arrow-right"),'data-page="s"',"primary")}</div>`;
 }
 
 function issueList(items) {
@@ -1219,7 +1240,7 @@ function summary(info) {
     </section>
     ${info.reasons.length ? `<section class="panel report"><h2 class="panel-title">${icon("alert-triangle")} ${info.reasons.length} ${info.reasons.length===1?"desvio sem justificativa":"desvios sem justificativa"}</h2>${issueList(info.reasons)}${info.reasons.length>6?"<p>Os demais desvios aparecem no relatório completo.</p>":""}</section>` : ""}
     ${info.pending.length ? `<section class="panel report"><h2 class="panel-title">${icon("list-check")} Próximas pendências</h2>${issueList(info.pending)}${info.pending.length>6?"<p>Os demais itens em aberto aparecem no relatório completo.</p>":""}</section>` : ""}
-    <details class="panel report"><summary>Ver relatório completo</summary><pre>${esc(report(false))}</pre></details>`;
+    <section class="panel report"><h2>Relatório resumido</h2><pre style="white-space:pre-wrap">${esc(report())}</pre></section><details class="panel report"><summary>Consultar respostas completas</summary><pre style="white-space:pre-wrap">${esc(report(false))}</pre></details>`;
 }
 
 function historyRecords() {
@@ -1247,7 +1268,7 @@ function drawHistory() {
     return (historyStatus!=="annulled"&&(!historyStatus || (historyStatus==="closed" ? record.closed : !record.closed))) && haystack.includes(search);
   });
   $("#history-results").innerHTML = (historyStatus==="annulled" ? "" : filtered.length ? filtered.map(({day,shift,record})=>{
-    const info=audit(record,shift);
+    const info=audit(record,shift,day);
     return `<article class="record">${tile(record.closed?"archive":"report",record.closed?"green":"lilac")}
       <div><strong>${formatDate(day)} · Turno ${shift}</strong><small>${esc(record.owner || "Responsável pendente")} · ${info.answered}/${info.totalItems} itens</small></div>
       ${badge(record.closed?"Finalizado":"Rascunho",record.closed?"good":"warn")}
@@ -1258,6 +1279,8 @@ function drawHistory() {
 
 function render() {
   const info = audit();
+  const label=halfMode(date)?"Meia em meia hora":"Hora a hora";
+  pages.h=label;const menu=$(".nav-button[data-page=h] > span:nth-child(2)");if(menu)menu.textContent=label;
   const target = $("#main");
   let content = "";
   let lead = "";
@@ -1271,7 +1294,7 @@ function render() {
     lead = head("Entrada","Confira o estado dos setores, equipamentos e insumos ao assumir o turno.");
     content = entry("e")+stageControl("e",-1)+`<div class="action-row end">${button("Ir para hora a hora "+icon("arrow-right"),'data-page="h"',"primary")}</div>`;
   } else if (page === "h") {
-    lead = head("Hora a hora","Preencha só os horários pendentes. Os finalizados ficam disponíveis para consulta.");
+    lead = head(halfMode(date)?"Meia em meia hora":"Hora a hora","Preencha só os horários pendentes. Os finalizados ficam disponíveis para consulta.");
     content = hourlyContent(info);
   } else if (page === "s") {
     lead = head("Saída","Registre o consumo e confira como a linha será entregue ao próximo turno.");
@@ -1321,7 +1344,7 @@ function refresh(info=audit()) {
    const h=Number(b.dataset.slot),label=receivedStage('h',h)?'Finalizado':'Pendente';
    b.setAttribute('aria-label',slot(h)+' · '+label);
   }
-  if(hourCount)hourCount.textContent=hourAuditCount(hourSelected)+"/"+HOURLY_INSPECTION.length;
+  if(hourCount)hourCount.textContent=hourAuditCount(hourSelected)+"/"+auditItems(hourSelected).length;
   for (const step of ["e","h","s"]) {
     const value = stepCount(step,info);
     $("#nav-"+step).textContent = value;
@@ -1351,10 +1374,12 @@ function refresh(info=audit()) {
     const states = info.hours[element.dataset.slot];
     const count = states.filter(state=>state!=="pending").length;
     const warn = states.includes("missing");
-    const status = count===0 ? "pending" : warn ? "warn" : count<4 ? "partial" : "good";
+    const required=states.length+auditItems(h).length;
+    const complete=count+audited;
+    const status = complete===0 ? "pending" : warn ? "warn" : complete<required ? "partial" : "good";
     element.dataset.status = status;
-    const label = {pending:"Pendente",partial:`${count}/4`,warn:"Justificar",good:"Conferido"}[status];
-    const routine=(!data.closed||Object.keys(data.hourOps||{}).length)?" · "+audited+"/7 rotina":"";
+    const label = {pending:"Pendente",partial:`${complete}/${required}`,warn:"Justificar",good:"Conferido"}[status];
+    const routine=(!data.closed||Object.keys(data.hourOps||{}).length)?" · "+audited+"/"+auditItems(h).length+" rotina":"";
     element.firstElementChild.textContent = label+routine;
     element.setAttribute("aria-label",slot(h)+" · "+label+routine);
   });
@@ -1393,23 +1418,31 @@ function records() {
   for (const def of quantities()) {
     if(hourException(data,def.hour))continue;
     const state = measure(def);
-    rows.push([def.hour===undefined?"Consumo do turno":"Hora a hora",def.hour===undefined?"":slot(def.hour),def.equipment || "","",def.label,def.target,state==="pending"?"":data.n[def.key],{pending:"Pendente",good:"Meta atingida",low:"Abaixo da meta",missing:"Abaixo da meta"}[state],state==="low"||state==="missing"?data.n[def.key+"j"] || "":""]);
+    rows.push([def.hour===undefined?"Consumo do turno":"Insumos por hora",def.hour===undefined?"":slot(def.hour),def.equipment || "","",def.label,def.target,state==="pending"?"":data.n[def.key],{pending:"Pendente",good:"Meta atingida",low:"Abaixo da meta",missing:"Abaixo da meta"}[state],state==="low"||state==="missing"?data.n[def.key+"j"] || "":""]);
   }
   rows.push(...hourlyInspectionRecords());
   return rows;
 }
 
 function report(compact=true) {
-  const info = audit();
-  const result = [`CHECKLIST DE TURNO · ${recordId()}`,`${formatDate(date)} · Turno ${turno} (${shiftLabels[turno]})`,`Responsável: ${data.owner.trim() || "Pendente"}`,
-    data.closed ? `Finalizado em ${stamp(data.closed)}` : "Rascunho", "",
-    `Respostas: ${info.answered}/${info.totalItems} · Horas conferidas: ${info.hoursDone}/${info.hoursExpected} · Desvios: ${info.deviations} · Sem justificativa: ${info.reasons.length}`];
-  for (const row of records()) {
+  const info=audit(),rows=records(),good=rows.filter(r=>["OK","Meta atingida"].includes(r[7])).length,
+    bad=rows.filter(r=>["Não OK","Abaixo da meta"].includes(r[7])).length,
+    pending=rows.filter(r=>r[7]==="Pendente").length,na=rows.filter(r=>r[7]==="Não se aplica").length;
+  const total=good+bad,percent=total?(100*good/total).toLocaleString("pt-BR",{maximumFractionDigits:1}):"—";
+  const result=[`CHECKLIST 5S · ${recordId()}`,`${formatDate(date)} · Turno ${turno} (${shiftLabels[turno]})`,`Responsável: ${data.owner.trim()||"Pendente"}`,
+    data.closed?`Finalizado em ${stamp(data.closed)}`:"Rascunho","",
+    `✓ Conforme: ${good}`,`✗ Não conforme: ${bad}`,`Total avaliado: ${total} · Conformidade: ${percent==="—"?percent:percent+"%"}`];
+  if(pending)result.push("Pendentes: "+pending);
+  if(na)result.push("Não se aplica: "+na);
+  if(halfMode(date)&&viaPortal)result.push("Faixas recebidas: "+info.hoursDone+"/"+info.hoursExpected);
+  if(bad)result.push("","NÃO CONFORMIDADES");
+  else result.push("","Nenhuma não conformidade registrada.");
+  for (const row of rows) {
     const [stage,time,sector,equipment,label,goal,actual,status,reason] = row;
-    if (compact && status!=="Não OK" && status!=="Abaixo da meta" && status!=="Não se aplica") continue;
+    if (compact && !["Não OK","Abaixo da meta"].includes(status)) continue;
     const noteNeeded = status==="Não OK" || status==="Abaixo da meta";
     result.push("",`[${stage}${time ? " · "+time : ""}] ${[sector,equipment,label].filter(Boolean).join(" / ")}`,
-      `${status}${goal!=="" ? ` · Quantidade ${actual===""?"—":actual} / Meta ${goal}` : ""}${noteNeeded || status==="Não se aplica" ? " · "+(reason.trim()||"Sem justificativa") : ""}`);
+      `${status}${goal!=="" ? ` · Quantidade ${actual===""?"—":actual} / Meta ${goal}` : ""}${noteNeeded || status==="Não se aplica" ? " · Justificativa: "+(reason.trim()||"Sem justificativa") : ""}`);
   }
   return result.join("\n");
 }
@@ -1524,7 +1557,7 @@ document.addEventListener("click", async event=>{
     render();
     $("[data-filter]").focus();
   } else if (dataset.hourAudit) {
-    const key=dataset.hourAudit, spec=HOURLY_INSPECTION.find(([id])=>hourAuditKey(hourSelected,id)===key), value=Number(dataset.value);
+    const key=dataset.hourAudit, spec=auditItems(hourSelected).find(([id])=>hourAuditKey(hourSelected,id)===key), value=Number(dataset.value);
     if(!spec||page!=="h"||![0,1].includes(value))return;
     if(!change(record=>{
       const rows=(record.hourOps??={}),old=rows[key]||{};
@@ -1571,7 +1604,7 @@ document.addEventListener("click", async event=>{
   } else if (dataset.close !== undefined) requestClose();
   else if (dataset.export !== undefined) exportCSV();
   else if (dataset.print !== undefined) {
-    $("#print").innerHTML = `<h1>Checklist de turno · Linha de envase</h1><pre>${esc(report(false))}</pre>`;
+    $("#print").innerHTML = `<h1>Checklist de turno · Linha de envase</h1><pre>${esc(report())}</pre>`;
     window.print();
   } else if (dataset.copy !== undefined) {
     const content = report();
@@ -1626,7 +1659,7 @@ document.addEventListener("change",event=>{
      if(member&&selected.some((p,i)=>i!==index&&p?.id===member.id))return false;
      selected[index]=member||null;
      ((rec.hourCrew??={})[h]??={})[area]=selected;
-     for(const k of [...hourly(h).map(d=>d.key),...HOURLY_INSPECTION.map(([id])=>hourAuditKey(h,id))]){
+     for(const k of [...hourly(h).map(d=>d.key),...auditItems(h).map(([id])=>hourAuditKey(h,id))]){
       const saved=rec.hourOwners?.[k];
       if(saved&&saved!==pendingAttribution&&!hourCandidates(rec,h,k).some(p=>p.id===saved))delete rec.hourOwners[k];
      }
