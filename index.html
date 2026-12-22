@@ -1278,6 +1278,64 @@ body:has(#checklist-page[open]){overflow:hidden}
  #profile-training-list .training-receipt-box{display:grid;gap:6px;min-width:0}
  #profile-training-list .training-receipt-box button{min-width:0;width:100%;white-space:normal;min-height:44px;overflow-wrap:anywhere}
 }
+@media screen{
+ #mo-training-home{display:grid;gap:12px;min-width:0}
+ #mo-training-home[hidden],#mo-training[hidden],#mo-print-panel[hidden],#mo-training-home [hidden],#mo-training [hidden]{display:none!important}
+ #mo-training-home .training-main-title{font-size:clamp(20px,2.3vw,28px)!important;margin:0}
+ #mo-training-home>.mut{margin:0}
+ #mo-training-home .training-quick-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;min-width:0}
+ #mo-training-home .training-quick-actions button{min-height:48px;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.25;font-weight:650}
+ #mo-training-home .training-quick-actions .training-new-primary{grid-column:span 1}
+ #mo-training-home .training-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+ #mo-training-home .training-nav button{min-height:44px;min-width:0;white-space:normal;line-height:1.2;padding:8px 2px;font-weight:650;overflow-wrap:anywhere}
+ #mo-training-home .training-list-panel{display:grid;gap:10px;min-width:0}
+ #mo-training-home .training-list-panel h4{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+ #mo-training-home .training-list-panel .training-fields,#mo-training-home #mo-course-filters,#mo-print-panel .training-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #mo-training-home .training-course{position:relative;min-width:0;overflow:visible}
+ #mo-training-home .training-accept-badge{display:block;width:max-content;max-width:100%;margin:7px 0 0 14px;padding:5px 9px;border-radius:12px;color:#75460a;background:#fff0d5;font-size:.78rem;font-weight:700}
+ #mo-training-home .training-accept-badge.complete{background:#e1f2e8;color:#17674d}
+ #mo-training-home .training-course-meta{line-height:1.4;display:block}
+ #mo-training-home #mo-template-list,#mo-training-home #mo-plans{display:grid;gap:10px;min-width:0}
+ #mo-content .training-back{width:max-content;max-width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ #mo-content .training-linked{padding:12px;border:1px solid #bfd8c7;border-radius:11px;background:#e8f3eb;color:#14583c;font-weight:650;line-height:1.4;overflow-wrap:anywhere;min-width:0}
+ #mo-training .training-person-hint{display:block;color:var(--mut);font-size:.8rem;margin-top:4px}
+ #mo-content #mo-print-panel{display:grid;gap:13px;min-width:0;padding:clamp(12px,3vw,20px)}
+ #mo-content #mo-print-choices{display:grid;gap:8px;min-width:0}
+ #mo-content .training-print-option{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:start;min-width:0;border:1px solid var(--bd);border-radius:11px;padding:12px;cursor:pointer;background:var(--sf)}
+ #mo-content .training-print-option:has(input:checked){background:#e6f2e9;border-color:#9abdac}
+ #mo-content :is(.training-print-option,#mo-print-panel .training-choice) input{width:20px;height:20px;margin:2px 0 0;accent-color:#17674d}
+ #mo-content .training-print-option small{display:block;margin-top:5px;color:var(--mut);font-size:.82rem;overflow-wrap:anywhere}
+ #mo-content #mo-print-panel>.training-choice{display:flex;gap:9px;align-items:center}
+ #mo-content #mo-home-status:not(:empty){padding:10px 12px;background:#e7f3e9;border-radius:9px;color:#166246;font-weight:600}
+}
+@media screen and (max-width:720px){
+ #mo-training-home .training-quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #mo-training-home .training-quick-actions .training-new-primary{grid-column:1/-1}
+ #mo-training-home .training-nav button{font-size:clamp(11px,3vw,14px);padding:8px 2px}
+ #mo-training-home .training-nav{gap:4px}
+ #mo-training-home #mo-course-filters,#mo-training-home .training-list-panel .training-fields,#mo-print-panel .training-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
+@media screen and (max-width:360px){
+ #mo-training-home .training-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #mo-training-home .training-quick-actions button{padding-inline:7px}
+}
+@media screen{
+ #mo-training-home #mo-courses .training-course summary:has(.training-accept-badge){display:grid;grid-template-columns:minmax(0,1fr) auto 12px;grid-template-rows:auto auto;gap:5px 8px;align-items:center;padding:13px 0}
+ #mo-training-home #mo-courses .training-course summary .training-course-title{grid-column:1;grid-row:1;min-width:0}
+ #mo-training-home #mo-courses .training-course summary .training-course-meta{grid-column:1;grid-row:2;min-width:0;margin:0}
+ #mo-training-home #mo-courses .training-course summary .training-accept-badge{grid-column:2;grid-row:1/3;margin:0;text-align:center;max-width:110px;line-height:1.3}
+ #mo-training-home #mo-courses .training-course summary:has(.training-accept-badge)::after{content:'›';grid-column:3;grid-row:1/3;color:#17674d;font-size:16px;text-align:center;min-width:0;overflow:hidden}
+ #mo-training-home #mo-courses .training-course[open] summary:has(.training-accept-badge)::after{content:'⌄'}
+}
+@media screen{
+ #mo-training-home #mo-courses .training-course summary:has(.training-accept-badge){grid-template-columns:minmax(0,1fr) minmax(62px,94px) 22px;min-width:0;list-style:none}
+ #mo-training-home #mo-courses .training-course summary:has(.training-accept-badge)::marker{content:''}
+ #mo-training-home #mo-courses .training-course summary:has(.training-accept-badge)::-webkit-details-marker{display:none}
+ #mo-training-home #mo-courses .training-course summary .training-accept-badge{width:auto;min-width:0;max-width:100%;overflow-wrap:anywhere}
+}
+@media screen and (min-width:361px) and (max-width:720px){
+ #dashboard #mo-training-home .training-nav button{font-size:11px;white-space:nowrap;padding:7px 2px;overflow-wrap:normal}
+}
 </style><link rel="stylesheet" href="./painel-glass.css?v=a5fe9a49eaee">
 </head><body class="home coamo-glass">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -4997,22 +5055,52 @@ function aOperationalMonitor(){
  function drawTraining(){
   const areas={limpa:'Área limpa',seca:'Área seca'};
   const activities=Object.entries(areas).map(([area,label])=>'<details class="training-activity-group" open><summary>'+label+'</summary>'+data.catalog.filter(a=>a.area===area).map(a=>'<label class="training-choice"><input type="checkbox" name="activity" value="'+esc(a.id)+'"><span>'+esc(a.label)+'</span></label>').join('')+'</details>').join('');
-  root.innerHTML='<h3>Treinamentos</h3><p class="mut">Cadastre uma capacitação uma única vez, programe novas turmas e acompanhe o recebimento dos avisos.</p>'+
-   '<div class="card training-section"><h3>Treinamentos e programação</h3><label class="training-field">Filtrar turno <select id="mo-course-filter"><option value="">Todos os turnos autorizados</option></select></label><div class="training-actions"><button class="b" type="button" id="mo-train-new">Novo / programar</button><button class="b" type="button" id="mo-train-refresh">Atualizar lista</button><button class="b" type="button" id="mo-train-print" disabled>Imprimir listas</button></div><h4>Programados</h4><div id="mo-plans" aria-live="polite">Carregando programação…</div><h4>Treinamentos realizados</h4><div id="mo-courses" aria-live="polite">Carregando treinamentos…</div></div>'+
-   '<form id="mo-training" class="card training-section"><h4>Cadastrar, programar ou registrar</h4><label class="training-field">Treinamento do catálogo <select id="mo-template"><option value="">Novo treinamento</option></select></label><p id="mo-catalog-info" class="mut" role="status"></p><label class="training-field">Nome do treinamento<input name="title" maxlength="150" required placeholder="Ex.: Controle de peso"></label>'+
-   '<label class="training-field">Tipo de registro <select name="mode"><option value="done">Realizado: enviar confirmação de presença</option><option value="plan">Programar para outro dia</option></select></label><div class="training-fields"><label class="training-field">Turno <select name="shift" required>'+monitorOptions([['A','Turno A'],['B','Turno B'],['C','Turno C']],'Selecione')+'</select></label>'+
+  root.innerHTML='<div id="mo-training-home"><h3 class="training-main-title">Treinamentos</h3><p class="mut">Ações rápidas · abra apenas o que você precisa.</p>'+
+   '<div class="training-quick-actions"><button class="b training-new-primary" type="button" id="mo-train-new">＋ Novo treinamento</button><button class="g" type="button" id="mo-train-plan">▦ Programar</button><button class="g" type="button" id="mo-train-register">✓ Registrar realizado</button><button class="g" type="button" id="mo-train-refresh">↻ Atualizar lista</button><button class="g" type="button" id="mo-train-print">Imprimir lista</button></div>'+
+   '<p id="mo-home-status" role="status" aria-live="polite"></p><h3>Acompanhamento</h3><nav class="training-nav" aria-label="Listas de treinamentos"><button type="button" class="b" data-training-tab="done" aria-pressed="true">Realizados</button><button type="button" class="g" data-training-tab="plan" aria-pressed="false">Programados</button><button type="button" class="g" data-training-tab="catalog" aria-pressed="false">Catálogo</button><button type="button" class="g" data-training-tab="history" aria-pressed="false">Histórico</button></nav>'+
+   '<div id="mo-course-filters" class="training-fields"><label class="training-field">Mês <input type="month" id="mo-course-month" value="'+monitorMonthDefault()+'"></label><label class="training-field">Turno <select id="mo-course-filter"><option value="">Todos os turnos</option></select></label></div>'+
+   '<section id="mo-done-panel" class="training-list-panel"><h4>Treinamentos realizados <span id="mo-course-count" class="mut"></span></h4><div id="mo-courses" aria-live="polite">Carregando treinamentos…</div></section>'+
+   '<section id="mo-plan-panel" class="training-list-panel" hidden><h4>Treinamentos programados</h4><div id="mo-plans" aria-live="polite">Carregando programação…</div></section>'+
+   '<section id="mo-catalog-panel" class="training-list-panel" hidden><h4>Catálogo de treinamentos</h4><div id="mo-template-list" aria-live="polite">Carregando catálogo…</div></section>'+
+   '<section id="mo-history-panel" class="training-list-panel" hidden><h4>Histórico por colaborador</h4><div class="training-fields"><label class="training-field">Turno <select id="mo-history-shift"><option value="">Selecione</option></select></label><label class="training-field">Colaborador <select id="mo-history-person" disabled><option value="">Selecione o turno</option></select></label></div><div id="mo-history" aria-live="polite"></div><p class="mut">O histórico e a dupla confirmação continuam preservados.</p></section></div>'+
+   '<form id="mo-training" class="card training-section" hidden><button type="button" class="g training-back" data-training-back>‹ Voltar para treinamentos</button><h3 id="mo-form-title">Novo treinamento</h3><p id="mo-catalog-info" class="mut" role="status"></p>'+
+   '<label class="training-field" id="mo-template-field">Treinamento <select id="mo-template"><option value="">Selecione do catálogo</option></select></label><label class="training-field" id="mo-training-name">Nome do treinamento<input name="title" maxlength="150" required placeholder="Ex.: Controle de peso"></label>'+
+   '<select name="mode" hidden><option value="template">Novo treinamento</option><option value="done">Registrar realizado</option><option value="plan">Programar</option></select>'+
+   '<div id="mo-activity-linked" class="training-linked" hidden></div>'+
+   '<div class="training-fields" id="mo-session-fields"><label class="training-field">Turno <select name="shift" required>'+monitorOptions([['A','Turno A'],['B','Turno B'],['C','Turno C']],'Selecione')+'</select></label>'+
    '<label class="training-field"><span id="mo-date-label">Realizado em (Dourados)</span> <input type="datetime-local" name="done" required></label></div>'+
-   '<fieldset class="training-fieldset"><legend>Atividades vinculadas</legend><label class="training-field">Buscar atividade<input id="mo-activity-search" type="search" placeholder="Pesquisar no checklist" style="width:100%"></label><p id="mo-selected-count" class="mut">0 selecionadas</p>'+
-   '<div class="training-activities">'+activities+'</div><button class="b" type="button" id="mo-template-save">Salvar nome e atividades no catálogo</button></fieldset>'+
-   '<fieldset class="training-fieldset"><legend>Participantes</legend><div id="mo-participants" aria-live="polite">Selecione o turno.</div></fieldset>'+
-   '<p class="mut" id="mo-training-help">Ao enviar, você confirma que ministrou o treinamento aos participantes selecionados. Eles precisam confirmar pelo próprio login.</p>'+
-   '<button class="b" type="submit" disabled>Confirmar e enviar aos participantes</button><p id="mo-train-status" role="status"></p></form>'+
-   '<div class="card training-section"><h3>Histórico por colaborador</h3><label class="training-field">Colaborador <select id="mo-history-person" disabled><option value="">Selecione o turno acima</option></select></label>'+
-   '<div id="mo-history" aria-live="polite"></div><p class="mut">Registros antigos mantidos. Nos novos treinamentos, somente desvios posteriores à dupla confirmação, na mesma atividade, podem receber desconto dobrado, após aprovação da Gestão.</p></div>';
+   '<fieldset class="training-fieldset" id="mo-activity-fields"><legend>Atividades vinculadas</legend><label class="training-field">Buscar atividade<input id="mo-activity-search" type="search" placeholder="Pesquisar no checklist" style="width:100%"></label><p id="mo-selected-count" class="mut">0 selecionadas</p><div class="training-activities">'+activities+'</div></fieldset>'+
+   '<fieldset class="training-fieldset" id="mo-participant-fields"><legend>Selecione os colaboradores</legend><div id="mo-participants" aria-live="polite">Selecione o turno.</div></fieldset>'+
+   '<p class="mut" id="mo-training-help"></p><button class="b" type="button" id="mo-template-save">Salvar treinamento no catálogo</button><button class="b" type="submit" disabled>Confirmar e enviar aos participantes</button><p id="mo-train-status" role="status"></p></form>'+
+   '<section id="mo-print-panel" class="card training-section" hidden><button type="button" class="g training-back" data-training-back>‹ Voltar para treinamentos</button><h3>Imprimir lista de presença</h3><p class="mut">Marque somente os treinamentos que deseja no PDF A4.</p>'+
+   '<div class="training-fields"><label class="training-field">Mês <input type="month" id="mo-print-month" value="'+monitorMonthDefault()+'"></label><label class="training-field">Turno <select id="mo-print-shift"><option value="">Todos os turnos</option></select></label></div>'+
+   '<label class="training-choice"><input type="checkbox" id="mo-print-all"><span>Selecionar todos neste filtro</span></label><div id="mo-print-choices"></div><p id="mo-print-count" class="training-linked" role="status">0 selecionados</p><button class="b" type="button" id="mo-print-confirm" disabled>Gerar PDF A4 selecionado</button></section>';
   const form=$('#mo-training'),fshift=form.elements.namedItem('shift'),btn=form.querySelector('button[type="submit"]'),list=$('#mo-participants'),person=$('#mo-history-person'),history=$('#mo-history'),info=$('#mo-train-status'),courses=$('#mo-courses');
   let turnTicket=0,hisTicket=0,courseTicket=0,people=[],saving=false,requestId=null,requestFingerprint='';
   let loadedCourses=[],authorizedShifts=[],allCourses=[],openAfterSave=null,templateRows=[],planRows=[],planTicket=0;const printAll=$('#mo-train-print'),courseFilter=$('#mo-course-filter'),template=$('#mo-template'),mode=form.elements.namedItem('mode'),plans=$('#mo-plans'),catalogInfo=$('#mo-catalog-info');
-  $('#mo-train-new').onclick=()=>{form.scrollIntoView({block:'start',behavior:'smooth'});form.elements.namedItem('title').focus({preventScroll:true});};
+  const home=$('#mo-training-home'),printPanel=$('#mo-print-panel'),listMonth=$('#mo-course-month'),historyShift=$('#mo-history-shift'),printMonth=$('#mo-print-month'),printShift=$('#mo-print-shift'),printChoices=$('#mo-print-choices'),printSelected=new Set();
+  let listTab='done',listLoaded=false,historyRosterTicket=0;
+  const formTitle=$('#mo-form-title'),titleField=form.elements.namedItem('title'),templateSave=$('#mo-template-save'),selectedActivities=()=>[...form.querySelectorAll('[name="activity"]:checked')].map(x=>x.value).sort();
+  const monthOf=value=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Campo_Grande',year:'numeric',month:'2-digit'}).format(new Date(value));
+  const matches=(c,m,t,field)=>!t||c.shift===t;
+  const inFilter=(c,m,t,field)=>matches(c,m,t,field)&&(!m||monthOf(c[field])===m);
+  const templateMatch=t=>t.title===titleField.value.trim()&&JSON.stringify([...t.activityIds].sort())===JSON.stringify(selectedActivities());
+  function showScreen(which){home.hidden=which!=='home';form.hidden=which!=='form';printPanel.hidden=which!=='print';const page=which==='home'?home:which==='form'?form:printPanel;page.scrollIntoView({block:'start'});}
+  function showList(which){listTab=which;for(const b of home.querySelectorAll('[data-training-tab]')){const chosen=b.dataset.trainingTab===which;b.className=chosen?'b':'g';b.setAttribute('aria-pressed',String(chosen));}
+   $('#mo-done-panel').hidden=which!=='done';$('#mo-plan-panel').hidden=which!=='plan';$('#mo-catalog-panel').hidden=which!=='catalog';$('#mo-history-panel').hidden=which!=='history';$('#mo-course-filters').hidden=which==='catalog'||which==='history';
+   if(which==='history'&&person.options.length<=1)void loadHistoryPeople();
+  }
+  function openForm(which,specific=null,keep=true){
+   const fromMode=mode.value,hasOld=!!titleField.value||selectedActivities().length>0;
+   if(!keep||(!hasOld&&fromMode!==which)){titleField.value='';for(const c of form.querySelectorAll('[name="activity"],[name="staff"]'))c.checked=false;template.value='';requestId=null;requestFingerprint='';}
+   mode.value=which;if(specific)setTemplate(specific);refreshTemplateSelection();
+   syncMode(true);showScreen('form');if(which==='template')titleField.focus({preventScroll:true});else template.focus({preventScroll:true});
+   if(which!=='template'&&fshift.value&&!people.length)void loadPeople();
+  }
+  $('#mo-train-new').onclick=()=>openForm('template');$('#mo-train-plan').onclick=()=>openForm('plan');$('#mo-train-register').onclick=()=>openForm('done');
+  for(const b of root.querySelectorAll('[data-training-back]'))b.onclick=()=>{if(!saving){if(!form.hidden)saveDraft();showScreen('home');}};
+  for(const b of home.querySelectorAll('[data-training-tab]'))b.onclick=()=>{showList(b.dataset.trainingTab);if(b.dataset.trainingTab==='history'&&!person.value)void loadHistoryPeople();};
+
   const draftKey='coamo-training-draft-v2:'+(typeof accessProfile!=='undefined'?accessProfile?.id||'none':'test');
   let draft=null;
   try{draft=JSON.parse(sessionStorage.getItem(draftKey)||'null');}catch{}
@@ -5030,7 +5118,7 @@ function aOperationalMonitor(){
    return 'Não foi possível concluir o registro'+(code?' (código '+code.replace(/[^A-Za-z0-9]/g,'').slice(0,12)+')':'')+'. Seus dados permanecem preenchidos.';
   };
   const live=()=>form.isConnected&&active()&&tab==='treinamentos';
-  const canSave=()=>{const n=form.querySelectorAll('[name="activity"]:checked').length;$('#mo-selected-count').textContent=n+' selecionada(s)';btn.disabled=saving||!form.checkValidity()||!n||!form.querySelector('[name="staff"]:checked');btn.style.opacity=btn.disabled?'.65':'1';};
+  const canSave=()=>{const n=selectedActivities().length;$('#mo-selected-count').textContent=n+' selecionada(s)';$('#mo-activity-linked').textContent=n?n+' atividade(s) vinculada(s) automaticamente':'Selecione um treinamento do catálogo';btn.disabled=saving||mode.value==='template'||!form.checkValidity()||!titleField.value.trim()||!n||!form.querySelector('[name="staff"]:checked');btn.style.opacity=btn.disabled?'.65':'1';templateSave.disabled=saving||!titleField.value.trim()||!n;};
   const fmt=v=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Campo_Grande',dateStyle:'short',timeStyle:'short'}).format(new Date(v));
   const localNow=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Campo_Grande',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).replace(' ','T');
   form.elements.namedItem('done').value=draft?.done||localNow;
@@ -5040,35 +5128,44 @@ function aOperationalMonitor(){
   $('#mo-activity-search').oninput=e=>{let q=e.target.value.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'');for(const row of form.querySelectorAll('[name="activity"]'))row.closest('label').hidden=!!q&&!row.parentElement.textContent.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(q)&&!row.checked;};
   function localTime(value=new Date()){return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Campo_Grande',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(value).replace(' ','T');}
   function syncMode(change=false){
-   const isPlan=mode.value==='plan',field=form.elements.namedItem('done'),now=localTime();
+   const isPlan=mode.value==='plan',isTemplate=mode.value==='template',field=form.elements.namedItem('done'),now=localTime();
+   formTitle.textContent=isTemplate?'Novo treinamento':isPlan?'Programar treinamento':'Registrar treinamento realizado';
+   $('#mo-template-field').hidden=isTemplate;$('#mo-training-name').hidden=!isTemplate;titleField.readOnly=!isTemplate;$('#mo-activity-fields').hidden=!isTemplate;$('#mo-activity-linked').hidden=isTemplate;
+   $('#mo-session-fields').hidden=isTemplate;$('#mo-participant-fields').hidden=isTemplate;$('#mo-training-help').hidden=isTemplate;btn.hidden=isTemplate;templateSave.hidden=!isTemplate;
    $('#mo-date-label').textContent=isPlan?'Programado para (Dourados)':'Realizado em (Dourados)';
+   field.required=!isTemplate;fshift.required=!isTemplate;
    if(isPlan){field.removeAttribute('max');field.min=now;if(change&&field.value<=now)field.value=localTime(new Date(Date.now()+86400000));}
    else{field.removeAttribute('min');field.max=now;if(change&&field.value>now)field.value=now;}
-   btn.textContent=isPlan?'Programar e avisar participantes':'Confirmar e enviar aos participantes';
-   $('#mo-training-help').textContent=isPlan?'O colaborador receberá um aviso da programação. A presença e o treinamento só serão confirmados após a realização.':'Ao enviar, você confirma que ministrou o treinamento aos participantes selecionados. Eles precisam confirmar pelo próprio login.';
+   btn.textContent=isPlan?'Programar e avisar':'Confirmar e enviar aos participantes';
+   $('#mo-training-help').textContent=isPlan?'Receberão aviso no perfil. A presença só será confirmada depois da realização.':'Ao enviar, você confirma que realizou o treinamento para os selecionados. Eles precisam confirmar pelo próprio login.';
    field.onfocus=()=>syncMode(false);canSave();
   }
-  if(draft?.mode==='plan')mode.value='plan';syncMode(false);
-  mode.onchange=()=>{syncMode(true);saveDraft();};
+  mode.value=['plan','template','done'].includes(draft?.mode)?draft.mode:'done';syncMode(false);
   function setTemplate(t){
    form.elements.namedItem('title').value=t.title;
    $('#mo-activity-search').value='';for(const c of form.querySelectorAll('[name="activity"]')){c.checked=t.activityIds.includes(c.value);c.closest('label').hidden=false;}
-   canSave();
+   canSave();refreshPeopleLabels();
   }
+  function refreshTemplateSelection(){const i=templateRows.findIndex(templateMatch);if(i>=0)template.value=String(i);else if(titleField.value.trim()&&selectedActivities().length){let old=template.querySelector('[value="draft"]');if(!old){old=document.createElement('option');old.value='draft';template.append(old);}old.textContent=titleField.value.trim()+' · rascunho';template.value='draft';}else template.value='';}
   async function loadCatalog(){
    const res=await rpc('panel_monitor_training_catalog');if(!live())return;
    if(res.error){catalogInfo.textContent='Não foi possível carregar o catálogo. Atualize a lista para tentar novamente.';return;}
    templateRows=res.data||[];
-   template.innerHTML='<option value="">Novo treinamento</option>'+templateRows.map((t,i)=>'<option value="'+i+'">'+esc(t.title)+' · '+t.activityIds.length+' atividade(s)</option>').join('');
+   template.innerHTML='<option value="">Selecione do catálogo</option>'+templateRows.map((t,i)=>'<option value="'+i+'">'+esc(t.title)+' · '+t.activityIds.length+' atividade(s)</option>').join('');refreshTemplateSelection();drawCatalog();
   }
-  template.onchange=()=>{if(template.value!==''){const t=templateRows[Number(template.value)];if(t){setTemplate(t);saveDraft();}}};
+  template.onchange=()=>{if(template.value==='draft')return;if(template.value===''){titleField.value='';for(const c of form.querySelectorAll('[name="activity"]'))c.checked=false;canSave();refreshPeopleLabels();saveDraft();return;}const t=templateRows[Number(template.value)];if(t){setTemplate(t);saveDraft();}};
+  function drawCatalog(){
+   const target=$('#mo-template-list');target.innerHTML=templateRows.map((t,i)=>'<details class="training-course"><summary><strong class="training-course-title">'+esc(t.title)+'</strong><span class="training-course-meta">'+t.activityIds.length+' atividade(s)</span></summary><div class="training-course-body"><p>'+t.activityIds.map(id=>esc(data.catalog.find(a=>a.id===id)?.label||id)).join('; ')+'</p><div class="training-actions"><button class="b" type="button" data-use-catalog-plan="'+i+'">Programar</button><button class="g" type="button" data-use-catalog-done="'+i+'">Registrar realizado</button></div></div></details>').join('')||'<p class="mut">Nenhum treinamento cadastrado. Use Novo treinamento.</p>';
+   for(const b of target.querySelectorAll('[data-use-catalog-plan]'))b.onclick=()=>openForm('plan',templateRows[Number(b.dataset.useCatalogPlan)],false);
+   for(const b of target.querySelectorAll('[data-use-catalog-done]'))b.onclick=()=>openForm('done',templateRows[Number(b.dataset.useCatalogDone)],false);
+  }
   $('#mo-template-save').onclick=async()=>{
    const f=new FormData(form),title=String(f.get('title')||'').trim(),activities=f.getAll('activity');
    if(!title||!activities.length){catalogInfo.textContent='Digite o nome e selecione pelo menos uma atividade.';return;}
    const b=$('#mo-template-save');b.disabled=true;catalogInfo.textContent='Salvando no catálogo…';
    const res=await rpc('panel_monitor_training_template_save',{training_title:title,target_activities:activities});if(!live())return;
    b.disabled=false;catalogInfo.textContent=res.error?errorMessage(res.error):'Treinamento salvo no catálogo para reutilização.';
-   if(!res.error)void loadCatalog();
+   if(!res.error){clearDraft();titleField.value='';for(const c of form.querySelectorAll('[name="activity"]'))c.checked=false;template.value='';requestId=null;requestFingerprint='';await loadCatalog();canSave();showList('catalog');showScreen('home');$('#mo-home-status').textContent='Treinamento salvo no catálogo. Pode programar ou registrar uma turma.';}
   };
   const receipt=p=>p.seenAt?'✅ Recebimento confirmado · '+fmt(p.seenAt):p.notifiedAt?'🟡 Aviso enviado ao perfil · aguardando leitura':p.linked?'🟡 Aviso ainda não enviado':'⚪ Sem conta vinculada';
   const receiptLine=p=>'<p class="training-receipt"><strong>'+esc(receipt(p))+'</strong>'+(p.notifiedAt?'<span class="training-time">Envio: '+esc(fmt(p.notifiedAt))+'</span>':'')+(p.linked?'<span class="training-time">'+(p.pushEnabled?'Aparelho cadastrado para notificações':'Notificações de celular não cadastradas; aviso permanece no perfil')+'</span>':'')+'</p>';
@@ -5077,7 +5174,7 @@ function aOperationalMonitor(){
    if(!records.length)return;
    const previous=$('#training-print-sheet');if(previous)previous.remove();
    const sheet=document.createElement('section');sheet.id='training-print-sheet';
-   sheet.innerHTML='<h1>COAMO | Envase de Óleo</h1><h2>Lista de presença de treinamentos</h2><p>'+esc(records.length===1?'Turno '+records[0].shift:courseFilter.value?'Turno '+courseFilter.value:'Turnos autorizados')+' · Emitido em '+esc(fmt(new Date()))+'</p>'+records.map(c=>{
+   sheet.innerHTML='<h1>COAMO | Envase de Óleo</h1><h2>Lista de presença de treinamentos</h2><p>'+esc([...new Set(records.map(c=>c.shift))].length===1?'Turno '+records[0].shift:'Turnos selecionados')+' · Emitido em '+esc(fmt(new Date()))+'</p>'+records.map(c=>{
     const confirmed=c.people.filter(p=>p.status==='confirmed'),pending=c.people.filter(p=>p.status!=='confirmed');
     return '<article><h3>'+esc(c.title)+'</h3><p><strong>Turno:</strong> '+esc(c.shift)+' · <strong>Realização:</strong> '+esc(fmt(c.heldAt))+' · <strong>Gestão:</strong> '+esc(c.leader)+'<br><strong>Confirmação da Gestão:</strong> '+esc(fmt(c.sentAt))+'<br><strong>Atividades:</strong> '+c.activities.map(esc).join('; ')+'</p><p><strong>'+confirmed.length+' presença(s) validada(s) de '+c.people.length+' participante(s) registrado(s).</strong></p>'+
     '<table><thead><tr><th>Colaborador</th><th>Confirmação individual</th><th>Data e hora</th></tr></thead><tbody>'+confirmed.map(p=>'<tr><td>'+esc(p.name)+'</td><td>Confirmada</td><td>'+esc(fmt(p.responseAt))+'</td></tr>').join('')+(!confirmed.length?'<tr><td colspan="3">Nenhuma presença validada.</td></tr>':'')+'</tbody></table>'+
@@ -5088,10 +5185,21 @@ function aOperationalMonitor(){
    window.addEventListener('afterprint',clean,{once:true});
    try{window.print();}catch{clean();}
   }
-  printAll.onclick=()=>printAttendance(loadedCourses);
+  function drawPrint(){
+   const rows=allCourses.filter(c=>inFilter(c,printMonth.value,printShift.value,'heldAt')),all=$('#mo-print-all');
+   printChoices.innerHTML=rows.map(c=>'<label class="training-print-option"><input type="checkbox" data-print-select="'+esc(c.id)+'" '+(printSelected.has(c.id)?'checked':'')+'><span><strong>'+esc(c.title)+'</strong><small>'+esc(fmt(c.heldAt))+' · Turno '+esc(c.shift)+' · '+c.people.filter(p=>p.status==='confirmed').length+'/'+c.people.length+' confirmados</small></span></label>').join('')||'<p class="mut">Nenhum treinamento realizado neste filtro.</p>';
+   all.checked=rows.length>0&&rows.every(c=>printSelected.has(c.id));all.indeterminate=rows.some(c=>printSelected.has(c.id))&&!all.checked;all.disabled=!rows.length;
+   const available=allCourses.filter(c=>printSelected.has(c.id));$('#mo-print-count').textContent=available.length+' treinamento(s) selecionado(s)'+(available.some(c=>!rows.includes(c))?' · inclui seleção fora do filtro atual':'');$('#mo-print-confirm').disabled=!available.length;
+   for(const input of printChoices.querySelectorAll('[data-print-select]'))input.onchange=()=>{if(input.checked)printSelected.add(input.dataset.printSelect);else printSelected.delete(input.dataset.printSelect);drawPrint();};
+   all.onchange=()=>{for(const c of rows){if(all.checked)printSelected.add(c.id);else printSelected.delete(c.id);}drawPrint();};
+  }
+  printAll.onclick=()=>{printSelected.clear();printMonth.value=listMonth.value;printShift.value=courseFilter.value;drawPrint();showScreen('print');};
+  printMonth.onchange=printShift.onchange=drawPrint;
+  $('#mo-print-confirm').onclick=()=>{const selected=allCourses.filter(c=>printSelected.has(c.id));if(selected.length)printAttendance(selected);};
+
   function drawCourses(){
-   loadedCourses=allCourses.filter(c=>!courseFilter.value||c.shift===courseFilter.value);printAll.disabled=!loadedCourses.length;
-   courses.innerHTML=loadedCourses.map(c=>'<details class="training-course" '+(c.id===openAfterSave?'open':'')+'><summary><strong class="training-course-title">'+esc(c.title)+'</strong><span class="training-course-meta">Turno '+esc(c.shift)+' · '+esc(fmt(c.heldAt))+' · '+c.people.filter(p=>p.status==='confirmed').length+'/'+c.people.length+' confirmados · '+c.people.filter(p=>p.status==='pending').length+' pendentes · '+c.people.filter(p=>p.status==='contested').length+' contestados</span></summary><div class="training-course-body">'+
+   loadedCourses=allCourses.filter(c=>inFilter(c,listMonth.value,courseFilter.value,'heldAt'));printAll.disabled=!listLoaded;$('#mo-course-count').textContent=loadedCourses.length+' registro(s)';
+   courses.innerHTML=loadedCourses.map(c=>'<details class="training-course" '+(c.id===openAfterSave?'open':'')+'><summary><strong class="training-course-title">'+esc(c.title)+'</strong><span class="training-course-meta">Turno '+esc(c.shift)+' · '+esc(fmt(c.heldAt))+' · '+c.people.length+' participante(s)</span><span class="training-accept-badge '+(c.people.every(p=>p.status==='confirmed')?'complete':'pending')+'">'+c.people.filter(p=>p.status==='confirmed').length+'/'+c.people.length+' aceites</span></summary><div class="training-course-body">'+
     '<p>✅ Gestão: '+esc(c.leader)+' · '+esc(fmt(c.sentAt))+'</p><p><strong>Atividades:</strong> '+c.activities.map(esc).join('; ')+'</p><button class="b" type="button" data-course-print="'+esc(c.id)+'">Imprimir lista de presença</button>'+
     c.people.map(p=>'<article class="training-person"><strong>'+esc(p.name)+'</strong><p class="training-status">'+statusLabel(p)+(p.responseAt?'<span class="training-time">'+esc(fmt(p.responseAt))+'</span>':'')+'</p>'+receiptLine(p)+(p.note?'<p>Justificativa: '+esc(p.note)+'</p>':'')+
      (p.status==='pending'&&p.linked?'<button type="button" class="b" data-course-resend="'+esc(c.id)+'" data-staff="'+esc(p.registration)+'">Reenviar aviso</button><p role="status" data-resend-result></p>':'')+'</article>').join('')+'</div></details>').join('')||'<p>Nenhum treinamento cadastrado no filtro selecionado.</p>';
@@ -5099,7 +5207,7 @@ function aOperationalMonitor(){
    for(const b of courses.querySelectorAll('[data-course-resend]'))b.onclick=async()=>{b.disabled=true;const result=b.nextElementSibling;result.textContent='Enviando…';const res=await rpc('panel_monitor_course_notice',{target:b.dataset.courseResend,staff:b.dataset.staff});if(!b.isConnected)return;b.disabled=false;result.textContent=res.error?'Não foi possível enviar.':res.data?'Aviso disponível para o colaborador.':'Sem conta vinculada ou já respondido.';};
   }
   function drawPlans(){
-   const visible=planRows.filter(c=>!courseFilter.value||c.shift===courseFilter.value);
+   const visible=planRows.filter(c=>inFilter(c,listMonth.value,courseFilter.value,'plannedAt'));
    plans.innerHTML=visible.map(c=>{
     const scheduled=c.status==='scheduled',closed=c.status==='closed',ready=scheduled&&Date.parse(c.plannedAt)<=Date.now(),seen=c.people.filter(p=>p.seenAt).length;
     return '<details class="training-course" '+(openAfterSave===c.id?'open':'')+'><summary><strong class="training-course-title">'+esc(c.title)+'</strong><span class="training-course-meta">Turno '+esc(c.shift)+' · '+esc(fmt(c.plannedAt))+' · '+(scheduled?'Programado':closed?'Realizado / encerrado':'Cancelado')+' · '+seen+'/'+c.people.length+' avisos recebidos</span></summary><div class="training-course-body">'+
@@ -5122,13 +5230,13 @@ function aOperationalMonitor(){
     if(!window.confirm('Confirma que '+present.length+' de '+c.people.length+' participante(s) estiveram presentes? Só esses receberão o pedido de confirmação.'))return;
     b.disabled=true;status.textContent='Finalizando presença…';const res=await rpc('panel_monitor_plan_complete',{target:id,actual_at:date.toISOString(),present_ids:present});
     if(!b.isConnected)return;b.disabled=false;if(res.error||res.data?.status!=='closed'){status.textContent=errorMessage(res.error);return;}
-    openAfterSave=res.data.courseId||id;await loadCourses();if(live())$('#mo-plans').scrollIntoView({block:'start',behavior:'smooth'});
+    openAfterSave=res.data.courseId||id;listMonth.value=monthOf(raw+'-04:00');await loadCourses();if(live()){showList(res.data.courseId?'done':'plan');showScreen('home');$('#mo-home-status').textContent='Presença registrada. Os participantes presentes receberam o pedido de confirmação.';}
    };
    for(const b of plans.querySelectorAll('[data-plan-cancel]'))b.onclick=async()=>{if(!window.confirm('Cancelar esta programação e avisar os participantes?'))return;b.disabled=true;const res=await rpc('panel_monitor_plan_cancel',{target:b.dataset.planCancel});if(!live())return;if(res.error||!res.data){b.disabled=false;alert(errorMessage(res.error));return;}void loadPlans();};
    for(const b of plans.querySelectorAll('[data-plan-rebook]'))b.onclick=()=>{
     const c=planRows.find(t=>t.id===b.dataset.planRebook);if(!c)return;
     mode.value='plan';form.elements.namedItem('done').value=localTime(new Date(Date.now()+86400000));syncMode(false);setTemplate({title:c.title,activityIds:c.activityIds});fshift.value=c.shift;
-    draft={shift:c.shift,staff:c.people.filter(p=>p.status==='absent').map(p=>p.registration)};requestId=null;requestFingerprint='';void loadPeople();form.scrollIntoView({block:'start',behavior:'smooth'});
+    draft={shift:c.shift,staff:c.people.filter(p=>p.status==='absent').map(p=>p.registration)};requestId=null;requestFingerprint='';refreshTemplateSelection();void loadPeople();showScreen('form');
    };
   }
   async function loadPlans(){
@@ -5137,37 +5245,58 @@ function aOperationalMonitor(){
    if(!live()||version!==planTicket)return;
    if(results.some(x=>x.r.error)){plans.textContent='Não foi possível consultar toda a programação.';return;}
    planRows=results.flatMap(({shift,r})=>(r.data||[]).map(x=>({...x,shift}))).sort((a,b)=>Number(b.status==='scheduled')-Number(a.status==='scheduled')||Date.parse(b.plannedAt)-Date.parse(a.plannedAt));
-   drawPlans();
+   drawPlans();refreshPeopleLabels();
   }
   async function loadCourses(){
-   const version=++courseTicket;courses.textContent='Carregando treinamentos…';printAll.disabled=true;
+   const version=++courseTicket;courses.textContent='Carregando treinamentos…';printAll.disabled=true;listLoaded=false;
    const responses=await Promise.all(['A','B','C'].map(async t=>({shift:t,r:await rpc('panel_monitor_course_list',{target_shift:t})})));
    if(!live()||version!==courseTicket)return;
    const readable=responses.filter(x=>!x.r.error&&Array.isArray(x.r.data));
    authorizedShifts=readable.map(x=>x.shift);
    if(!readable.length){courses.textContent=errorMessage(responses.find(x=>x.r.error?.code!=='42501')?.r.error||responses[0]?.r.error);return;}
    allCourses=readable.flatMap(({shift,r})=>r.data.map(c=>({...c,shift}))).sort((a,b)=>Date.parse(b.sentAt)-Date.parse(a.sentAt));
-   const filter=courseFilter.value;courseFilter.innerHTML=monitorOptions(authorizedShifts.map(t=>[t,'Turno '+t]),'Todos os turnos autorizados');courseFilter.value=authorizedShifts.includes(filter)?filter:'';
+   const filter=courseFilter.value,h=historyShift.value,pf=printShift.value;
+   courseFilter.innerHTML=monitorOptions(authorizedShifts.map(t=>[t,'Turno '+t]),'Todos os turnos');courseFilter.value=authorizedShifts.includes(filter)?filter:'';
+   printShift.innerHTML=monitorOptions(authorizedShifts.map(t=>[t,'Turno '+t]),'Todos os turnos');printShift.value=authorizedShifts.includes(pf)?pf:'';
+   historyShift.innerHTML=monitorOptions(authorizedShifts.map(t=>[t,'Turno '+t]),'Selecione');historyShift.value=authorizedShifts.includes(h)?h:authorizedShifts.length===1?authorizedShifts[0]:'';
+   listLoaded=true;if(!printPanel.hidden)drawPrint();
    if(!fshift.value){const desired=draft?.shift||shift.value;fshift.value=authorizedShifts.includes(desired)?desired:authorizedShifts.length===1?authorizedShifts[0]:'';if(fshift.value)void loadPeople();}
    // Do not remove a selected shift while a draft is open; validation explains unauthorized scope.
-   drawCourses();await loadPlans();if(openAfterSave){openAfterSave=null;}
+   drawCourses();refreshPeopleLabels();await loadPlans();if(openAfterSave){openAfterSave=null;}if(listTab==='history'&&!person.value)void loadHistoryPeople();
   }
-  courseFilter.onchange=()=>{drawCourses();drawPlans();};
+  courseFilter.onchange=listMonth.onchange=()=>{drawCourses();drawPlans();};
   async function loadPeople(){
-   const selected=fshift.value,version=++turnTicket;++hisTicket;history.replaceChildren();person.disabled=true;people=[];
-   person.innerHTML='<option value="">Selecione um colaborador</option>';list.textContent=selected?'Buscando equipe do turno '+selected+'…':'Selecione o turno.';info.textContent='';canSave();if(!selected)return;
+   const selected=fshift.value,version=++turnTicket;people=[];
+   list.textContent=selected?'Buscando equipe do turno '+selected+'…':'Selecione o turno.';info.textContent='';canSave();if(!selected)return;
    const [r,identity]=await Promise.all([rpc('panel_monitor_roster',{target_shift:selected}),rpc('panel_team_context',{target_sector:'envase'})]);
    if(!live()||version!==turnTicket)return;
    if(r.error){list.textContent='Não foi possível carregar a equipe. ';const retry=document.createElement('button');retry.type='button';retry.className='b';retry.textContent='Tentar novamente';retry.onclick=loadPeople;list.append(retry);return;}
    const self=identity.error?null:identity.data?.registration;people=(r.data||[]).filter(p=>!self||String(p.staff_id)!==String(self));list.innerHTML=people.length?people.map(p=>'<label class="training-choice"><input type="checkbox" name="staff" value="'+esc(p.staff_id)+'"><span>'+esc(p.staff_name)+'</span></label>').join(''):'Nenhum colaborador disponível neste turno para sua conta.';
    if(self&&(r.data||[]).some(p=>String(p.staff_id)===String(self))){const note=document.createElement('p');note.className='mut';note.textContent='Sua matrícula não aparece como participante: você é a liderança que confirma este treinamento.';list.append(note);}
-   person.innerHTML=monitorOptions(people.map(p=>[p.staff_id,p.staff_name]),'Selecione um colaborador');person.disabled=!people.length;
+   
    if(draft?.shift===selected){for(const c of list.querySelectorAll('[name="staff"]'))c.checked=(draft.staff||[]).includes(c.value);draft=null;}
-   canSave();
+   canSave();refreshPeopleLabels();
   }
+  function refreshPeopleLabels(){
+   const title=titleField.value.trim(),activities=JSON.stringify(selectedActivities());
+   for(const row of list.querySelectorAll('label.training-choice')){
+    const input=row.querySelector('input[name="staff"]');let sub=row.querySelector('.training-person-hint');if(!sub){sub=document.createElement('small');sub.className='training-person-hint';row.querySelector('span').append(sub);}
+    const validated=allCourses.some(c=>c.title===title&&Array.isArray(c.activityIds)&&JSON.stringify([...c.activityIds].sort())===activities&&c.people.some(p=>String(p.registration)===input.value&&p.status==='confirmed'));
+    const awaiting=allCourses.some(c=>c.title===title&&Array.isArray(c.activityIds)&&JSON.stringify([...c.activityIds].sort())===activities&&c.people.some(p=>String(p.registration)===input.value&&p.status==='pending'));
+    const programmed=planRows.some(c=>c.status==='scheduled'&&c.title===title&&Array.isArray(c.activityIds)&&JSON.stringify([...c.activityIds].sort())===activities&&c.people.some(p=>String(p.registration)===input.value));
+    sub.textContent=title?(validated?'Treinamento já validado':awaiting?'Aguardando confirmação':programmed?'Já possui programação':'Aguardando treinamento'):'';
+   }
+  }
+  async function loadHistoryPeople(){
+   const selected=historyShift.value,version=++historyRosterTicket;++hisTicket;history.replaceChildren();person.disabled=true;person.innerHTML='<option value="">Selecione o turno</option>';if(!selected)return;
+   const r=await rpc('panel_monitor_roster',{target_shift:selected});if(!live()||version!==historyRosterTicket)return;
+   if(r.error){history.textContent='Não foi possível carregar o turno.';return;}
+   person.innerHTML=monitorOptions((r.data||[]).map(p=>[p.staff_id,p.staff_name]),'Selecione um colaborador');person.disabled=!(r.data||[]).length;
+  }
+  historyShift.onchange=loadHistoryPeople;
   async function loadHistory(){
    const staff=person.value,version=++hisTicket;history.textContent=staff?'Carregando histórico…':'';if(!staff)return;
-   const [r,c]=await Promise.all([rpc('panel_monitor_training_history',{target_shift:fshift.value,target_staff:staff}),rpc('panel_monitor_course_list',{target_shift:fshift.value})]);
+   const [r,c]=await Promise.all([rpc('panel_monitor_training_history',{target_shift:historyShift.value,target_staff:staff}),rpc('panel_monitor_course_list',{target_shift:historyShift.value})]);
    if(!live()||version!==hisTicket)return;
    if(r.error||c.error){history.textContent='Não foi possível carregar o histórico.';return;}
    const individual=(c.data||[]).flatMap(t=>t.people.filter(p=>p.registration===staff).map(p=>({t,p})));
@@ -5175,9 +5304,9 @@ function aOperationalMonitor(){
    const old=(r.data||[]).filter(r=>!individual.some(({t,p})=>p.status==='confirmed'&&fmtKey(p.responseAt)===fmtKey(r.completed_at)&&t.activities.includes(r.activity_label)));
    history.innerHTML=(individual.map(({t,p})=>'<article class="training-person"><strong>'+esc(t.title)+'</strong><p>'+statusLabel(p)+' · '+esc(fmt(t.heldAt))+'</p><p>'+t.activities.map(esc).join('; ')+'</p>'+(p.responseAt?'<small>Resposta: '+esc(fmt(p.responseAt))+'</small>':'')+'</article>').join('')+old.map(t=>'<article class="training-person"><strong>'+esc(t.activity_label)+'</strong><p>Registro anterior · '+esc(fmt(t.completed_at))+'</p></article>').join(''))||'<p>Nenhum treinamento registrado para este colaborador.</p>';
   }
-  canSave();fshift.onchange=()=>{void loadPeople();};person.onchange=loadHistory;$('#mo-train-refresh').onclick=()=>{void loadCourses();void loadHistory();void loadCatalog();};form.addEventListener('change',()=>{canSave();saveDraft()});form.addEventListener('input',()=>{canSave();saveDraft()});
+  canSave();fshift.onchange=()=>{void loadPeople();};person.onchange=loadHistory;$('#mo-train-refresh').onclick=()=>{void loadCourses();if(listTab==='history')void loadHistory();void loadCatalog();};form.addEventListener('change',()=>{canSave();saveDraft()});form.addEventListener('input',()=>{canSave();saveDraft()});
   form.onsubmit=async e=>{
-   e.preventDefault();if(saving)return;const f=new FormData(form),staff=f.getAll('staff'),activities=f.getAll('activity');
+   e.preventDefault();if(saving||mode.value==='template')return;const f=new FormData(form),staff=f.getAll('staff'),activities=f.getAll('activity');
    if(!staff.length||!activities.length||!form.checkValidity())return;
    const isPlan=f.get('mode')==='plan';if(!window.confirm(isPlan?'Programar este treinamento e avisar '+staff.length+' colaborador(es)?':'Você confirma que ministrou este treinamento para '+staff.length+' colaborador(es)? O aviso será enviado para confirmação individual.'))return;
    const local=String(f.get('done')||'');
@@ -5196,9 +5325,9 @@ function aOperationalMonitor(){
    saving=false;controls.forEach(x=>x.disabled=false);
    if(!verified){info.textContent=errorMessage(r.error)||'O banco não confirmou o envio. Tente novamente.';canSave();return;}
    info.textContent=isPlan?'Treinamento programado. Aguardando a confirmação de recebimento dos avisos.':'Treinamento registrado. Aguardando confirmações individuais; sem desconto dobrado enquanto pendente.';
-   openAfterSave=requestId;courseFilter.value='';requestId=null;requestFingerprint='';clearDraft();form.elements.namedItem('title').value='';for(const option of form.querySelectorAll('input[type="checkbox"]'))option.checked=false;
-   person.value=staff[0];canSave();await loadCourses();void loadHistory();void loadCatalog();
-   if(live())$(isPlan?'#mo-plans':'#mo-courses').scrollIntoView({block:'start',behavior:'smooth'});
+   openAfterSave=requestId;courseFilter.value='';listMonth.value=monthOf(date);requestId=null;requestFingerprint='';clearDraft();form.elements.namedItem('title').value='';template.value='';for(const option of form.querySelectorAll('input[type="checkbox"]'))option.checked=false;
+   canSave();await loadCourses();void loadCatalog();
+   if(live()){$('#mo-home-status').textContent=isPlan?'Treinamento programado. Avisos enviados para confirmação de recebimento.':'Treinamento registrado. Aguardando confirmações individuais.';showList(isPlan?'plan':'done');showScreen('home');}
   };
   if(draft?.shift||shift.value){fshift.value=draft?.shift||shift.value;void loadPeople();}
   void loadCourses();void loadCatalog();
