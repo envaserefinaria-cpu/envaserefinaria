@@ -298,9 +298,16 @@ const wallHour=h=>halfSlot(h)?Math.floor((Number(h)-24)/2):Number(h);
 const secondHalf=h=>halfSlot(h)&&(Number(h)-24)%2===1;
 const hours = (shift=turno,day=date) => Array.from({length:8}, (_, i) => (({A:6, B:14, C:22}[shift])+i)%24).flatMap(h=>halfHourFor(day,shift,h)?[24+2*h,25+2*h]:[h]);
 const slot = h => {const hour=wallHour(h);return halfSlot(h)?(secondHalf(h)?pad(hour)+"h30–"+pad((hour+1)%24)+"h":pad(hour)+"h–"+pad(hour)+"h30"):pad(hour)+"h–"+pad((hour+1)%24)+"h";};
-const hourly = hour => (halfSlot(hour)&&!secondHalf(hour)?[]:NH).map(([code,label,equipment,target,detail]) => ({key:`h${hour}|${code}`,label,equipment,target,detail,hour}));
+// Nova rotina de insumos a partir de 02h30 da transição do turno C.
+const splitSupply=(hour,day,shift)=>halfSlot(hour)&&(day>="2026-12-22"||(day==="2026-12-21"&&shift==="C"&&hour>=29&&hour<=35));
+const hourly=(hour,shift=turno,day=date,record=data)=>{
+ const saved=record?.stageSupply?.[hour],split=splitSupply(hour,day,shift);
+ return NH.filter(([code])=>saved?Object.hasOwn(saved,code):!halfSlot(hour)||secondHalf(hour)||split&&["pre","tam"].includes(code))
+ .map(([code,label,equipment,target,detail])=>({key:`h${hour}|${code}`,label,equipment,
+ target:saved?.[code]??(split&&code==="pre"?1:split&&code==="tam"?3:target),detail,hour}));
+};
 const totals = NT.map(([code,label,target,detail]) => ({key:`t|${code}`,label,target,detail}));
-const quantities = (shift=turno,day=date) => [...hours(shift,day).flatMap(hourly), ...totals];
+const quantities = (shift=turno,day=date,record=data) => [...hours(shift,day).flatMap(h=>hourly(h,shift,day,record)), ...totals];
 const isNumber = value => /^\d+$/.test(String(value ?? "")) && Number.isSafeInteger(Number(value));
 const hasAnswer = answer => answer?.v === 0 || answer?.v === 1;
 const filled = value => typeof value === "string" && !!value.trim();
@@ -409,7 +416,7 @@ function audit(record=data, shift=turno, day=date) {
       }
     }
   }
-  for (const def of quantities(shift,day)) {
+  for (const def of quantities(shift,day,record)) {
     if(hourException(record,def.hour))continue;
     const state = measure(def,record);
     const task = {stage:def.hour === undefined ? "s" : "h", hour:def.hour, key:def.key, label:`${def.hour === undefined ? "" : slot(def.hour)+" · "}${def.label}`};
@@ -421,7 +428,7 @@ function audit(record=data, shift=turno, day=date) {
     }
   }
   const modern=halfMode(day,shift);
-  for (const hour of hours(shift,day)) result.hours[hour] = hourly(hour).map(def => measure(def,record));
+  for (const hour of hours(shift,day)) result.hours[hour] = hourly(hour,shift,day,record).map(def => measure(def,record));
   const active=hours(shift,day).filter(h=>!hourException(record,h));
   result.hoursExpected=active.length;
   let routineTotal=0;
@@ -435,7 +442,7 @@ function audit(record=data, shift=turno, day=date) {
     if(a?.v===0&&!filled(a.j))result.reasons.push(task);
   }
   result.hoursDone=active.filter(h=>modern?(viaPortal?receivedStage("h",h,record):auditItems(h).every(([id])=>{const a=record.hourOps?.[hourAuditKey(h,id)];return hasAnswer(a)&&(a.v===1||filled(a.j));})&&result.hours[h].every(v=>v==="good"||v==="low")):result.hours[h].every(v=>v==="good"||v==="low")).length;
-  result.totalItems = result.checkTotals.e + result.checkTotals.s + quantities(shift,day).filter(q=>!hourException(record,q.hour)).length+routineTotal;
+  result.totalItems = result.checkTotals.e + result.checkTotals.s + quantities(shift,day,record).filter(q=>!hourException(record,q.hour)).length+routineTotal;
   result.percent = Math.floor(result.answered / result.totalItems * 100);
   // New turns require every applicable stage to actually reach the server.
   if(modern&&viaPortal&&!record.closed){
@@ -667,7 +674,7 @@ function showLocalAnnulled(){
     (ans.j?' · '+esc(ans.j):'')+(who?' · '+esc(who):'')+'</li>';
   }).join('');
   const hourRows=hourlyInspectionRecords(record,shift,day).map(row=>'<li>'+esc(row[1]+' · '+row[4]+' · '+row[7]+(row[8]?' · '+row[8]:''))+'</li>').join('');
-  const qty=quantities(shift,day).filter(d=>isNumber(record.n?.[d.key])).map(d=>'<li>'+esc((d.hour===undefined?'':slot(d.hour)+' · ')+d.label+': '+record.n[d.key])+'</li>').join('');
+  const qty=quantities(shift,day,record).filter(d=>isNumber(record.n?.[d.key])).map(d=>'<li>'+esc((d.hour===undefined?'':slot(d.hour)+' · ')+d.label+': '+record.n[d.key])+'</li>').join('');
   return '<details class="panel"><summary>'+esc(formatDate(day)+' · Turno '+shift+' · Anulado')+'</summary><p>'+esc((record.owner||'Sem responsável')+' · Anulado em '+stamp(annulledAt))+'</p>'+
    (answers?'<h4>Respostas</h4><ul>'+answers+'</ul>':'')+(hourRows?'<h4>Verificações hora a hora</h4><ul>'+hourRows+'</ul>':'')+(qty?'<h4>Quantidades</h4><ul>'+qty+'</ul>':'')+'</details>';
  }).join('');
@@ -886,6 +893,7 @@ function sharedBadge(receipt){
 }
 function applySharedRows(rec,s){
  if(s.stage==="h"){
+  (rec.stageSupply??={})[s.slot]=Object.fromEntries((s.rows||[]).filter(x=>x.value!=null&&x.goal!=null&&Number.isFinite(Number(x.goal))&&x.key?.startsWith(`h${s.slot}|`)).map(x=>[x.key.split("|")[1],Number(x.goal)]));
   const team=s.rows?.[0]?.crew;
   (rec.hourCrew??={})[s.slot]=team||{limpa:[],seca:[]};
   for(const x of s.rows||[]){
@@ -946,7 +954,7 @@ async function loadSharedProgress(){
    if(!s.id||!s.at||!["e","h","s"].includes(s.stage)||s.stage==="h"&&!hours(t,d).includes(s.slot))continue;
    const sent=stageReceipt(s.stage,s.slot,rec),k=stageLocalKey(s.stage,s.slot);
    if(sent?.id!==s.id){
-    const local=stageSnapshot(rec,s.stage,s.slot).filter(Boolean);
+    const local=stageSnapshot(rec,s.stage,s.slot,t,d).filter(Boolean);
     if(local.length)localStorage.setItem("chk1-shared-backup:"+id+":"+k+":"+s.id,JSON.stringify({day:d,shift:t,stage:s.stage,slot:s.slot,items:local}));
     applySharedRows(rec,s);
    }else applySharedRows(rec,s);
@@ -995,7 +1003,7 @@ function drawStageActions(){
   else status.textContent=!sharedReady()?"Confira a sincronização antes de preencher.":sendsToMonitor()?"Pendente de envio ao Monitoramento.":"Envio disponível para operadores autorizados neste turno.";
  }
 }
-function stageSnapshot(record,stage,h){
+function stageSnapshot(record,stage,h,shift=turno,day=date){
  const check=(k,label,a)=>hasAnswer(a)?{key:k,label,status:a.v?'OK':'Não OK',note:a.v===0?a.j||'':'',at:a.inspectedAt}:null;
  const num=def=>{
   if(!isNumber(record.n[def.key]))return null;
@@ -1004,7 +1012,7 @@ function stageSnapshot(record,stage,h){
  };
  let list=[];
  if(stage==='e'||stage==='s')list=checkRows(stage,record).map(r=>check(r.k,[r.sec,r.grp,r.txt].join(' · '),record.c[r.k]));
- if(stage==='h')list=[...hourly(h).map(num),...auditItems(h).map(([id,title])=>{
+ if(stage==='h')list=[...hourly(h,shift,day,record).map(num),...auditItems(h).map(([id,title])=>{
   const k=hourAuditKey(h,id);return check(k,title,record.hourOps?.[k]);
  })];
  if(stage==='h'&&viaPortal&&list[0]){
@@ -1047,6 +1055,7 @@ async function sendStage(stage,h){
   if(latest&&(latest.resetEpoch||null)===(record.resetEpoch||null)&&(stage!=='h'||(hourCorrection(latest,h)?.epoch||null)===(hourCorrection(record,h)?.epoch||null))){
    if(stage==='h'&&hourCorrection(latest,h)?.open&&JSON.stringify(stageSnapshot(latest,stage,h))===JSON.stringify(items))latest.hourCorrections[h].open=false;
    (latest.stageSent??={})[key]=r.data;
+    if(stage==="h")(latest.stageSupply??={})[h]=Object.fromEntries(items.filter(x=>x.value!=null).map(x=>[x.key.split("|")[1],x.goal]));
    localStorage.setItem(store,JSON.stringify(latest));
    if(date===d&&turno===t){data=latest;render();notify('Relatório enviado ao Monitoramento Operacional.');void loadSharedProgress();}
   }
@@ -1066,18 +1075,19 @@ function applyHourReset(d,t,h,dayEpoch,hourEpoch){
  const rec=previous||fresh();
  if(dayEpoch)rec.resetEpoch=dayEpoch;
  if(previous){
-  const items=stageSnapshot(rec,'h',h).filter(Boolean);
+  const items=stageSnapshot(rec,'h',h,t,d).filter(Boolean);
   if(items.length||rec.stageSent?.[stageLocalKey('h',h)]){
    localStorage.setItem(hourArchivePrefix+hourResetKey(d,t,h)+':'+hourEpoch,JSON.stringify({day:d,shift:t,slot:h,at:hourEpoch,items}));
   }
  }
- for(const def of hourly(h)){delete rec.n[def.key];delete rec.n[def.key+'j'];if(rec.inspectionTimes)delete rec.inspectionTimes[def.key];}
+ for(const def of hourly(h,t,d,rec)){delete rec.n[def.key];delete rec.n[def.key+'j'];if(rec.inspectionTimes)delete rec.inspectionTimes[def.key];}
  for(const [id] of auditItems(h))if(rec.hourOps)delete rec.hourOps[hourAuditKey(h,id)];
  if(rec.hourCrew)delete rec.hourCrew[h];
- for(const k of [...hourly(h).map(d=>d.key),...auditItems(h).map(([id])=>hourAuditKey(h,id))]){
+ for(const k of [...hourly(h,t,d,rec).map(d=>d.key),...auditItems(h).map(([id])=>hourAuditKey(h,id))]){
   if(rec.hourOwners)delete rec.hourOwners[k];if(rec.hourOwnerNames)delete rec.hourOwnerNames[k];
  }
  if(rec.stageSent)delete rec.stageSent[stageLocalKey('h',h)];
+ if(rec.stageSupply)delete rec.stageSupply[h];
  (rec.hourCorrections??={})[h]={epoch:hourEpoch,open:true};
  localStorage.setItem(storeKey(d,t),JSON.stringify(rec));
  if(d===date&&t===turno){data=rec;saved=true;render();}
