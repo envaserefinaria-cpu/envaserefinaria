@@ -988,7 +988,7 @@ body:has(#checklist-page[open]){overflow:hidden}
   border-radius:6px;background:#f7e8c8;color:#684315;text-align:center
  }
  .quality-filter-grid{
-  display:grid;grid-template-columns:repeat(2,minmax(0,15rem));gap:10px 14px;
+  display:grid;grid-template-columns:repeat(3,minmax(0,15rem));gap:10px 14px;
   align-items:end;margin-bottom:8px
  }
  .quality-filter-field{display:grid;min-width:0;gap:5px}
@@ -1021,7 +1021,7 @@ body:has(#checklist-page[open]){overflow:hidden}
  #dashboard :is(#quality-pending-list,#quality-turn-comparison) th{
   background:#e6f0ea;color:#315447;font-size:.72rem;letter-spacing:.025em
  }
- #dashboard #quality-turn-comparison th:first-child{width:44%}
+ #dashboard #quality-turn-comparison th:first-child{width:25%}
  #dashboard #quality-pending-list th:nth-child(1){width:9%}
  #dashboard #quality-pending-list th:nth-child(2){width:8%}
  #dashboard #quality-pending-list th:nth-child(3){width:7%}
@@ -1040,7 +1040,7 @@ body:has(#checklist-page[open]){overflow:hidden}
   grid-column:1/-1
  }
 }
-@media screen and (max-width:420px){
+@media screen and (max-width:700px){
  .quality-filter-grid{grid-template-columns:minmax(0,1fr);gap:10px}
 }
 
@@ -4583,46 +4583,53 @@ ch(id,'line',{labels:P.days.map(fd),datasets:[{label:'Produção acumulada',data
 function aProj(){const P=projData();if(!P)return;if($('#pjm'))$('#pjm').onchange=e=>{PJM=e.target.value;render()};chProj('c1',P)}
 const qualityTurnLabels={1:'Turno A',2:'Turno B',3:'Turno C',unassigned:'Sem turno informado'};
 const qualityTurn=f=>Object.hasOwn(TN,f.t)?String(f.t):'unassigned';
-let qualityTurnFilter='all';
+let qualityTurnFilter='all',qualityGapFilter='all';
+const qualityGapLabels={turno:'Turno não informado',problema:'Campo problema não preenchido',detalhe:'Sem detalhe da ocorrência'};
+const qualityReportMissing=f=>[qualityTurn(f)==='unassigned'&&'turno',!clean(f.prob)&&'problema',plabel(f)===SD&&'detalhe'].filter(Boolean);
 
-function qualityPendingReports(failures,gaps){
+function qualityPendingReports(failures,gaps,interactive=true){
  const turns=Object.entries(qualityTurnLabels);
- const counts=Object.fromEntries(turns.map(([key])=>[key,{total:0,pending:0}]));
+ const counts=Object.fromEntries(turns.map(([key])=>[key,{total:0,pending:0,problema:0,detalhe:0}]));
  for(const failure of failures)counts[qualityTurn(failure)].total++;
- for(const {f} of gaps)counts[qualityTurn(f)].pending++;
+ for(const {f,g} of gaps){const c=counts[qualityTurn(f)];c.pending++;if(g.includes('problema'))c.problema++;if(g.includes('detalhe'))c.detalhe++;}
 
  const highest=Math.max(counts[1].pending,counts[2].pending,counts[3].pending);
  const comparisonRows=turns.map(([key,label])=>{
-  const {total,pending}=counts[key];
+  const {total,pending,problema,detalhe}=counts[key];
   const leading=key!=='unassigned'&&pending>0&&pending===highest;
-  return `<tr><td>${label}</td><td>${nf(total)}</td><td>${leading?'<strong>'+nf(pending)+'</strong>':nf(pending)}</td></tr>`;
+  return `<tr><td>${label}</td><td>${nf(total)}</td><td>${nf(problema)}</td><td>${nf(detalhe)}</td><td>${leading?'<strong>'+nf(pending)+'</strong>':nf(pending)}</td></tr>`;
  });
- const shown=qualityTurnFilter==='all'?gaps:gaps.filter(({f})=>qualityTurn(f)===qualityTurnFilter);
- const missingLabels={turno:'Turno não informado',detalhe:'Detalhe da ocorrência'};
- const rows=cut(shown,'quality-pending',20).map(({f,g})=>`<tr>
+ const turnFilter=interactive?qualityTurnFilter:'all',gapFilter=interactive?qualityGapFilter:'all';
+ const shown=gaps.filter(({f,g})=>(turnFilter==='all'||qualityTurn(f)===turnFilter)&&(gapFilter==='all'||g.includes(gapFilter)));
+ const rows=(interactive?cut(shown,'quality-pending',20):shown).map(({f,g})=>`<tr>
   <td>${fd(f.d)}</td><td>${TN[f.t]||'N/I'}</td><td>${nf(f.proc)}</td>
   <td>${esc(f.id??'–')}</td><td class="rel">${esc(f.openedByName||'Não informado')}</td>
-  <td class="rel">${esc(f.nome)}</td><td class="rel">${g.map(key=>missingLabels[key]).join(' · ')}</td>
+  <td class="rel">${esc(f.nome)}</td><td class="rel">${g.map(key=>qualityGapLabels[key]).join(' · ')}</td>
  </tr>`);
  const options=[['all','Todos os turnos'],...turns].map(([key,label])=>
   `<option value="${key}"${qualityTurnFilter===key?' selected':''}>${label}</option>`).join('');
  return `<section class="card" id="quality-turn-comparison">
   <div class="quality-section-title"><span class="quality-section-icon" aria-hidden="true">${menuIcons.qual}</span><h3>Qualidade dos relatos por turno</h3></div>
-  ${tb(['Turno','Relatos no período','Relatos para corrigir'],comparisonRows)}
+  ${tb(['Turno','Relatos no período','Problema em branco','Sem detalhe','Relatos para corrigir'],comparisonRows)}
+  <p class="mut">Um relato com mais de um campo faltando é contado uma única vez no total para corrigir.</p>
  </section>
  <section class="card" id="quality-pending-reports">
   <div class="quality-section-title"><span class="quality-section-icon" aria-hidden="true">${menuIcons.rel}</span><h3>Relatos para corrigir (${nf(shown.length)})</h3></div>
-  <div class="quality-filter-grid noprint">
+  ${interactive?`<div class="quality-filter-grid noprint">
    <div class="quality-filter-field">
     <label for="quality-turn-filter" class="quality-filter-label">Filtrar por turno</label>
     <span class="quality-select">${menuIcons.turnos}<select id="quality-turn-filter" aria-controls="quality-pending-list" aria-describedby="quality-pending-count">${options}</select></span>
+   </div>
+   <div class="quality-filter-field">
+    <label for="quality-gap-filter" class="quality-filter-label">O que falta preencher</label>
+    <span class="quality-select">${menuIcons.qual}<select id="quality-gap-filter" aria-controls="quality-pending-list" aria-describedby="quality-pending-count">${[['all','Todas as pendências'],...Object.entries(qualityGapLabels)].map(([key,label])=>`<option value="${key}"${qualityGapFilter===key?' selected':''}>${label}</option>`).join('')}</select></span>
    </div>
    <label class="quality-filter-field">
     <span class="quality-filter-label">Linhas exibidas</span>
     <span class="quality-select">${menuIcons.rel}${limSel('quality-pending',20)}</span>
    </label>
   </div>
-  <p class="mut" id="quality-pending-count" role="status">${rowsInfo(shown,'quality-pending',20)} · ${qualityTurnLabels[qualityTurnFilter]||'Todos os turnos'}</p>
+  <p class="mut" id="quality-pending-count" role="status">${rowsInfo(shown,'quality-pending',20)} · ${qualityTurnLabels[turnFilter]||'Todos os turnos'} · ${qualityGapLabels[gapFilter]||'Todas as pendências'}</p>`:''}
   <div id="quality-pending-list">${tb(['Data','Turno','Min','Nº do relato','Operador','Fator causal','O que falta'],rows,'Nenhum relato com pendência para este filtro.')}</div>
  </section>`;
 }
@@ -4634,28 +4641,18 @@ const missingTurns=day=>[1,2,3].filter(turn=>day?.[turn]==null).map(turn=>'Turno
 const pending=dates.map(date=>({date,missing:stages?
  stages.flatMap(stage=>{const turns=missingTurns(stage.pd[date]);return turns.length?[stage.name+' · '+turns.join(', ')]:[]}):
  missingTurns(S.pd[date])})).filter(row=>row.missing.length);
-const it=[['Relatos com turno',F.filter(f=>f.t).length,n,'Operação'],['Relatos com o campo problema preenchido',F.filter(f=>clean(f.prob)).length,n,'Manutenção'],['Relatos com algum detalhe',F.filter(f=>plabel(f)!==SD).length,n,'Operação'],['Dias com os três turnos lançados',dates.length-pending.length,dates.length,'PCP']];
+const it=[['Relatos com turno',F.filter(f=>qualityTurn(f)!=='unassigned').length,n,'Operação'],['Relatos com o campo problema preenchido',F.filter(f=>clean(f.prob)).length,n,'Manutenção'],['Relatos com algum detalhe',F.filter(f=>plabel(f)!==SD).length,n,'Operação'],['Dias com os três turnos lançados',dates.length-pending.length,dates.length,'PCP']];
 const col=p=>p==null?'var(--na)':p>=90?'var(--ok)':p>=70?'var(--wa)':'var(--er)';
-const gaps=F.map(f=>{
- const optionalDetail=['MAQUINA','MAQUINAS','LIMPEZA'].includes(refText(f.fator));
- const missing=[
-  !f.t&&'turno',
-  !optionalDetail&&!f.pg&&plabel(f)===SD&&'detalhe'
- ].filter(Boolean);
- return {f,g:missing};
-}).filter(x=>x.g.length).sort((a,b)=>b.f.proc-a.f.proc);
-return `<div class="card"><h3>Qualidade dos dados no período</h3>${it.map(([l,a,b,r])=>{const p=pc(a,b);return`<div style="display:flex;align-items:center;gap:8px;margin:9px 0"><span style="flex:0 0 34%;white-space:normal">${l}</span><div style="flex:1;height:10px;background:var(--hd);border-radius:5px"><div style="width:${p||0}%;height:10px;border-radius:5px;background:${col(p)}"></div></div><span class="mut" style="flex:0 0 28%;text-align:right">${a} de ${b} (${nf(p,0)}%) · ${r}</span></div>`}).join('')}<p class="mut">Verde a partir de 90%, amarelo a partir de 70%. A área ao lado é quem costuma corrigir o preenchimento.</p></div>
+const gaps=F.map(f=>({f,g:qualityReportMissing(f)})).filter(x=>x.g.length).sort((a,b)=>b.f.proc-a.f.proc||String(b.f.d).localeCompare(String(a.f.d)));
+return `<div class="card"><h3>Qualidade dos dados no período</h3>${it.map(([l,a,b,r])=>{const p=pc(a,b);return`<div style="display:flex;align-items:center;gap:8px;margin:9px 0"><span style="flex:0 0 34%;white-space:normal">${l}</span><div style="flex:1;height:10px;background:var(--hd);border-radius:5px"><div style="width:${p||0}%;height:10px;border-radius:5px;background:${col(p)}"></div></div><span class="mut" style="flex:0 0 28%;text-align:right"> ${a} de ${b} (${nf(p,0)}%) · ${b-a} pendentes · ${r}</span></div>`}).join('')}<p class="mut">Verde a partir de 90%, amarelo a partir de 70%. A área ao lado é quem costuma corrigir o preenchimento.</p></div>
 <div class="grid">${kpi('Relatos no período',n)}${kpi('Sem classificação',F.filter(f=>f.fator==='SEM CLASSIFICAÇÃO').length,'sem fator causal')}${kpi('Sem tempo informado',F.filter(f=>!f.proc).length,'minutos de processo zerados')}${kpi('Última importação',DB.hist&&DB.hist[0]?DB.hist[0].t:'–',DB.hist&&DB.hist[0]?esc(DB.hist[0].a):'')}</div>
 ${pending.length?`<div class="card"><h3>Dias com turno sem lançamento</h3><table><tr><th>Dia</th><th>Falta lançar</th></tr>${pending.map(row=>`<tr><td>${dm(row.date)}</td><td>${esc(row.missing.join(' / '))}</td></tr>`).join('')}</table></div>`:''}
-${interactive?qualityPendingReports(F,gaps):`<div class="card"><h3>Relatos para corrigir (${gaps.length}${gaps.length>40?', mostrando os 40 de maior tempo':''})</h3><table><tr><th>Data</th><th>Turno</th><th>Min</th><th>Fator causal</th><th>Falta</th></tr>${gaps.slice(0,40).map(({f,g})=>`<tr><td>${fd(f.d)}</td><td>${f.t?TN[f.t]:'N/I'}</td><td>${nf(f.proc)}</td><td class="rel">${esc(f.nome)}</td><td class="rel">${g.join(', ')}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum relato com pendência.</td></tr>'}</table></div>`}`}
+${qualityPendingReports(F,gaps,interactive)}`}
 function aQual(){
- const filter=$('#quality-turn-filter');
- if(!filter)return;
- filter.onchange=()=>{
-  qualityTurnFilter=filter.value;
-  render();
-  $('#quality-turn-filter').focus({preventScroll:true});
- };
+ for(const [selector,update] of [['#quality-turn-filter',value=>{qualityTurnFilter=value}],['#quality-gap-filter',value=>{qualityGapFilter=value}]]){
+  const filter=$(selector);if(!filter)continue;
+  filter.onchange=()=>{update(filter.value);render();$(selector)?.focus({preventScroll:true})};
+ }
 }
 /* ---------- relatório ---------- */
 const REPL=[['Resumo',[['kpi','Indicadores gerais'],['tur','Comparativo dos turnos A, B e C']]],
@@ -5516,7 +5513,7 @@ async function openArea(key,module='visao'){
  }finally{syncBusy=false}
  status.textContent='';
  M=module;SEL=null;RK='min';INCP=false;FT='res';PS=null;PL=[];FMQ='';PJM=null;COST_MONTH=currentMonth();REPON=false;RC=[];shiftPeriod={};selectedShift=1;
- qualityTurnFilter='all';
+ qualityTurnFilter='all';qualityGapFilter='all';
  materialSupplierFilter='';
  restrictProcessGroup=false;
  $('#area-brand').textContent=AREAS[key].name+' · Coamo';
