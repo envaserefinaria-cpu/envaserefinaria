@@ -3529,7 +3529,7 @@ function fqBar(){
 const MC=t=>{t=clean(t).toUpperCase();if(/PR[EÉ]-?\s?FORMA/.test(t))return'PRÉ-FORMA';if(/CART[AÃ]|ENCANOAD|DELAMIN/.test(t))return'CARTÃO';if(/FILME|STRETCH/.test(t))return'FILME';if(/R[OÓ]TULO/.test(t))return'RÓTULO';if(/TAMPA/.test(t))return'TAMPA';if(/ADESIVO|HOTMELT/.test(t))return'ADESIVO';if(/ENROSC/.test(t))return'ENROSCOS (material não citado)';return'SEM DETALHE'};
 const unlistedSupplier='Não informado';
 const materialSupplierAliases=[
- ['Engipack',/\b(?:ENGI|INGE)[\s-]*PACK?\b/],
+ ['Engepack',/\b(?:ENGE|ENGI|INGE|INGI|NG)[\s-]*PACK?\b/],
  ['CONVERPLAST',/\bCONVER[\s-]*PLAST\b/],
  ['KLABIN',/\bKLABIN\b/],
  ['SMURFIT WESTROCK',/\b(?:SMURFIT|WEST[\s-]*ROCK|WESTROK|WESTR|WESTT)\b/]
