@@ -882,7 +882,7 @@ function hourOwnerUI(k,h,isDeviation){
  (!who.length?'<small>Adicione os colaboradores na equipe deste horário acima.</small>':''))+'</div>';
 }
 
-const stageSending=new Set();
+const stageSending=new Set(),batchSending=new Set();
 const progressRequests=new Map(),progressStatus=new Map();
 const hourException=(record,h)=>record?.hourExceptions?.[h]||null;
 const sharedReady=()=>!viaPortal||progressStatus.get(cutoffId())==="ok";
@@ -996,9 +996,10 @@ function stageControl(stage,h){
  </div>`;
 }
 function drawStageActions(){
+ for(const btn of document.querySelectorAll('[data-resend-complete]')){const n=completeLocalStages().length,busy=batchSending.has(cutoffId());btn.hidden=!sendsToMonitor()||!sharedReady()||(!n&&!busy);btn.disabled=busy;btn.textContent=busy?'Enviando etapas…':'Enviar etapas preenchidas ('+n+')';}
  for(const block of document.querySelectorAll('[data-stage-control]')){
   const key=block.dataset.stageControl,button=block.querySelector('button'),status=block.querySelector('[data-stage-state]'),old=data.stageSent?.[key];
-  button.hidden=!sendsToMonitor()||Boolean(old?.id);button.disabled=!sharedReady()||stageSending.has(cutoffId()+':'+key);
+  button.hidden=!sendsToMonitor()||Boolean(old?.id);button.disabled=!sharedReady()||batchSending.has(cutoffId())||stageSending.has(cutoffId()+':'+key);
   if(old?.id)status.innerHTML=sharedBadge(old);
   else status.textContent=!sharedReady()?"Confira a sincronização antes de preencher.":sendsToMonitor()?"Pendente de envio ao Monitoramento.":"Envio disponível para operadores autorizados neste turno.";
  }
@@ -1022,8 +1023,8 @@ function stageSnapshot(record,stage,h,shift=turno,day=date){
  if(stage==='s')list.push(...totals.map(num));
  return list;
 }
-async function sendStage(stage,h){
- if(!sharedReady()||receivedStage(stage,h)||!sendsToMonitor()||!['e','h','s'].includes(stage)||stage==='h'&&!hours().includes(h))return;
+async function sendStage(stage,h,quiet=false){
+ if(!sharedReady()||receivedStage(stage,h)||stage==='h'&&hourException(data,h)||!sendsToMonitor()||!['e','h','s'].includes(stage)||stage==='h'&&!hours().includes(h))return;
  const d=date,t=turno,key=stageLocalKey(stage,h),sendingKey=cutoffId()+':'+key,store=storeKey(d,t);
  if(stageSending.has(sendingKey))return;
  let record;
@@ -1044,11 +1045,11 @@ async function sendStage(stage,h){
  try{
   const r=await monitorCall(stage==='h'?'send-stage-hour-safe':'send-stage',{body:{target_day:d,target_shift:t,target_stage:stage,target_slot:stage==='h'?h:-1,reset_epoch:record.resetEpoch||null,items,...(stage==='h'?{target_hour_epoch:hourCorrection(record,h)?.epoch||null}:{})}});
   if(["already_sent","turn_closed","not_applicable"].includes(r.data?.status)){
-   if(date===d&&turno===t){notify("Esta etapa ou o turno já foi finalizado no Portal.");void loadSharedProgress();}
+   if(date===d&&turno===t){if(!quiet)notify("Esta etapa ou o turno já foi finalizado no Portal.");await loadSharedProgress();}
    return;
   }
   if(r.failed||!r.data?.id||!r.data?.at){
-   if(date===d&&turno===t){notify('O envio não foi confirmado. Os dados continuam neste aparelho; tente enviar novamente.');void loadResetState();if(stage==='h')void loadHourReset();}
+   if(date===d&&turno===t){if(!quiet)notify(({CHECKLIST_REQUEST:'Atualize o Portal antes de reenviar.',42501:'Sua conta não está autorizada a enviar neste turno.',22023:'O Portal rejeitou os dados da etapa. Confira as metas, os itens e as justificativas.'}[r.errorCode]||'O envio não foi confirmado.')+' O preenchimento permanece salvo.');void loadResetState();if(stage==='h'&&!quiet)void loadHourReset();}
    return;
   }
   const latest=read(d,t);
@@ -1057,12 +1058,48 @@ async function sendStage(stage,h){
    (latest.stageSent??={})[key]=r.data;
     if(stage==="h")(latest.stageSupply??={})[h]=Object.fromEntries(items.filter(x=>x.value!=null).map(x=>[x.key.split("|")[1],x.goal]));
    localStorage.setItem(store,JSON.stringify(latest));
-   if(date===d&&turno===t){data=latest;render();notify('Relatório enviado ao Monitoramento Operacional.');void loadSharedProgress();}
+   if(date===d&&turno===t){data=latest;render();if(!quiet)notify('Relatório enviado ao Monitoramento Operacional.');await loadSharedProgress();}
   }
  }catch{if(date===d&&turno===t)notify('Não foi possível confirmar o recibo neste aparelho. Tente enviar novamente.');}
  finally{stageSending.delete(sendingKey);drawStageActions();}
 }
 
+function completeLocalStages(record=data){
+ if(!viaPortal||!sendsToMonitor()||!sharedReady())return [];
+ const stages=[["e",-1],...hours().map(h=>["h",h]),["s",-1]];
+ return stages.filter(([stage,h])=>{
+  if(receivedStage(stage,h,record)||stage==="h"&&hourException(record,h)||stageSending.has(cutoffId()+":"+stageLocalKey(stage,h)))return false;
+  const items=stageSnapshot(record,stage,h);
+  if(!items.length||items.some(x=>!x||!inspectionTime(x.at)||(["Não OK","Abaixo da meta"].includes(x.status)&&!filled(x.note))))return false;
+  if(stage!=="h")return true;
+  const crew=items[0].crew;
+  return cleanDry.every(a=>crew?.[a]?.length>=1&&crew[a].length<=3&&crew[a].every(p=>monitorRoster.get(turno)?.people.some(r=>r.id===p.id)))&&
+   items.every(x=>!["Não OK","Abaixo da meta"].includes(x.status)||x.ownerId===pendingAttribution||hourCandidates(record,h,x.key).some(p=>p.id===x.ownerId));
+ });
+}
+async function resendCompleteStages(){
+ const d=date,t=turno,id=cutoffId();
+ if(batchSending.has(id)||!viaPortal)return;
+ batchSending.add(id);drawStageActions();
+ try{
+  await loadRoster();await loadSharedProgress();
+  if(date!==d||turno!==t||!sharedReady()||!sendsToMonitor()){notify("Abra com o login do operador que preencheu este turno.");return;}
+  const selected=completeLocalStages(),before=hours().filter(h=>receivedStage("h",h)).length;
+  for(const [stage,h] of selected){
+   if(date!==d||turno!==t||!sharedReady())break;
+   if(!receivedStage(stage,h))await sendStage(stage,h,true);
+  }
+  if(date!==d||turno!==t)return;
+  await loadSharedProgress();
+  if(date!==d||turno!==t)return;
+  const after=hours().filter(h=>receivedStage("h",h)).length;
+  const pending=hours().filter(h=>!hourException(data,h)&&!receivedStage("h",h)).length;
+  if(data.closed&&data.monitorPending&&!pending&&receivedStage("e")&&receivedStage("s"))await sendFinalized();
+  render();
+  notify((after-before)+" horário(s) recuperado(s). "+pending+" ainda sem recibo. Nenhuma resposta foi apagada.");
+ }catch{notify("Não foi possível concluir o reenvio. Seus preenchimentos permanecem salvos.");}
+ finally{batchSending.delete(id);if(date===d&&turno===t)drawStageActions();}
+}
 const hourResetStates=new Map(), hourResetRequests=new Map(), hourArchivePrefix='chk1-hour-annulled:';
 const hourResetKey=(d,t,h)=>d+':'+t+':'+h;
 const viewHourKey=()=>hourResetKey(date,turno,hourSelected);
@@ -1325,7 +1362,7 @@ function render() {
   }
   if (page !== "history") {
     const locked = data.closed && page !== "r" ? notice(page==="h"&&hourCorrection(data,hourSelected)?.open?"Turno finalizado. Somente este horário está aberto para correção.":"Turno finalizado. Use o resumo para consultar ou exportar o registro.","good") : "";
-    target.innerHTML = lead+locked+(viaPortal?'<div class="action-row"><p id="shared-progress-status" class="shift-hours" role="status"></p>'+button("Atualizar horários","data-refresh-shared")+'</div>':'')+`<div class="workspace"><div class="work-main">${content}</div>${aside(info)}</div>`;
+    target.innerHTML = lead+locked+(viaPortal?'<div class="action-row"><p id="shared-progress-status" class="shift-hours" role="status"></p>'+button("Atualizar horários","data-refresh-shared")+button("Enviar etapas preenchidas","data-resend-complete hidden","primary")+'</div>':'')+`<div class="workspace"><div class="work-main">${content}</div>${aside(info)}</div>`;
   }
   $("#breadcrumb").textContent = pages[page];
   document.querySelectorAll(".sidebar [data-page]").forEach(element=>{
@@ -1342,7 +1379,7 @@ function render() {
 function updateSave() {
   const element = $("#save-state");
   element.toggleAttribute("data-error",failed);
-  const message = failed ? "Falha ao salvar" : data.closed ? "Turno finalizado" : saved ? "Salvo no dispositivo" : "Salvamento automático";
+  const message = failed ? "Falha ao salvar" : data.closed ? (viaPortal&&!data.monitorReceipt?"Fechamento aguardando recibo":"Turno finalizado") : saved ? "Salvo no dispositivo" : "Salvamento automático";
   if (element.dataset.message !== message) {
     element.dataset.message = message;
     element.innerHTML = icon(failed?"alert-triangle":data.closed?"lock":"device-floppy")+message;
@@ -1500,12 +1537,14 @@ function jump(dataset) {
   }
 }
 
-function requestClose() {
+async function requestClose() {
   if(viaPortal&&!canCloseInPortal()){
    notify("Para um primeiro fechamento, use o login de quem fiscalizou. O gestor pode reenviar um fechamento salvo no Resumo.");
    void loadRoster();return;
   }
   if(!sharedReady()){notify('Atualize os horários antes de finalizar.');return;}
+  const closingDay=date,closingShift=turno;
+  if(viaPortal&&sendsToMonitor()&&completeLocalStages().length){await resendCompleteStages();if(date!==closingDay||turno!==closingShift||data.closed)return;}
   const info = audit();
   if (!data.owner.trim()) {
     $("#shift-owner").setAttribute("aria-invalid","true");
@@ -1556,6 +1595,7 @@ document.addEventListener("click", async event=>{
   if (!control) return;
   const dataset = control.dataset;
   if (dataset.refreshShared!==undefined)void loadSharedProgress();
+  else if (dataset.resendComplete!==undefined)void resendCompleteStages();
   else if (dataset.annulHour!==undefined)openHourReset();
   else if (dataset.resetChecklist!==undefined)openResetDialog();
   else if (dataset.sendStage)void sendStage(dataset.sendStage,Number(dataset.sendHour));

@@ -5384,7 +5384,7 @@ function bindOperationalChecklistBridge(){
     result=await supabaseClient.rpc('panel_monitor_reset_hour_state',{target_day:req.day,target_shift:req.shift,target_slot:req.slot});
    else if(req.op==='hour-reset'&&req.body&&typeof req.body.pin==='string'&&req.body.pin.length<=12&&typeof req.body.reason_text==='string'&&req.body.reason_text.length<=400)
     result=await supabaseClient.rpc('panel_monitor_reset_hour',req.body);
-   else if(req.op==='send-stage-hour-safe'&&req.body?.target_stage==='h'&&Array.isArray(req.body.items)&&req.body.items.length<=11)
+   else if(req.op==='send-stage-hour-safe'&&req.body?.target_stage==='h'&&Array.isArray(req.body.items)&&req.body.items.length<=20)
     result=await supabaseClient.rpc('panel_monitor_send_stage_hour_safe',req.body);
    else if(req.op==='send-stage'&&req.body&&Array.isArray(req.body.items)&&req.body.items.length<=150)result=await supabaseClient.rpc('panel_monitor_send_stage',req.body);
    else if(req.op==='recovery-fiscals'&&['A','B','C'].includes(req.shift)&&typeof req.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(req.day))
@@ -5392,10 +5392,10 @@ function bindOperationalChecklistBridge(){
    else if(req.op==='submit-recovery'&&req.body&&Array.isArray(req.body.answers)&&req.body.answers.length<250)
     result=await supabaseClient.rpc('panel_monitor_submit_recovery',req.body);
    else if(['submit','submit-team'].includes(req.op)&&req.body&&Array.isArray(req.body.answers)&&req.body.answers.length<250)result=await supabaseClient.rpc(req.op==='submit-team'?'panel_monitor_submit_team':'panel_monitor_submit',req.body);
-   else return;
-  }catch{result={error:true};}
+   else result={error:{code:'CHECKLIST_REQUEST'}};
+  }catch{result={error:{code:'CHECKLIST_CONNECTION'}};}
   if(checklistPage.open&&source===checklistFrame.contentWindow&&AREA==='envase'&&canOpenSector('envase'))
-   source.postMessage({kind:'coamo:monitor-result',id:req.id,data:result.error?null:result.data,failed:!!result.error},location.origin);
+   source.postMessage({kind:'coamo:monitor-result',id:req.id,data:result.error?null:result.data,failed:!!result.error,errorCode:result.error?.code||null},location.origin);
  });
 }
 
@@ -5405,7 +5405,7 @@ bindOperationalChecklistBridge();
 function openChecklist(){
  if(AREA!=='envase'||!canOpenSector('envase')||checklistPage.open)return;
  if($('#nav-toggle').getClientRects().length)setModuleMenu(false,$('#nav').contains(document.activeElement));
- checklistFrame.src='./checklist-envase.html?v=monitor-20261222r12-transicao-c&monitor=1';
+ checklistFrame.src='./checklist-envase.html?v=monitor-20261222r14-envios&monitor=1';
  checklistPage.showModal();
 }
 $('#checklist-back').addEventListener('click',()=>checklistPage.close());
