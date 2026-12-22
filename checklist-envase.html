@@ -290,11 +290,13 @@ const storeKey = (day, shift) => `chk1:${day}:${shift}`;
 const key = () => storeKey(date, turno);
 // New IDs do not overlap the legacy hourly records. Operational date stays the shift start date.
 const HALF_START="2026-12-22";
-const halfMode=day=>day>=HALF_START;
+const transitionMode=(day,shift)=>day==="2026-12-21"&&shift==="C";
+const halfMode=(day,shift=turno)=>day>=HALF_START||transitionMode(day,shift);
+const halfHourFor=(day,shift,h)=>day>=HALF_START||(transitionMode(day,shift)&&h>=0&&h<6);
 const halfSlot=h=>Number(h)>=24;
 const wallHour=h=>halfSlot(h)?Math.floor((Number(h)-24)/2):Number(h);
 const secondHalf=h=>halfSlot(h)&&(Number(h)-24)%2===1;
-const hours = (shift=turno,day=date) => Array.from({length:8}, (_, i) => (({A:6, B:14, C:22}[shift])+i)%24).flatMap(h=>halfMode(day)?[24+2*h,25+2*h]:[h]);
+const hours = (shift=turno,day=date) => Array.from({length:8}, (_, i) => (({A:6, B:14, C:22}[shift])+i)%24).flatMap(h=>halfHourFor(day,shift,h)?[24+2*h,25+2*h]:[h]);
 const slot = h => {const hour=wallHour(h);return halfSlot(h)?(secondHalf(h)?pad(hour)+"h30–"+pad((hour+1)%24)+"h":pad(hour)+"h–"+pad(hour)+"h30"):pad(hour)+"h–"+pad((hour+1)%24)+"h";};
 const hourly = hour => (halfSlot(hour)&&!secondHalf(hour)?[]:NH).map(([code,label,equipment,target,detail]) => ({key:`h${hour}|${code}`,label,equipment,target,detail,hour}));
 const totals = NT.map(([code,label,target,detail]) => ({key:`t|${code}`,label,target,detail}));
@@ -343,7 +345,7 @@ function load() {
     failed = true;
   }
   const time = new Date().getHours();
-  const selected=halfMode(date)?24+2*time+(new Date().getMinutes()>=30?1:0):time;
+  const selected=halfHourFor(date,turno,time)?24+2*time+(new Date().getMinutes()>=30?1:0):time;
   hourSelected = hours().includes(selected) ? selected : hours()[0];
   expanded.clear();
   pendingOnly = false;
@@ -418,7 +420,7 @@ function audit(record=data, shift=turno, day=date) {
       if (state === "missing") result.reasons.push(task);
     }
   }
-  const modern=halfMode(day);
+  const modern=halfMode(day,shift);
   for (const hour of hours(shift,day)) result.hours[hour] = hourly(hour).map(def => measure(def,record));
   const active=hours(shift,day).filter(h=>!hourException(record,h));
   result.hoursExpected=active.length;
@@ -830,7 +832,7 @@ function hourlyInspectionRecords(record=data,shift=turno,day=date){
   const rows=[];
   for(const h of hours(shift,day))for(const [id,label] of auditItems(h)){
     const a=record.hourOps?.[hourAuditKey(h,id)];
-    if(!hasAnswer(a)&&!halfMode(day))continue;
+    if(!hasAnswer(a)&&!halfMode(day,shift))continue;
     if(hourException(record,h))continue;
     const time=[slot(h),inspectionStamp(a?.inspectedAt)].filter(Boolean).join(" · ");
     rows.push([halfSlot(h)?"Meia em meia hora — Verificações":"Hora a hora — Verificações",time,"Operação","",label,"","",a?.v===1?"OK":a?.v===0?"Não OK":"Pendente",a?.v===0?a.j||"":""]);
@@ -1294,7 +1296,7 @@ function render() {
     lead = head("Entrada","Confira o estado dos setores, equipamentos e insumos ao assumir o turno.");
     content = entry("e")+stageControl("e",-1)+`<div class="action-row end">${button("Ir para hora a hora "+icon("arrow-right"),'data-page="h"',"primary")}</div>`;
   } else if (page === "h") {
-    lead = head(halfMode(date)?"Meia em meia hora":"Hora a hora","Preencha só os horários pendentes. Os finalizados ficam disponíveis para consulta.");
+    lead = head(halfMode(date)?"Meia em meia hora":"Hora a hora",transitionMode(date,turno)?"Turno de transição: 22h–00h seguem o modelo anterior. A partir de 00h, verifique a cada 30 minutos. Os registros anteriores permanecem.":"Preencha só os horários pendentes. Os finalizados ficam disponíveis para consulta.");
     content = hourlyContent(info);
   } else if (page === "s") {
     lead = head("Saída","Registre o consumo e confira como a linha será entregue ao próximo turno.");
