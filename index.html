@@ -4883,7 +4883,8 @@ function aOperationalMonitor(){
  function drawTraining(){
   const areas={limpa:'Área limpa',seca:'Área seca'};
   const activities=Object.entries(areas).map(([area,label])=>'<details class="training-activity-group" open><summary>'+label+'</summary>'+data.catalog.filter(a=>a.area===area).map(a=>'<label class="training-choice"><input type="checkbox" name="activity" value="'+esc(a.id)+'"><span>'+esc(a.label)+'</span></label>').join('')+'</details>').join('');
-  root.innerHTML='<h3>Treinamentos</h3><p class="mut">Registre uma capacitação, vincule as atividades do checklist e solicite a confirmação individual.</p>'+
+  root.innerHTML='<h3>Treinamentos</h3><p class="mut">Confira os treinamentos registrados e abra pelo nome para ver a presença individual.</p>'+
+   '<div class="card training-section"><h3>Treinamentos cadastrados</h3><label class="training-field">Filtrar turno <select id="mo-course-filter"><option value="">Todos os turnos autorizados</option></select></label><div class="training-actions"><button class="b" type="button" id="mo-train-new">Novo treinamento</button><button class="b" type="button" id="mo-train-refresh">Atualizar lista</button><button class="b" type="button" id="mo-train-print" disabled>Imprimir listas</button></div><div id="mo-courses" aria-live="polite">Carregando treinamentos…</div></div>'+
    '<form id="mo-training" class="card training-section"><h4>Novo treinamento</h4><label class="training-field">Nome do treinamento<input name="title" maxlength="150" required placeholder="Ex.: Controle de peso"></label>'+
    '<div class="training-fields"><label class="training-field">Turno <select name="shift" required>'+monitorOptions([['A','Turno A'],['B','Turno B'],['C','Turno C']],'Selecione')+'</select></label>'+
    '<label class="training-field">Realizado em (Dourados) <input type="datetime-local" name="done" required></label></div>'+
@@ -4892,27 +4893,45 @@ function aOperationalMonitor(){
    '<fieldset class="training-fieldset"><legend>Participantes</legend><div id="mo-participants" aria-live="polite">Selecione o turno.</div></fieldset>'+
    '<p class="mut">Ao enviar, você confirma que ministrou o treinamento aos participantes selecionados. Eles precisam confirmar pelo próprio login.</p>'+
    '<button class="b" type="submit" disabled>Confirmar e enviar aos participantes</button><p id="mo-train-status" role="status"></p></form>'+
-   '<div class="card training-section"><h3>Acompanhamento dos treinamentos</h3><p class="mut">Filtrado pelo turno selecionado acima.</p><div class="training-actions"><button class="b" type="button" id="mo-train-refresh">Atualizar confirmações</button><button class="b" type="button" id="mo-train-print" disabled>Imprimir listas do turno</button></div><div id="mo-courses" aria-live="polite">Selecione o turno.</div></div>'+
    '<div class="card training-section"><h3>Histórico por colaborador</h3><label class="training-field">Colaborador <select id="mo-history-person" disabled><option value="">Selecione o turno acima</option></select></label>'+
    '<div id="mo-history" aria-live="polite"></div><p class="mut">Registros antigos mantidos. Nos novos treinamentos, somente desvios posteriores à dupla confirmação, na mesma atividade, podem receber desconto dobrado, após aprovação da Gestão.</p></div>';
   const form=$('#mo-training'),fshift=form.elements.namedItem('shift'),btn=form.querySelector('button[type="submit"]'),list=$('#mo-participants'),person=$('#mo-history-person'),history=$('#mo-history'),info=$('#mo-train-status'),courses=$('#mo-courses');
   let turnTicket=0,hisTicket=0,courseTicket=0,people=[],saving=false,requestId=null,requestFingerprint='';
-  let loadedCourses=[];const printAll=$('#mo-train-print');
-  const rpc=async(name,args)=>{try{return await supabaseClient.rpc(name,args);}catch{return {error:true};}};
+  let loadedCourses=[],authorizedShifts=[],allCourses=[],openAfterSave=null;const printAll=$('#mo-train-print'),courseFilter=$('#mo-course-filter');
+  $('#mo-train-new').onclick=()=>{form.scrollIntoView({block:'start',behavior:'smooth'});form.elements.namedItem('title').focus({preventScroll:true});};
+  const draftKey='coamo-training-draft-v2:'+(typeof accessProfile!=='undefined'?accessProfile?.id||'none':'test');
+  let draft=null;
+  try{draft=JSON.parse(sessionStorage.getItem(draftKey)||'null');}catch{}
+  function saveDraft(){try{const f=new FormData(form);sessionStorage.setItem(draftKey,JSON.stringify({title:f.get('title'),shift:f.get('shift'),done:f.get('done'),activities:f.getAll('activity'),staff:f.getAll('staff'),requestId,requestFingerprint}));}catch{}}
+  function clearDraft(){try{sessionStorage.removeItem(draftKey)}catch{}}
+  const rpc=async(name,args)=>{try{return await supabaseClient.rpc(name,args);}catch{return {error:{code:'NETWORK',message:'Falha de rede'}};}};
+  const errorMessage=err=>{
+   const code=String(err?.code||''),msg=String(err?.message||'');
+   if(code==='42501')return 'Seu login não tem autorização para registrar este turno, ou a sessão expirou.';
+   if(code==='22023')return 'Confira a data, selecione participantes do turno (não a própria liderança que confirma) e pelo menos uma atividade.';
+   if(code==='22007'||code==='22008')return 'Data e hora inválidas. Selecione novamente a data da realização.';
+   if(code==='PGRST202'||code==='PGRST204')return 'O servidor ainda não reconheceu a função de treinamento. Atualize o portal e tente novamente.';
+   if(code==='PGRST301'||code==='PGRST303')return 'A sessão expirou. Entre novamente no portal.';
+   if(code==='NETWORK'||(!code&&/fetch|network|conex/i.test(msg)))return 'Sem resposta do servidor. Os dados permanecem no formulário; tente novamente.';
+   return 'Não foi possível concluir o registro'+(code?' (código '+code.replace(/[^A-Za-z0-9]/g,'').slice(0,12)+')':'')+'. Seus dados permanecem preenchidos.';
+  };
   const live=()=>form.isConnected&&active()&&tab==='treinamentos';
   const canSave=()=>{const n=form.querySelectorAll('[name="activity"]:checked').length;$('#mo-selected-count').textContent=n+' selecionada(s)';btn.disabled=saving||!form.checkValidity()||!n||!form.querySelector('[name="staff"]:checked');btn.style.opacity=btn.disabled?'.65':'1';};
   const fmt=v=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Campo_Grande',dateStyle:'short',timeStyle:'short'}).format(new Date(v));
   const localNow=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Campo_Grande',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).replace(' ','T');
-  form.elements.namedItem('done').value=localNow;form.elements.namedItem('done').max=localNow;
+  form.elements.namedItem('done').value=draft?.done||localNow;
+  const updateMax=()=>{form.elements.namedItem('done').max=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Campo_Grande',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).replace(' ','T');};
+  updateMax();form.elements.namedItem('done').onfocus=updateMax;
+  if(draft){form.elements.namedItem('title').value=String(draft.title||'');requestId=draft.requestId||null;requestFingerprint=draft.requestFingerprint||'';for(const c of form.querySelectorAll('[name="activity"]'))c.checked=(draft.activities||[]).includes(c.value);}
   $('#mo-activity-search').oninput=e=>{let q=e.target.value.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'');for(const row of form.querySelectorAll('[name="activity"]'))row.closest('label').hidden=!!q&&!row.parentElement.textContent.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(q)&&!row.checked;};
   const statusLabel=p=>p.status==='confirmed'?'🟢 Validado':p.status==='contested'?'🔴 Contestado':p.linked?'🟡 Aguardando confirmação':'🟡 Aguardando conta vinculada';
   function printAttendance(records){
    if(!records.length)return;
    const previous=$('#training-print-sheet');if(previous)previous.remove();
    const sheet=document.createElement('section');sheet.id='training-print-sheet';
-   sheet.innerHTML='<h1>COAMO | Envase de Óleo</h1><h2>Lista de presença de treinamentos</h2><p>Turno '+esc(fshift.value)+' · Emitido em '+esc(fmt(new Date()))+'</p>'+records.map(c=>{
+   sheet.innerHTML='<h1>COAMO | Envase de Óleo</h1><h2>Lista de presença de treinamentos</h2><p>'+esc(records.length===1?'Turno '+records[0].shift:courseFilter.value?'Turno '+courseFilter.value:'Turnos autorizados')+' · Emitido em '+esc(fmt(new Date()))+'</p>'+records.map(c=>{
     const confirmed=c.people.filter(p=>p.status==='confirmed'),pending=c.people.filter(p=>p.status!=='confirmed');
-    return '<article><h3>'+esc(c.title)+'</h3><p><strong>Realização:</strong> '+esc(fmt(c.heldAt))+' · <strong>Gestão:</strong> '+esc(c.leader)+'<br><strong>Confirmação da Gestão:</strong> '+esc(fmt(c.sentAt))+'<br><strong>Atividades:</strong> '+c.activities.map(esc).join('; ')+'</p><p><strong>'+confirmed.length+' presença(s) validada(s) de '+c.people.length+' participante(s) registrado(s).</strong></p>'+
+    return '<article><h3>'+esc(c.title)+'</h3><p><strong>Turno:</strong> '+esc(c.shift)+' · <strong>Realização:</strong> '+esc(fmt(c.heldAt))+' · <strong>Gestão:</strong> '+esc(c.leader)+'<br><strong>Confirmação da Gestão:</strong> '+esc(fmt(c.sentAt))+'<br><strong>Atividades:</strong> '+c.activities.map(esc).join('; ')+'</p><p><strong>'+confirmed.length+' presença(s) validada(s) de '+c.people.length+' participante(s) registrado(s).</strong></p>'+
     '<table><thead><tr><th>Colaborador</th><th>Confirmação individual</th><th>Data e hora</th></tr></thead><tbody>'+confirmed.map(p=>'<tr><td>'+esc(p.name)+'</td><td>Confirmada</td><td>'+esc(fmt(p.responseAt))+'</td></tr>').join('')+(!confirmed.length?'<tr><td colspan="3">Nenhuma presença validada.</td></tr>':'')+'</tbody></table>'+
     (pending.length?'<p class="unvalidated"><strong>Não contabilizados como presença:</strong> '+pending.map(p=>esc(p.name)+' ('+(p.status==='contested'?'contestado':'pendente')+')').join('; ')+'</p>':'')+'</article>';
    }).join('')+'<p class="training-foot">Registro eletrônico: confirmação da Gestão e aceite individual pelo login do colaborador.</p>';
@@ -4922,28 +4941,40 @@ function aOperationalMonitor(){
    try{window.print();}catch{clean();}
   }
   printAll.onclick=()=>printAttendance(loadedCourses);
-  async function loadCourses(){
-   const selected=fshift.value,version=++courseTicket;
-   loadedCourses=[];printAll.disabled=true;courses.textContent=selected?'Carregando treinamentos…':'Selecione o turno.';if(!selected)return;
-   const r=await rpc('panel_monitor_course_list',{target_shift:selected});
-   if(!live()||version!==courseTicket)return;
-   if(r.error){courses.textContent='Não foi possível carregar os treinamentos. Confira a permissão do turno.';return;}
-   loadedCourses=r.data||[];printAll.disabled=!loadedCourses.length;
-   courses.innerHTML=loadedCourses.map(c=>'<details class="training-course"><summary><strong class="training-course-title">'+esc(c.title)+'</strong><span class="training-course-meta">'+esc(fmt(c.heldAt))+' · '+c.people.filter(p=>p.status==='confirmed').length+'/'+c.people.length+' validados</span></summary><div class="training-course-body">'+
+  function drawCourses(){
+   loadedCourses=allCourses.filter(c=>!courseFilter.value||c.shift===courseFilter.value);printAll.disabled=!loadedCourses.length;
+   courses.innerHTML=loadedCourses.map(c=>'<details class="training-course" '+(c.id===openAfterSave?'open':'')+'><summary><strong class="training-course-title">'+esc(c.title)+'</strong><span class="training-course-meta">Turno '+esc(c.shift)+' · '+esc(fmt(c.heldAt))+' · '+c.people.filter(p=>p.status==='confirmed').length+'/'+c.people.length+' confirmados · '+c.people.filter(p=>p.status==='pending').length+' pendentes · '+c.people.filter(p=>p.status==='contested').length+' contestados</span></summary><div class="training-course-body">'+
     '<p>✅ Gestão: '+esc(c.leader)+' · '+esc(fmt(c.sentAt))+'</p><p><strong>Atividades:</strong> '+c.activities.map(esc).join('; ')+'</p><button class="b" type="button" data-course-print="'+esc(c.id)+'">Imprimir lista de presença</button>'+
     c.people.map(p=>'<article class="training-person"><strong>'+esc(p.name)+'</strong><p class="training-status">'+statusLabel(p)+(p.responseAt?'<span class="training-time">'+esc(fmt(p.responseAt))+'</span>':'')+'</p>'+(p.note?'<p>Justificativa: '+esc(p.note)+'</p>':'')+
-     (p.status==='pending'&&p.linked?'<button type="button" class="b" data-course-resend="'+esc(c.id)+'" data-staff="'+esc(p.registration)+'">Reenviar aviso</button><p role="status" data-resend-result></p>':'')+'</article>').join('')+'</div></details>').join('')||'<p>Nenhum treinamento novo neste turno.</p>';
+     (p.status==='pending'&&p.linked?'<button type="button" class="b" data-course-resend="'+esc(c.id)+'" data-staff="'+esc(p.registration)+'">Reenviar aviso</button><p role="status" data-resend-result></p>':'')+'</article>').join('')+'</div></details>').join('')||'<p>Nenhum treinamento cadastrado no filtro selecionado.</p>';
    for(const b of courses.querySelectorAll('[data-course-print]'))b.onclick=()=>printAttendance(loadedCourses.filter(c=>c.id===b.dataset.coursePrint));
    for(const b of courses.querySelectorAll('[data-course-resend]'))b.onclick=async()=>{b.disabled=true;const result=b.nextElementSibling;result.textContent='Enviando…';const res=await rpc('panel_monitor_course_notice',{target:b.dataset.courseResend,staff:b.dataset.staff});if(!b.isConnected)return;b.disabled=false;result.textContent=res.error?'Não foi possível enviar.':res.data?'Aviso disponível para o colaborador.':'Sem conta vinculada ou já respondido.';};
   }
+  async function loadCourses(){
+   const version=++courseTicket;courses.textContent='Carregando treinamentos…';printAll.disabled=true;
+   const responses=await Promise.all(['A','B','C'].map(async t=>({shift:t,r:await rpc('panel_monitor_course_list',{target_shift:t})})));
+   if(!live()||version!==courseTicket)return;
+   const readable=responses.filter(x=>!x.r.error&&Array.isArray(x.r.data));
+   authorizedShifts=readable.map(x=>x.shift);
+   if(!readable.length){courses.textContent=errorMessage(responses.find(x=>x.r.error?.code!=='42501')?.r.error||responses[0]?.r.error);return;}
+   allCourses=readable.flatMap(({shift,r})=>r.data.map(c=>({...c,shift}))).sort((a,b)=>Date.parse(b.sentAt)-Date.parse(a.sentAt));
+   const filter=courseFilter.value;courseFilter.innerHTML=monitorOptions(authorizedShifts.map(t=>[t,'Turno '+t]),'Todos os turnos autorizados');courseFilter.value=authorizedShifts.includes(filter)?filter:'';
+   if(!fshift.value){const desired=draft?.shift||shift.value;fshift.value=authorizedShifts.includes(desired)?desired:authorizedShifts.length===1?authorizedShifts[0]:'';if(fshift.value)void loadPeople();}
+   // Do not remove a selected shift while a draft is open; validation explains unauthorized scope.
+   drawCourses();if(openAfterSave){openAfterSave=null;}
+  }
+  courseFilter.onchange=drawCourses;
   async function loadPeople(){
    const selected=fshift.value,version=++turnTicket;++hisTicket;history.replaceChildren();person.disabled=true;people=[];
-   person.innerHTML='<option value="">Selecione um colaborador</option>';list.textContent=selected?'Buscando equipe do turno '+selected+'…':'Selecione o turno.';info.textContent='';canSave();void loadCourses();if(!selected)return;
-   const r=await rpc('panel_monitor_roster',{target_shift:selected});
+   person.innerHTML='<option value="">Selecione um colaborador</option>';list.textContent=selected?'Buscando equipe do turno '+selected+'…':'Selecione o turno.';info.textContent='';canSave();if(!selected)return;
+   const [r,identity]=await Promise.all([rpc('panel_monitor_roster',{target_shift:selected}),rpc('panel_team_context',{target_sector:'envase'})]);
    if(!live()||version!==turnTicket)return;
    if(r.error){list.textContent='Não foi possível carregar a equipe. ';const retry=document.createElement('button');retry.type='button';retry.className='b';retry.textContent='Tentar novamente';retry.onclick=loadPeople;list.append(retry);return;}
-   people=r.data||[];list.innerHTML=people.length?people.map(p=>'<label class="training-choice"><input type="checkbox" name="staff" value="'+esc(p.staff_id)+'"><span>'+esc(p.staff_name)+'</span></label>').join(''):'Nenhum colaborador disponível neste turno para sua conta.';
-   person.innerHTML=monitorOptions(people.map(p=>[p.staff_id,p.staff_name]),'Selecione um colaborador');person.disabled=!people.length;canSave();
+   const self=identity.error?null:identity.data?.registration;people=(r.data||[]).filter(p=>!self||String(p.staff_id)!==String(self));list.innerHTML=people.length?people.map(p=>'<label class="training-choice"><input type="checkbox" name="staff" value="'+esc(p.staff_id)+'"><span>'+esc(p.staff_name)+'</span></label>').join(''):'Nenhum colaborador disponível neste turno para sua conta.';
+   if(self&&(r.data||[]).some(p=>String(p.staff_id)===String(self))){const note=document.createElement('p');note.className='mut';note.textContent='Sua matrícula não aparece como participante: você é a liderança que confirma este treinamento.';list.append(note);}
+   person.innerHTML=monitorOptions(people.map(p=>[p.staff_id,p.staff_name]),'Selecione um colaborador');person.disabled=!people.length;
+   if(draft?.shift===selected){for(const c of list.querySelectorAll('[name="staff"]'))c.checked=(draft.staff||[]).includes(c.value);draft=null;}
+   canSave();
   }
   async function loadHistory(){
    const staff=person.value,version=++hisTicket;history.textContent=staff?'Carregando histórico…':'';if(!staff)return;
@@ -4955,22 +4986,33 @@ function aOperationalMonitor(){
    const old=(r.data||[]).filter(r=>!individual.some(({t,p})=>p.status==='confirmed'&&fmtKey(p.responseAt)===fmtKey(r.completed_at)&&t.activities.includes(r.activity_label)));
    history.innerHTML=(individual.map(({t,p})=>'<article class="training-person"><strong>'+esc(t.title)+'</strong><p>'+statusLabel(p)+' · '+esc(fmt(t.heldAt))+'</p><p>'+t.activities.map(esc).join('; ')+'</p>'+(p.responseAt?'<small>Resposta: '+esc(fmt(p.responseAt))+'</small>':'')+'</article>').join('')+old.map(t=>'<article class="training-person"><strong>'+esc(t.activity_label)+'</strong><p>Registro anterior · '+esc(fmt(t.completed_at))+'</p></article>').join(''))||'<p>Nenhum treinamento registrado para este colaborador.</p>';
   }
-  canSave();fshift.onchange=loadPeople;person.onchange=loadHistory;$('#mo-train-refresh').onclick=()=>{void loadCourses();void loadHistory();};form.addEventListener('change',canSave);form.addEventListener('input',canSave);
+  canSave();fshift.onchange=()=>{void loadPeople();};person.onchange=loadHistory;$('#mo-train-refresh').onclick=()=>{void loadCourses();void loadHistory();};form.addEventListener('change',()=>{canSave();saveDraft()});form.addEventListener('input',()=>{canSave();saveDraft()});
   form.onsubmit=async e=>{
    e.preventDefault();if(saving)return;const f=new FormData(form),staff=f.getAll('staff'),activities=f.getAll('activity');
    if(!staff.length||!activities.length||!form.checkValidity())return;
    if(!window.confirm('Você confirma que ministrou este treinamento para '+staff.length+' colaborador(es)? O aviso será enviado para confirmação individual.'))return;
-   const args={target_shift:f.get('shift'),course_title:f.get('title').trim(),done_at:f.get('done')+':00-04:00',activities,staff_ids:staff};
+   const local=String(f.get('done')||'');
+   if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/.test(local)){info.textContent='Data inválida. Selecione a data e a hora novamente.';return;}
+   const date=new Date(local+'-04:00');if(!Number.isFinite(date.getTime())||date.getTime()>Date.now()){info.textContent='O treinamento não pode estar no futuro. Confira a data e hora de Dourados.';return;}
+   const args={target_shift:f.get('shift'),course_title:f.get('title').trim(),done_at:date.toISOString(),activities:[...activities].sort(),staff_ids:[...staff].sort()};
    const fingerprint=JSON.stringify(args);if(requestFingerprint!==fingerprint||!requestId){requestId=crypto.randomUUID();requestFingerprint=fingerprint;}
-   saving=true;canSave();const controls=[...form.querySelectorAll('input,select')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);info.textContent='Registrando e enviando avisos…';
+   saveDraft();saving=true;canSave();const controls=[...form.querySelectorAll('input,select')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);info.textContent='Registrando e enviando avisos…';
    const r=await rpc('panel_monitor_course_create',{request_id:requestId,...args});if(!live())return;
+   let verified=String(r.data||'').toLowerCase()===String(requestId).toLowerCase();
+   // If the HTTP response was lost or shaped differently, reconcile against the actual saved record before allowing another submission.
+   if(!verified){const received=await rpc('panel_monitor_course_list',{target_shift:args.target_shift});
+    verified=!received.error&&Array.isArray(received.data)&&received.data.some(c=>c.id===requestId);
+   }
+   if(!live())return;
    saving=false;controls.forEach(x=>x.disabled=false);
-   if(r.error||r.data!==requestId){info.textContent='O portal não confirmou o envio. Confira a data, a equipe e a conexão. Você pode tentar novamente sem duplicar.';canSave();return;}
+   if(!verified){info.textContent=errorMessage(r.error)||'O banco não confirmou o envio. Tente novamente.';canSave();return;}
    info.textContent='Treinamento registrado. Aguardando confirmações individuais; sem desconto dobrado enquanto pendente.';
-   requestId=null;requestFingerprint='';form.elements.namedItem('title').value='';for(const option of form.querySelectorAll('input[type="checkbox"]'))option.checked=false;
-   person.value=staff[0];canSave();void loadCourses();void loadHistory();
+   openAfterSave=requestId;courseFilter.value='';requestId=null;requestFingerprint='';clearDraft();form.elements.namedItem('title').value='';for(const option of form.querySelectorAll('input[type="checkbox"]'))option.checked=false;
+   person.value=staff[0];canSave();await loadCourses();void loadHistory();
+   if(live())$('#mo-courses').scrollIntoView({block:'start',behavior:'smooth'});
   };
-  if(shift.value){fshift.value=shift.value;void loadPeople();}
+  if(draft?.shift||shift.value){fshift.value=draft?.shift||shift.value;void loadPeople();}
+  void loadCourses();
  }
  async function pullStages(){
   if(!month.value||!active()||tab!=='etapas')return;
