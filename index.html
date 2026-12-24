@@ -4834,8 +4834,9 @@ function monitorTotals(records){
    for(const {id,name} of team){
     if(monitorAbsence(r,id))continue;
     const parts=separate?inArea.filter(a=>a.value===1||a.responsibleId===id):inArea;
-    const v=execution.get(id)||{name,earned:0,possible:0,checks:0};if(parts.length)v.checks++;
-    v.earned+=parts.reduce((n,a)=>n+(a.value===1?1:a.double?-1:0),0);v.possible+=parts.length;execution.set(id,v);
+    const v=execution.get(id)||{name,days:new Map(),checks:0};if(parts.length)v.checks++;
+    if(parts.length){const ok=parts.every(a=>a.value===1);v.days.set(r.day,(v.days.get(r.day)??true)&&ok);}
+    execution.set(id,v);
    }
   }
   if(r.inspectorAbsence)continue;
@@ -4945,6 +4946,9 @@ function aOperationalMonitor(){
  }
  const summary=(title,items,unit,denominator=false)=>'<h3>'+title+'</h3><div class="table-wrap"><table><thead><tr><th>Nome</th><th>Nota</th>'+(denominator?'<th>Itens avaliados</th>':'')+'<th>'+unit+'</th></tr></thead><tbody>'+
  [...items.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(v=>'<tr><th scope="row">'+esc(v.name)+'</th><td>'+monitorPct(v.earned,v.possible)+'</td>'+(denominator?'<td>'+v.possible+'</td>':'')+'<td>'+v.checks+'</td></tr>').join('')+'</tbody></table></div>';
+ const dailySummary=(title,items,unit)=>'<h3>'+title+'</h3><div class="table-wrap"><table><thead><tr><th>Nome</th><th>Pontos</th><th>Dias avaliados</th><th>Média</th><th>'+unit+'</th></tr></thead><tbody>'+
+ [...items.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(v=>{const d=[...v.days.values()],pts=d.filter(Boolean).length;
+  return '<tr><th scope="row">'+esc(v.name)+'</th><td>'+pts+'</td><td>'+d.length+'</td><td>'+(d.length?nf(pts*100/d.length,1)+'%':'Sem nota')+'</td><td>'+v.checks+'</td></tr>'}).join('')+'</tbody></table></div>';
  function bindCalendarDay(mode,redraw){
   for(const b of root.querySelectorAll('[data-calendar-day]'))b.onclick=()=>{
    calendarSelection[mode]=b.dataset.calendarDay;redraw();
@@ -5007,10 +5011,10 @@ function aOperationalMonitor(){
   const discounts=visibleHours().filter(x=>x.decision==='apply'&&x.owner_id&&!x.absence);
   const hourChecks=new Set();
   for(const x of discounts){
-   const v=execution.get(x.owner_id)||{name:x.owner_name,earned:0,possible:0,checks:0};
+   const v=execution.get(x.owner_id)||{name:x.owner_name,days:new Map(),checks:0};
    const check=x.owner_id+':'+x.report_id;
    if(!hourChecks.has(check)){v.checks++;hourChecks.add(check);}
-   v.possible++;if(x.double)v.earned--;
+   v.days.set(x.day,false);
    execution.set(x.owner_id,v);
   }
   const answerRow=(a,r)=>'<li>'+esc(a.label)+' · '+esc(monitorHour(a.at))+' · '+(a.value?'OK':'Não OK')+(a.note?' · '+esc(a.note):'')+(a.value===0&&a.area!=='utilidades'&&Array.isArray(r.cleanTeam)?' · Responsável: '+esc(a.responsibleName||'A identificar (sem desconto)'):'')+(a.double&&!monitorAbsence(r,a.responsibleId||(a.area==='limpa'?r.cleanId:a.area==='seca'?r.dryId:null))?' · desconto dobrado':'')+'</li>';
@@ -5029,8 +5033,8 @@ function aOperationalMonitor(){
      reviewable.map(a=>'<label style="display:block"><input type="checkbox" name="confirmed" value="'+esc(a.activity)+'" '+(r.review?.confirmed?.includes(a.activity)?'checked':'')+'> '+esc(a.label)+(a.responsibleName?' · '+esc(a.responsibleName):'')+'</label>').join('')+'</fieldset>':'')+
     '<button class="b" type="submit">Salvar revisão</button></form></details>';
   }).join('');
-  root.innerHTML=(records.length||discounts.length?summary('Execução · Colaboradores por área',execution,'Inspeções por área',true)+
-   '<p class="mut">O item OK conta para a equipe da área, exceto quem não pontua no dia. O Não OK só entra na nota da pessoa identificada e elegível. Nenhum desconto é transferido para outra pessoa.</p>'+
+  root.innerHTML=(records.length||discounts.length?dailySummary('Execução · Colaboradores por área',execution,'Inspeções por área')+
+   '<p class="mut">Cada dia em que todos os itens avaliados da pessoa estão OK vale 1 ponto. A média é pontos ÷ dias avaliados no mês. Um desvio de hora a hora aprovado como desconto tira o ponto do dia. Quem não pontua no dia fica fora.</p>'+
    summary('Fiscalização · Operador 2',inspection,'Checklists revisados')+'<h3>Checklists finalizados</h3>'+recordsHtml:'<p>Não há checklists finalizados para este filtro.</p>');
   if(annulled.length)root.insertAdjacentHTML('beforeend','<h3>Checklists anulados</h3>'+annulled.map(r=>
    '<details class="card"><summary>'+esc(r.day.split('-').reverse().join('/')+' · Turno '+r.shift+' · Anulado')+'</summary>'+
