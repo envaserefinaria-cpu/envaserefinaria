@@ -1336,6 +1336,10 @@ body:has(#checklist-page[open]){overflow:hidden}
 @media screen and (min-width:361px) and (max-width:720px){
  #dashboard #mo-training-home .training-nav button{font-size:11px;white-space:nowrap;padding:7px 2px;overflow-wrap:normal}
 }
+
+/* Avaliação mensal */
+.perf-shell{overflow-x:visible}.perf-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:14px}.perf-head h2{font-size:21px}.perf-filters{display:grid;grid-template-columns:1fr 1fr 2fr;gap:10px;margin-bottom:12px}.perf-filters label,.perf-card label{display:flex;flex-direction:column;gap:5px;min-width:0;color:var(--mut);font-size:13px;font-weight:650}.perf-filters input,.perf-filters select,.perf-card textarea{width:100%;min-width:0;font-size:16px;min-height:44px}.perf-card{border:1px solid var(--bd);border-radius:13px;padding:15px;margin:12px 0;background:var(--sf)}.perf-card h3{font-size:18px;margin-bottom:7px}.perf-person{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px}.perf-person h3{margin:0}.perf-attendance{display:flex;gap:12px;flex-wrap:wrap;width:100%;border-top:1px solid var(--bd);padding-top:9px;color:var(--mut);font-size:13px}.perf-attendance b{font-size:18px;color:var(--tx);margin-right:4px}.perf-kpis{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:10px}.perf-kpi{border:1px solid var(--bd);border-radius:13px;padding:15px;min-width:0}.perf-kpi small,.perf-kpi span{display:block;color:var(--mut);font-size:12px;overflow-wrap:anywhere}.perf-kpi strong{font-size:25px;display:block;margin:6px 0;overflow-wrap:anywhere}.perf-total{background:linear-gradient(135deg,var(--pri),#2358b6);color:white;border:0}.perf-total small,.perf-total span{color:#e0ebff}.perf-auto{padding:12px;border:1px solid #b8d4ff;border-radius:10px;margin:10px 0;background:var(--hd)}.perf-criterion{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;padding:13px 0;border-top:1px solid var(--bd)}.perf-criterion strong{font-size:15px}.perf-points{color:var(--pri);text-align:right}.perf-choices{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.perf-choice{border:1px solid var(--bd);background:var(--hd);color:var(--tx);border-radius:8px;min-height:44px;font:600 12px/1.2 inherit;white-space:normal;padding:7px 4px;cursor:pointer}.perf-choice[aria-pressed="true"]{background:#e7efff;color:#2358b6;border-color:#b4c9ef}.perf-choice[data-score="10"][aria-pressed="true"]{background:#e6f7ef;color:#0d7752;border-color:#9cd8bb}.perf-choice[data-score="5"][aria-pressed="true"]{background:#fff3da;color:#99630e;border-color:#efd093}.perf-choice[data-score="0"][aria-pressed="true"]{background:#ffeded;color:#a52f2f;border-color:#f3b6b6}.perf-choice:disabled{cursor:default}.perf-card .perf-reason{grid-column:1/-1;border:1px solid var(--bd);background:var(--hd);border-radius:8px;padding:9px}.perf-card .perf-reason[hidden]{display:none}.perf-card textarea{resize:vertical;min-height:66px;margin-bottom:9px}.perf-card .perf-confirm{display:flex;flex-direction:row;align-items:center;font-size:14px;color:var(--tx);margin:9px 0}.perf-card .perf-confirm input{width:22px;height:22px;flex-shrink:0}.perf-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.perf-actions button{flex:1;min-height:44px}.perf-pending-row{display:block;width:100%;text-align:left;margin-top:6px;white-space:normal}.perf-pending{margin:12px 0}.perf-pending summary{cursor:pointer}@media(max-width:720px){.perf-filters{grid-template-columns:1fr 1fr;gap:8px}.perf-filters label:last-child{grid-column:1/-1}.perf-kpis{grid-template-columns:1fr 1fr;gap:8px}.perf-total{grid-column:1/-1}.perf-card{padding:12px}.perf-kpi{padding:11px}.perf-kpi strong{font-size:21px}.perf-total strong{font-size:28px}.perf-choice{font-size:12px;padding:7px 3px}.perf-shell{padding:12px}.perf-head h2{font-size:19px}}@media(max-width:350px){.perf-choices{grid-template-columns:1fr 1fr}}
+
 </style><link rel="stylesheet" href="./painel-glass.css?v=a5fe9a49eaee">
 </head><body class="home coamo-glass">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1513,6 +1517,7 @@ body:has(#checklist-page[open]){overflow:hidden}
   <button type="button" id="profile-push-toggle" class="btn" disabled>Ativar neste aparelho</button>
   <p id="profile-push-status" class="mut" role="status"></p>
  </section>
+ <details id="profile-performance"><summary>Minhas avaliações de desempenho</summary><div id="profile-performance-list" aria-live="polite"></div></details>
  <section id="profile-training"><h3 id="profile-training-title" tabindex="-1">Treinamentos</h3><button class="btn" id="profile-training-refresh" type="button">Atualizar treinamentos</button><div id="profile-training-list" aria-live="polite"></div></section>
  <h3 id="profile-inbox-title" tabindex="-1">Avisos e mensagens</h3>
  <p id="profile-inbox-status" role="status"></p><div id="profile-inbox"></div>
@@ -2020,11 +2025,11 @@ async function refreshAreaSilently(){
   const next=normalizeAreaData(area,await readPanelData(area));
   if(!current())return;
   if(!samePayload(next,baseline)){
-   const planning=['escala','gestao'].includes(M);
+   const planning=['escala','gestao','avaliacao-desempenho'].includes(M);
    if(!planning&&(document.querySelector('dialog[open]')||$('#v').contains(document.activeElement)||
     [...pendingDashboardFields].some(field=>field.isConnected)||!samePayload(syncSnapshot(),baseline)))return;
    const previousRange=dataRange();
-   const followsDataRange=panelRange.a===previousRange.a&&panelRange.b===previousRange.b;
+   const followsDataRange=panelRangeAuto;
    loadAreaData(next);
    if(followsDataRange)setRange();
    syncedState=syncSnapshot();
@@ -2141,7 +2146,7 @@ const s=String(v==null?'':v).trim();let m=s.match(/^\d{4}-\d{2}-\d{2}/);if(m)ret
 const mon=d=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()-(x.getUTCDay()+6)%7);return x.toISOString().slice(0,10)};
 const MENU=[
  ['Operação',[['visao','Visão geral'],['prod','Produção'],['turnos','Turnos'],['ins','Consumo e perdas'],['fal','Paradas e falhas'],['checklist','Checklist 5s'],['gerador-po','Gerador P.O/Lup']]],
- ['Gestão',[['gestao','Gestão de pessoas'],['custos-gestao','Gestão de custos'],['monitor-operacional','Monitoramento Operacional']]],
+ ['Gestão',[['gestao','Gestão de pessoas'],['custos-gestao','Gestão de custos'],['monitor-operacional','Monitoramento Operacional'],['avaliacao-desempenho','Avaliação de desempenho']]],
  ['Planejamento',[['escala','Escala e agenda'],['ord','Ordem de produção'],['proj','Projeção do mês'],['qual','Qualidade dos dados'],['custos','Análise de custos']]],
  ['Relatórios e dados',[['rel','Relatório'],['imp','Importar dados'],['cfg','Configurações']]]
 ];
@@ -2800,9 +2805,8 @@ function refReport(id){
 }
 const refReportItems=new Set(['kpi','tur','gdia','gacu','tdet','tacu','tsem','tord','refoutputs']);
 function refMonthlyStages(){
- const months=[...new Set(dataDates().map(d=>d.slice(0,7)))];
- if(!months.length)return {months,stages:[],days:[]};
- if(!months.includes(PJM))PJM=months.at(-1);
+ const months=[...new Set([...dataDates().map(d=>d.slice(0,7)),currentMonth()])].sort();
+ if(!months.includes(PJM))PJM=currentMonth();
  const days=refMonthDays(PJM);
  const stages=refProduction(days[0],days.at(-1)).map(stage=>{
   const closed=stage.matched,recent=closed.slice(-7),last=stage.rows.at(-1)?.date;
@@ -2859,8 +2863,8 @@ function syncOverviewPeriod(){
  const monthly=hasMonthlyOverview();
  $('#overview-period').hidden=!monthly;
  if(!monthly)return;
- const months=[...new Set(dataDates().map(day=>day.slice(0,7)))].reverse();
- if(!months.includes(overviewMonths[AREA]))overviewMonths[AREA]=months[0]||'';
+ const months=[...new Set([currentMonth(),...dataDates().map(day=>day.slice(0,7))])].sort().reverse();
+ if(!months.includes(overviewMonths[AREA]))overviewMonths[AREA]=currentMonth();
  const picker=$('#overview-month');
  if(Array.from(picker.options,option=>option.value).join()!==months.join()){
   picker.replaceChildren(...months.map(month=>new Option(overviewMonthLabel(month),month)));
@@ -2872,7 +2876,7 @@ $('#overview-month').onchange=event=>{overviewMonths[AREA]=event.target.value;re
 const isShiftView=()=>M==='turnos';
 let selectedShift=1;
 $('#shift-selection').onchange=event=>{selectedShift=Number(event.target.value);render()};
-let panelRange={a:'',b:''},shiftPeriod={};
+let panelRange={a:'',b:''},shiftPeriod={},panelRangeAuto=true;
 function monthDateRange(value){
  const [year,month]=value.split('-').map(Number);
  return {a:value+'-01',b:value+'-'+new Date(year,month,0).getDate()};
@@ -2881,14 +2885,14 @@ function R(){
  if(isShiftView())return shiftPeriod.range||monthDateRange(shiftPeriod.month||currentMonth());
  const overviewMonth=overviewMonths[AREA];
  if(hasMonthlyOverview()&&overviewMonth)return monthDateRange(overviewMonth);
- return panelRange;
+ return panelRangeAuto?monthDateRange(currentMonth()):panelRange;
 }
 const dataDates=()=>[...DB.prod.map(x=>x.d),...DB.falhas.map(x=>x.d)].sort();
 function dataRange(){
  const dates=dataDates();
  return {a:dates[0]||'',b:dates[dates.length-1]||''};
 }
-function setRange(){panelRange=dataRange()}
+function setRange(){panelRangeAuto=true;panelRange=monthDateRange(currentMonth())}
 function classifiedFailures(failures){
  const planned=new Set(CFG.prog.split(',').map(cause=>cause.trim().toUpperCase()));
  return failures.map(failure=>({...failure,pg:planned.has(String(failure.fator).toUpperCase())}));
@@ -3832,7 +3836,7 @@ function aCfg(){document.querySelectorAll('input[data-k]').forEach(i=>i.onchange
 
 /* ---------- custos por setor e mês ---------- */
 let COST_MONTH;
-const currentMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+function currentMonth(date=new Date()){return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Campo_Grande',year:'numeric',month:'2-digit'}).format(date)}
 const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const brl=value=>value==null?'–':money.format(value);
 const costQuantity=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:4});
@@ -4525,14 +4529,14 @@ function bar(){
   const expanded=$('#mobile-filter-toggle')?.getAttribute('aria-expanded')==='true';
   toolbar.dataset.collapsed=String(!expanded);
   const monthField=shift?'<div class="field shift-month-field"><label for="shift-month">Mês de referência</label><input type="month" id="shift-month"></div>':'';
-  toolbar.innerHTML=`<button class="btn" id="mobile-filter-toggle" type="button" aria-expanded="${expanded}" aria-controls="${shift?'shift-month ':''}d1 d2 q7 qm qa">Filtrar período <span class="filter-chevron" aria-hidden="true">⌄</span></button>${monthField}<div class="field"><label for="d1">Data inicial</label><input type="date" id="d1"></div><div class="field"><label for="d2">Data final</label><input type="date" id="d2"></div><button class="btn" id="q7">Última semana</button><button class="btn" id="qm">${shift?'Mês atual':'Mês'}</button><button class="btn" id="qa">Limpar filtros</button><span class="hint">${shift?'Filtros aplicados aos três turnos':'Filtros aplicados aos demais módulos'}</span>`;
+  toolbar.innerHTML=`<button class="btn" id="mobile-filter-toggle" type="button" aria-expanded="${expanded}" aria-controls="${shift?'shift-month ':''}d1 d2 q7 qm qa">Filtrar período <span class="filter-chevron" aria-hidden="true">⌄</span></button>${monthField}<div class="field"><label for="d1">Data inicial</label><input type="date" id="d1"></div><div class="field"><label for="d2">Data final</label><input type="date" id="d2"></div><button class="btn" id="q7">Última semana</button><button class="btn" id="qm">Mês atual</button><button class="btn" id="qa">Histórico completo</button><span class="hint">${shift?'Filtros aplicados aos três turnos':'Filtros aplicados aos demais módulos'}</span>`;
   const toggle=$('#mobile-filter-toggle');
   toggle.onclick=()=>{
    const next=toggle.getAttribute('aria-expanded')!=='true';
    toggle.setAttribute('aria-expanded',String(next));
    toolbar.dataset.collapsed=String(!next);
   };
-  const applyRange=range=>{if(shift)shiftPeriod={range};else panelRange=range;render()};
+  const applyRange=range=>{if(shift)shiftPeriod={range};else {panelRangeAuto=false;panelRange=range}render()};
   $('#d1').onchange=$('#d2').onchange=()=>applyRange({a:$('#d1').value,b:$('#d2').value});
   if(shift)$('#shift-month').onchange=event=>{
    const month=event.target.value;
@@ -4547,12 +4551,11 @@ function bar(){
   };
   $('#qm').onclick=()=>{
    if(shift){shiftPeriod={};render();return}
-   const {b:last}=dataRange();
-   if(last)applyRange({a:last.slice(0,8)+'01',b:last});
+   setRange();render();
   };
   $('#qa').onclick=()=>applyRange(dataRange());
  }
- const {a,b}=shift?R():panelRange;
+ const {a,b}=R();
  if($('#d1').value!==a)$('#d1').value=a;
  if($('#d2').value!==b)$('#d2').value=b;
  if(shift){
@@ -4560,14 +4563,22 @@ function bar(){
   if($('#shift-month').value!==month)$('#shift-month').value=month;
  }
 }
+let lastCalendarMonth=currentMonth();
 function refreshShiftMonth(){
- if(AREA&&isShiftView()&&!shiftPeriod.month&&!shiftPeriod.range&&$('#shift-month')?.value!==currentMonth())render(true);
+ const next=currentMonth(),old=lastCalendarMonth;if(next===old)return;lastCalendarMonth=next;
+ if(!AREA)return;
+ if(!document.querySelector('dialog[open]')&&!$('#v').contains(document.activeElement)&&!document.querySelector('[data-perf-dirty="true"]')){
+  if(overviewMonths[AREA]===old||!overviewMonths[AREA])overviewMonths[AREA]=next;
+  if(PJM===old||!PJM)PJM=next;if(COST_MONTH===old||!COST_MONTH)COST_MONTH=next;
+  if(panelRangeAuto)panelRange=monthDateRange(next);
+  if(!['escala','gestao','imp','cfg','monitor-operacional'].includes(M))render(true);
+ }else lastCalendarMonth=old;
 }
 /* ---------- projeção e qualidade ---------- */
 const dm=d=>String(d).split('-').reverse().join('/');
 let PJM=null;
 function allPd(){const pd={};DB.prod.forEach(x=>{if(x.n!=203)return;const o=pd[x.d]=pd[x.d]||{1:null,2:null,3:null,sum:0};o[x.t]=(o[x.t]||0)+x.q;o.sum+=x.q});return pd}
-function projData(){const pd=allPd(),ms=[...new Set(Object.keys(pd).map(d=>d.slice(0,7)))].sort();if(!ms.length)return null;if(!PJM||!ms.includes(PJM))PJM=ms[ms.length-1];
+function projData(){const pd=allPd(),ms=[...new Set([...Object.keys(pd).map(d=>d.slice(0,7)),currentMonth()])].sort();if(!PJM||!ms.includes(PJM))PJM=currentMonth();
 const [Y,Mo]=PJM.split('-').map(Number),n=new Date(Y,Mo,0).getDate(),days=Array.from({length:n},(_,i)=>PJM+'-'+String(i+1).padStart(2,'0')),closed=days.filter(d=>pd[d]&&[1,2,3].every(t=>pd[d][t]!=null)),L=closed[closed.length-1],ord=d=>DB.ordem[d]||0,om=days.reduce((s,d)=>s+ord(d),0);
 if(!L)return{ms,days,pd,om,L:null,ord};
 const pc=closed.reduce((s,d)=>s+pd[d].sum,0),oa=days.filter(d=>d<=L).reduce((s,d)=>s+ord(d),0),l7=closed.slice(-7),av=l7.reduce((s,d)=>s+pd[d].sum,0)/l7.length,rest=days.filter(d=>d>L),rp=om?rest.filter(d=>ord(d)>0):rest,nr=rp.length,pj=pc+av*nr,sd=om-pc;
@@ -4902,6 +4913,126 @@ function monitorCalendarMonth(ym,records,selected,mode){
  return '<section class="mo-calendar-panel" aria-label="Calendário de '+esc(mode==='etapas'?'relatórios':'desvios')+'"><div class="mo-calendar-heading"><h3>'+esc(title)+'</h3><p><strong>'+monthTotal+'</strong> '+(mode==='etapas'?'relatórios recebidos':'desvios registrados')+'<span class="mo-calendar-month-attention">'+(attention?' · '+attention+' '+(mode==='etapas'?'com não conformidade':'aguardando decisão'):'')+'</span></p></div>'+
  '<div class="mo-calendar-grid">'+['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(x=>'<span class="mo-calendar-weekday" aria-hidden="true">'+x+'</span>').join('')+cells.join('')+'</div>'+
  '<div class="mo-calendar-legend"><span><i class="mo-calendar-count"></i>'+(mode==='etapas'?'Recebidos':'Desvios')+'</span><span><i class="mo-calendar-attention"></i>'+(mode==='etapas'?'Com não conformidade':'Aguardando decisão')+'</span>'+(mode==='etapas'?'<span><i class="mo-calendar-annulled"></i>Anulados</span>':'')+'</div></section>';
+}
+
+
+/* Avaliação de desempenho mensal — sem alterar os registros do checklist. */
+const perfCriteria=[
+ ['commitment','Comprometimento','Cumpre responsabilidades e combinados.'],
+ ['team','Trabalho em equipe','Colabora e apoia os colegas.'],
+ ['communication','Comunicação','Comunica ocorrências e problemas com clareza.'],
+ ['initiative','Proatividade','Age diante de problemas, dentro da sua função.'],
+ ['professional','Postura profissional','Respeita os colegas e mantém conduta profissional.']
+];
+const perfChoices=[['10','Atende'],['5','Parcial'],['0','Não atende'],['na','Não observado']];
+function perfFigures(ratings,check){
+ const rated=perfCriteria.map(([key])=>ratings?.[key]?.score).filter(v=>['10','5','0'].includes(String(v))).map(Number),
+  points=rated.reduce((a,b)=>a+b,0),possible=rated.length*10,
+  checklist=check===null||check===undefined?null:Number(check),
+  total=(checklist!==null&&Number.isFinite(checklist)&&possible)?Math.max(0,Math.min(100,100*(points+checklist)/(possible+10))):null;
+ return {points,possible,checklist,total};
+}
+const perfFmt=v=>v==null?'Sem nota':nf(v,1);
+function perfChecklist(person,records,hours){
+ const {execution,inspection}=monitorTotals(records.filter(x=>!x.voidedAt&&Array.isArray(x.answers)));
+ const seen=new Set();
+ for(const x of hours.filter(x=>x.decision==='apply'&&x.owner_id&&!x.absence)){
+  const v=execution.get(x.owner_id)||{name:x.owner_name,days:new Map(),checks:0};
+  const key=x.owner_id+':'+x.report_id;if(!seen.has(key)){seen.add(key);v.checks++}
+  v.days.set(x.day,false);execution.set(x.owner_id,v);
+ }
+ if(/operador 2/i.test(person.position||'')){
+  const v=inspection.get(person.userId);
+  return {points:v?.possible?10*v.earned/v.possible:null,detail:v?.possible?v.checks+' checklists revisados':'Sem revisão válida de fiscalização'};
+ }
+ const v=execution.get(person.registration),days=v?[...v.days.values()]:[];
+ return {points:days.length?10*days.filter(Boolean).length/days.length:null,detail:days.length?days.length+' dias avaliados':'Sem checklist válido no mês'};
+}
+function vPerformance(){
+ return '<section class="card perf-shell"><div class="perf-head"><div><h2>Avaliação de desempenho</h2><p class="mut">Ficha mensal individual · checklist peso 1 e cinco critérios comportamentais.</p></div><span class="pill ok">Ciclo automático</span></div>'+
+ '<div class="perf-filters"><label>Mês de referência<input id="perf-month" type="month" min="2026-12" max="'+currentMonth()+'" value="'+currentMonth()+'"></label><label>Turno<select id="perf-shift">'+monitorOptions([['A','Turno A'],['B','Turno B'],['C','Turno C'],['G','Geral']],'Todos os turnos')+'</select></label><label>Colaborador<select id="perf-person"><option value="">Carregando…</option></select></label></div>'+
+ '<p id="perf-status" role="status" aria-live="polite"></p><div id="perf-pending"></div><div id="perf-content"></div></section>';
+}
+function aPerformance(){
+ const root=$('#perf-content'),month=$('#perf-month'),shift=$('#perf-shift'),person=$('#perf-person'),status=$('#perf-status'),pending=$('#perf-pending');
+ let roster=[],records=[],hours=[],ticket=0,loadedMonth='',selected='',dirty=false;
+ const active=()=>root.isConnected&&AREA==='envase'&&M==='avaliacao-desempenho'&&canOpenLeadership();
+ const discard=()=>!dirty||window.confirm('Há alterações não salvas nesta avaliação. Deseja trocar de ficha sem salvar?');
+ function setDirty(v){dirty=v;root.dataset.perfDirty=String(v)}
+ function choose(preserve=''){
+  const people=roster.filter(x=>!shift.value||x.shift===shift.value);
+  person.innerHTML=monitorOptions(people.map(x=>[x.registration,x.name+' · '+(x.position||'Colaborador')]),'Selecione um colaborador');
+  person.value=people.some(x=>x.registration===preserve)?preserve:(people[0]?.registration||'');
+  selected=person.value;draw();
+ }
+ function pendingView(){
+  let rows=roster.filter(x=>!shift.value||x.shift===shift.value).flatMap(x=>(x.pending||[]).map(m=>({m,id:x.registration,name:x.name})));
+  pending.innerHTML=rows.length?'<details class="card perf-pending"><summary><strong>'+rows.length+' feedback(s) de meses anteriores pendentes</strong></summary><p class="mut">Não afetam a nota do mês atual.</p>'+rows.map(x=>'<button class="g perf-pending-row" type="button" data-perf-old="'+esc(x.m)+'" data-perf-id="'+esc(x.id)+'">'+esc(x.name)+' · '+esc(x.m.slice(5)+'/'+x.m.slice(0,4))+' · Pendente</button>').join('')+'</details>':'<p class="mut">Nenhum feedback de mês anterior pendente neste filtro.</p>';
+  for(const b of pending.querySelectorAll('[data-perf-old]'))b.onclick=()=>{if(!discard())return;month.value=b.dataset.perfOld;void pull(b.dataset.perfId)};
+ }
+ async function pull(preserve=''){
+  if(!active()||!/^\d{4}-\d{2}$/.test(month.value))return;
+  const mine=++ticket,m=month.value;setDirty(false);loadedMonth=m;root.replaceChildren();pending.replaceChildren();status.textContent='Carregando período…';
+  let a,b,c;try{[a,b,c]=await Promise.all([supabaseClient.rpc('panel_performance_roster',{target_month:m+'-01'}),supabaseClient.rpc('panel_monitor_month',{target_month:m+'-01'}),supabaseClient.rpc('panel_monitor_hour_review_month',{target_month:m+'-01'})])}catch{a={error:true}}
+  if(!active()||ticket!==mine)return;
+  if(a?.error||b?.error||c?.error){status.textContent='Não foi possível carregar a avaliação. Confira sua conexão e acesso.';person.innerHTML='<option>Indisponível</option>';return}
+  roster=Array.isArray(a.data)?a.data:[];records=b.data?.checks||[];hours=c.data||[];status.textContent='';
+  pendingView();choose(preserve);
+ }
+ function draw(){
+  setDirty(false);const x=roster.find(v=>v.registration===person.value);if(!x){root.innerHTML='<p>Nenhum colaborador neste filtro.</p>';return}
+  const record=x.record||{},closed=Boolean(record.feedback_at),cl=perfChecklist(x,records,hours),check=closed?record.checklist_points:cl.points,ratings=JSON.parse(JSON.stringify(record.criteria||{}));
+  const disabled=closed?' disabled':'';
+  const row=([key,title,description])=>{
+   const value=String(ratings[key]?.score??''),note=ratings[key]?.note||'';
+   return '<div class="perf-criterion"><div><strong>'+esc(title)+'</strong><p class="mut">'+esc(description)+'</p></div><strong class="perf-points" data-score-for="'+key+'">'+(['10','5','0'].includes(value)?value+'/10':'—')+'</strong><div class="perf-choices" role="group" aria-label="'+esc(title)+'">'+perfChoices.map(([val,label])=>'<button type="button" class="perf-choice" data-key="'+key+'" data-score="'+val+'" aria-pressed="'+String(value===val)+'"'+disabled+'>'+label+'</button>').join('')+'</div><label class="perf-reason" data-reason-for="'+key+'" '+(!value||value==='10'?'hidden':'')+'>Justificativa / evidência<textarea maxlength="1000" data-note="'+key+'"'+disabled+' placeholder="Fato observado e data">'+esc(note)+'</textarea></label></div>';
+  };
+  root.innerHTML='<div class="perf-card perf-person"><div><h3>'+esc(x.name)+'</h3><p class="mut">'+esc((x.position||'Colaborador')+' · Turno '+x.shift)+'</p></div><span class="pill '+(closed?'ok':'wa')+'">'+(closed?'Feedback concluído':record.month?'Feedback pendente':'Não avaliado')+'</span><div class="perf-attendance"><span><b>'+Number(x.off_days||0)+'</b> Folgas na escala</span><span><b>'+Number(x.other_days||0)+'</b> Férias / banco de horas</span></div></div>'+
+   '<div class="perf-kpis"><div class="perf-kpi perf-total"><small>Nota geral</small><strong id="perf-total">—</strong><span id="perf-sum"></span></div><div class="perf-kpi"><small>Checklist · peso 1</small><strong>'+perfFmt(check)+(check==null?'':' / 10')+'</strong><span>'+esc(cl.detail)+'</span></div><div class="perf-kpi"><small>Comportamento</small><strong id="perf-beh">—</strong><span>5 critérios · peso 1 cada</span></div></div>'+
+   '<section class="perf-card"><h3>Critérios de avaliação</h3><div class="perf-auto"><strong>Checklist 5S · automático</strong><p class="mut">Ausências da escala não entram na pontuação.</p></div>'+perfCriteria.map(row).join('')+'<p class="mut">Não observado fica fora da média. Uma ocorrência não deve ser descontada duas vezes.</p></section>'+
+   '<section class="perf-card"><h3>Feedback e plano de ação</h3><label>Pontos fortes<textarea id="perf-strength" maxlength="2000"'+disabled+'>'+esc(record.strengths||'')+'</textarea></label><label>Oportunidade de melhoria / ação<textarea id="perf-action" maxlength="2000"'+disabled+'>'+esc(record.action_plan||'')+'</textarea></label>'+
+   (closed?'<p class="pill ok">Feedback confirmado em '+esc(monitorHour(record.feedback_at))+' · histórico preservado</p>':'<label class="perf-confirm"><input type="checkbox" id="perf-confirm"> Confirmo que realizei a conversa de feedback mensal com este colaborador.</label><p class="mut">'+(loadedMonth===currentMonth()?'Mês em andamento. Você pode salvar a avaliação; confirme o feedback após o encerramento.':'Após confirmar o feedback, a avaliação ficará registrada no histórico.')+'</p><div class="perf-actions"><button class="g" id="perf-draft" type="button">Salvar rascunho</button><button class="b" id="perf-close" type="button" '+(loadedMonth===currentMonth()?'disabled':'')+'>Confirmar feedback</button></div>')+
+   '<p id="perf-save-status" role="status" aria-live="polite"></p></section>';
+  function update(){
+   const f=perfFigures(ratings,check);
+   $('#perf-beh').textContent=f.possible?f.points+'/'+f.possible:'Pendente';
+   $('#perf-total').textContent=f.total===null?'Sem nota':nf(f.total,1)+'%';
+   $('#perf-sum').textContent=f.total===null?'Aguardando notas válidas':nf(f.points+f.checklist,1)+' de '+(f.possible+10)+' pontos possíveis';
+  }
+  update();if(closed)return;
+  for(const btn of root.querySelectorAll('[data-score][data-key]'))btn.onclick=()=>{
+   const key=btn.dataset.key,score=btn.dataset.score,field=root.querySelector('[data-note="'+key+'"]');
+   ratings[key]={score,note:field.value};for(const b of root.querySelectorAll('[data-key="'+key+'"]'))b.setAttribute('aria-pressed',String(b===btn));
+   root.querySelector('[data-score-for="'+key+'"]').textContent=score==='na'?'—':score+'/10';
+   root.querySelector('[data-reason-for="'+key+'"]').hidden=score==='10';setDirty(true);update();
+  };
+  for(const input of root.querySelectorAll('textarea,input'))input.addEventListener('input',()=>{if(input.dataset.note&&ratings[input.dataset.note])ratings[input.dataset.note].note=input.value;setDirty(true)});
+  async function save(close){
+   const info=$('#perf-save-status'),draft=$('#perf-draft'),final=$('#perf-close'),m=loadedMonth,id=x.registration;
+   if(close&&!$('#perf-confirm').checked){info.textContent='Confirme que a conversa de feedback foi realizada.';return}
+   for(const [key,title] of perfCriteria){const v=ratings[key];if(close&&!v){info.textContent='Avalie '+title+'.';return}if(v&&v.score!=='10'&&!v.note.trim()){info.textContent='Informe a justificativa de '+title+'.';root.querySelector('[data-note="'+key+'"]').focus();return}}
+   if(close&&!window.confirm('Concluir a ficha de '+x.name+' referente a '+m.slice(5)+'/'+m.slice(0,4)+'? O mês ficará preservado no histórico.'))return;
+   draft.disabled=final.disabled=true;info.textContent='Salvando…';
+   let result;try{result=await supabaseClient.rpc('panel_performance_save',{target_month:m+'-01',target_registration:id,ratings,positive_text:$('#perf-strength').value,action_text:$('#perf-action').value,confirm_feedback:close})}catch{result={error:true}}
+   if(!active()||!info.isConnected)return;
+   if(result?.error||result?.data?.registration!==id||Boolean(result.data.feedback_at)!==close){
+    info.textContent='Não foi possível confirmar a gravação. Os dados continuam na tela; tente novamente.';draft.disabled=false;final.disabled=m===currentMonth();return
+   }
+   setDirty(false);await pull(id);if(active())status.textContent=close?'Feedback confirmado. O histórico foi preservado.':'Rascunho salvo no banco. Feedback continua pendente.';
+  }
+  $('#perf-draft').onclick=()=>void save(false);$('#perf-close').onclick=()=>void save(true);
+ }
+ month.onchange=()=>{if(!discard()){month.value=loadedMonth;return}void pull(selected)};
+ let lastShift='';shift.onchange=()=>{if(!discard()){shift.value=lastShift;return}lastShift=shift.value;pendingView();choose(selected)};
+ person.onchange=()=>{if(!discard()){person.value=selected;return}selected=person.value;draw()};
+ void pull();
+}
+async function loadMyPerformance(){
+ const root=$('#profile-performance-list'),profile=accessProfile;if(!root||!profile)return;root.textContent='Carregando avaliações…';
+ let r;try{r=await supabaseClient.rpc('panel_performance_own')}catch{r={error:true}}
+ if(accessProfile!==profile||!root.isConnected)return;
+ if(r?.error){root.textContent='Não foi possível carregar suas avaliações.';return}
+ root.innerHTML=(r.data||[]).map(x=>{const f=perfFigures(x.criteria,x.checklist_points);return '<details class="card"><summary>'+esc(x.month.slice(5,7)+'/'+x.month.slice(0,4))+' · '+(f.total===null?'Sem nota geral':nf(f.total,1)+'%')+' · Feedback concluído</summary><p><strong>Checklist:</strong> '+(f.checklist==null?'Sem nota':nf(f.checklist,1)+'/10')+'<br><strong>Comportamento:</strong> '+f.points+'/'+f.possible+'</p>'+perfCriteria.map(([k,t])=>'<p><strong>'+esc(t)+':</strong> '+esc(x.criteria?.[k]?.score==='na'?'Não observado':x.criteria?.[k]?.score??'Sem nota')+'<br>'+esc(x.criteria?.[k]?.note||'')+'</p>').join('')+'<p><strong>Pontos fortes:</strong> '+esc(x.strengths||'Não informado')+'<br><strong>Plano de ação:</strong> '+esc(x.action_plan||'Não informado')+'</p></details>'}).join('')||'<p class="mut">Nenhuma avaliação mensal concluída ainda.</p>';
 }
 
 function vOperationalMonitor(){
@@ -5408,7 +5539,7 @@ function openChecklist(){
 $('#checklist-back').addEventListener('click',()=>checklistPage.close());
 checklistPage.addEventListener('close',()=>checklistFrame.removeAttribute('src'));
 window.addEventListener('coamo:access-cleared',()=>checklistPage.close());
-function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFields.clear();if((['cfg','custos-gestao'].includes(M)&&!isManagement())||(M==='gestao'&&!canOpenLeadership())||(M==='monitor-operacional'&&(!canOpenLeadership()||AREA!=='envase')))M='visao';
+function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFields.clear();if((['cfg','custos-gestao'].includes(M)&&!isManagement())||(M==='gestao'&&!canOpenLeadership())||(['monitor-operacional','avaliacao-desempenho'].includes(M)&&(!canOpenLeadership()||AREA!=='envase')))M='visao';
  $('#dashboard').classList.toggle('management-view',['gestao','custos-gestao'].includes(M));
  $('#shift-picker').hidden=!isShiftView();
  $('#shift-selection').value=selectedShift;
@@ -5425,9 +5556,9 @@ function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFiel
  animatedView=view;
  syncOverviewPeriod();
  bar();
- clearCharts();S=calc();const TT={'monitor-operacional':'Monitoramento Operacional','custos-gestao':'Gestão de custos · '+AREAS[AREA].name,gestao:'Gestão de pessoas · '+AREAS[AREA].name,escala:'Escala e planejamento',visao:'Visão geral da operação',prod:'Produção e turnos',turnos:'Desempenho do Turno '+['A','B','C'][selectedShift-1],ins:'Consumo e perdas',fal:'Paradas e falhas',ord:AREA==='refinaria'?'Meta de produção':'Ordem de produção',rel:'Relatório',proj:'Projeção de fechamento do mês',qual:'Qualidade dos dados',custos:'Análise de custos',imp:'Dados e importação',cfg:'Configurações'};
+ clearCharts();S=calc();const TT={'monitor-operacional':'Monitoramento Operacional','avaliacao-desempenho':'Avaliação de desempenho','custos-gestao':'Gestão de custos · '+AREAS[AREA].name,gestao:'Gestão de pessoas · '+AREAS[AREA].name,escala:'Escala e planejamento',visao:'Visão geral da operação',prod:'Produção e turnos',turnos:'Desempenho do Turno '+['A','B','C'][selectedShift-1],ins:'Consumo e perdas',fal:'Paradas e falhas',ord:AREA==='refinaria'?'Meta de produção':'Ordem de produção',rel:'Relatório',proj:'Projeção de fechamento do mês',qual:'Qualidade dos dados',custos:'Análise de custos',imp:'Dados e importação',cfg:'Configurações'};
 const sectorMenu=AREA==='refinaria'?MENU.map(([group,items])=>[group,items
- .filter(([key])=>!['checklist','monitor-operacional'].includes(key))
+ .filter(([key])=>!['checklist','monitor-operacional','avaliacao-desempenho'].includes(key))
  .map(([key,label])=>[key,key==='ord'?'Meta de produção':label])]):MENU;
 $('#nav').innerHTML=sectorMenu.filter(([group])=>group!=='Gestão'||canOpenLeadership()).map(([group,items])=>`<div class="nav-group"><div class="navlabel">${group}</div>
 ${items.filter(([key])=>!['cfg','custos-gestao'].includes(key)||isManagement()).map(([key,label])=>`<button type="button" data-m="${key}" ${key===M?'class="on" aria-current="page"':''}><span class="ico" aria-hidden="true">${menuIcons[key]||menuIcons.ord}</span>${label}</button>`).join('')}</div>`).join('');
@@ -5449,7 +5580,7 @@ document.querySelectorAll('#nav button').forEach(button=>button.onclick=()=>{
  scrollTo(0,0);
  $('#pt').focus({preventScroll:true});
 });
-let V={'monitor-operacional':[vOperationalMonitor,aOperationalMonitor],gestao:[vPlanning,aPlanning],escala:[vPlanning,aPlanning],visao:[vVisao,aVisao],prod:[vProd,aProd],turnos:[()=>vTurno(selectedShift),()=>aTurno(selectedShift)],ins:[vIns,aIns],fal:[vFal,aFal],ord:[vOrd,aOrd],rel:[vRel,aRel],proj:[vProj,aProj],qual:[()=>vQual(true),aQual],imp:[vImp,aImp],custos:[vCustos,aCustos],'custos-gestao':[vCostManagement,aCostManagement],cfg:[vSettings,aSettings]}[M];
+let V={'avaliacao-desempenho':[vPerformance,aPerformance],'monitor-operacional':[vOperationalMonitor,aOperationalMonitor],gestao:[vPlanning,aPlanning],escala:[vPlanning,aPlanning],visao:[vVisao,aVisao],prod:[vProd,aProd],turnos:[()=>vTurno(selectedShift),()=>aTurno(selectedShift)],ins:[vIns,aIns],fal:[vFal,aFal],ord:[vOrd,aOrd],rel:[vRel,aRel],proj:[vProj,aProj],qual:[()=>vQual(true),aQual],imp:[vImp,aImp],custos:[vCustos,aCustos],'custos-gestao':[vCostManagement,aCostManagement],cfg:[vSettings,aSettings]}[M];
 if(AREA==='refinaria'){
  const productionViews={
   visao:[()=>refScreen('visao'),()=>drawRefScreen('visao')],
@@ -5460,7 +5591,7 @@ if(AREA==='refinaria'){
  };
  V=productionViews[M]||V;
 }
-document.body.classList.toggle('rpt',M==='rel'&&REPON);$('#bar').hidden=hasMonthlyOverview()||['custos','custos-gestao','escala','monitor-operacional'].includes(M);if(M==='rel'&&REPON)pgStyle();else document.getElementById('pgs')?.remove();$('#v').innerHTML=V[0]();
+document.body.classList.toggle('rpt',M==='rel'&&REPON);$('#bar').hidden=hasMonthlyOverview()||['custos','custos-gestao','escala','monitor-operacional','avaliacao-desempenho'].includes(M);if(M==='rel'&&REPON)pgStyle();else document.getElementById('pgs')?.remove();$('#v').innerHTML=V[0]();
  $('#dashboard').classList.toggle('panel-view-motion',!quiet);
  suppressChartMotion=quiet;
  try{V[1]()}finally{suppressChartMotion=false}
@@ -5525,7 +5656,7 @@ async function openArea(key,module='visao'){
  $('#area-heading').textContent=AREAS[key].heading;document.title=areaTitle();
  $('#home').hidden=true;window.dispatchEvent(new Event('coamo:sector-open'));$('.side').hidden=false;$('#dashboard').hidden=false;document.body.classList.remove('home');
  if(window.Chart)Chart.defaults.color=css('--mut');
- setRange();render();scrollTo(0,0);$('#pt').focus();
+ overviewMonths[AREA]=currentMonth();setRange();render();scrollTo(0,0);$('#pt').focus();
  return true;
 }
 function showHome(){
@@ -5782,7 +5913,9 @@ function openProfile(inbox){
  (inbox?$('#profile-inbox-title'):$('#profile-title')).focus({preventScroll:true});
  void loadProfileInbox();
  void loadMyTrainings();
+ if($('#profile-performance').open)void loadMyPerformance();
 }
+$('#profile-performance').addEventListener('toggle',()=>{if($('#profile-performance').open)void loadMyPerformance()});
 document.querySelectorAll('[data-open-profile]').forEach(button=>{button.onclick=()=>openProfile(false)});
 document.querySelectorAll('[data-open-inbox]').forEach(button=>{button.onclick=()=>openProfile(true)});
 $('#profile-alert-open').onclick=()=>openProfile(true);
@@ -5818,7 +5951,7 @@ window.addEventListener('coamo:access-cleared',()=>{
  latestNotice=dismissedNotice=messageTarget=null;
  profileAlert.hidden=true;
  inboxList.replaceChildren();
- ++trainingInboxRequest;$('#profile-training-list').replaceChildren();$('#profile-training-title').textContent='Treinamentos';
+ $('#profile-performance-list').replaceChildren();$('#profile-performance').open=false;++trainingInboxRequest;$('#profile-training-list').replaceChildren();$('#profile-training-title').textContent='Treinamentos';
  inboxSnapshot=null;
  $('#profile-inbox-status').textContent='';
  showNoticeCount(0);
