@@ -32,7 +32,10 @@ BEGIN
  IF actor IS NULL OR public.panel_monitor_course_account(staff) IS DISTINCT FROM actor THEN RAISE EXCEPTION 'Somente o próprio colaborador pode confirmar' USING ERRCODE='42501'; END IF;
  IF answer IS NULL OR answer NOT IN ('confirmed','contested') OR length(coalesce(reason,''))>1000 OR (answer='contested' AND nullif(btrim(reason),'') IS NULL) THEN RAISE EXCEPTION 'Resposta inválida' USING ERRCODE='22023';END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('envase:plan:'||target::text,0));
- SELECT * INTO c FROM public.panel_monitor_planned_courses WHERE id=target FOR UPDATE;
+ SELECT * INTO c FROM public.panel_monitor_planned_courses WHERE id=target;
+ -- Lock a plan row only when creating its first course. Existing course replies lock participant first,
+ -- then sync plan in trigger; avoid inverse lock order with direct course_reply.
+ IF c.actual_course_id IS NULL AND c.status='scheduled' THEN SELECT * INTO c FROM public.panel_monitor_planned_courses WHERE id=target FOR UPDATE; END IF;
  SELECT * INTO person FROM public.panel_monitor_planned_people WHERE plan_id=target AND registration=staff;
  IF c.id IS NULL OR person.plan_id IS NULL OR c.leader_id=actor THEN RAISE EXCEPTION 'Participação indisponível' USING ERRCODE='42501'; END IF;
  IF c.status='cancelled' OR c.planned_at>now() THEN RAISE EXCEPTION 'Aguarde o horário do treinamento' USING ERRCODE='22023';END IF;
@@ -88,7 +91,10 @@ BEGIN
  IF actor IS NULL OR public.panel_ref_monitor_course_account(staff) IS DISTINCT FROM actor THEN RAISE EXCEPTION 'Somente o próprio colaborador pode confirmar' USING ERRCODE='42501'; END IF;
  IF answer IS NULL OR answer NOT IN ('confirmed','contested') OR length(coalesce(reason,''))>1000 OR (answer='contested' AND nullif(btrim(reason),'') IS NULL) THEN RAISE EXCEPTION 'Resposta inválida' USING ERRCODE='22023';END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('refinaria:plan:'||target::text,0));
- SELECT * INTO c FROM public.panel_ref_monitor_planned_courses WHERE id=target FOR UPDATE;
+ SELECT * INTO c FROM public.panel_ref_monitor_planned_courses WHERE id=target;
+ -- Lock a plan row only when creating its first course. Existing course replies lock participant first,
+ -- then sync plan in trigger; avoid inverse lock order with direct course_reply.
+ IF c.actual_course_id IS NULL AND c.status='scheduled' THEN SELECT * INTO c FROM public.panel_ref_monitor_planned_courses WHERE id=target FOR UPDATE; END IF;
  SELECT * INTO person FROM public.panel_ref_monitor_planned_people WHERE plan_id=target AND registration=staff;
  IF c.id IS NULL OR person.plan_id IS NULL OR c.leader_id=actor THEN RAISE EXCEPTION 'Participação indisponível' USING ERRCODE='42501'; END IF;
  IF c.status='cancelled' OR c.planned_at>now() THEN RAISE EXCEPTION 'Aguarde o horário do treinamento' USING ERRCODE='22023';END IF;
