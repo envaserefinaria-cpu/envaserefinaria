@@ -1,4 +1,5 @@
 'use strict';
+const addBurnPictogram=require('../lib/po-burn');
 const portal='https://painelenvref.vercel.app';
 const models='https://gerador-envase.rusticpuppy128.chatgpt.site';
 module.exports=async function handler(req,res){
@@ -18,7 +19,7 @@ module.exports=async function handler(req,res){
   if(!upstream.ok||!(upstream.headers.get('content-type')||'').startsWith('text/plain'))return res.status(503).end();
   const html=await upstream.text();
   if(!html.startsWith('<!doctype html>')||!html.includes('name="envase-draft-owner"')||html.length>2000000)return res.status(503).end();
-  return res.status(200).send(html);
+  return res.status(200).send(kind==='po'?addBurnPictogram(html):html);
  }catch{return res.status(503).end();}
  finally{clearTimeout(timer);}
 };

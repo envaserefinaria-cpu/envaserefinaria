@@ -17,6 +17,7 @@ main{min-height:0;position:relative}iframe{display:block;border:0;width:100%;hei
 <script>
 const frame=document.querySelector('#editor'), box=document.querySelector('#feedback'), message=document.querySelector('#message'), retry=document.querySelector('#retry');
 const buttons=[...document.querySelectorAll('[data-kind]')];let select=null,rev=0;
+async function submitTrainingProposal(requester,kind,metadata,blob){if(frame.contentWindow!==requester||frame.hidden||kind!==select||typeof parent.submitGeneratedTrainingDocument!=='function')throw Error('Abra o gerador pelo Portal.');return parent.submitGeneratedTrainingDocument(window,kind,metadata,blob);}
 function fail(text,retryable){box.hidden=false;frame.hidden=true;message.textContent=text;retry.hidden=!retryable;}
 async function open(kind){
  const own=++rev;select=kind;

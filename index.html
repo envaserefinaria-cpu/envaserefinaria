@@ -1851,7 +1851,7 @@ body:has(#checklist-page[open]){overflow:hidden}
 #mo-training-home .training-plan-editor [data-plan-edit-status]{font-size:.85rem;overflow-wrap:anywhere}
 #mo-training-home .training-plan-editor [data-plan-edit-status]:empty{display:none}
 @media(max-width:620px){#mo-training-home .training-plan-editor .training-fields{grid-template-columns:minmax(0,1fr)}}
-</style><style>.scoped-readonly-banner{padding:12px 15px;border:1px solid #ad8c42;background:#fff1cb;color:#65470b;border-radius:10px;font-weight:700;margin:0 0 14px}.sector-readonly button[hidden]{display:none!important}</style></head><body class="home coamo-glass">
+</style><style>.scoped-readonly-banner{padding:12px 15px;border:1px solid #ad8c42;background:#fff1cb;color:#65470b;border-radius:10px;font-weight:700;margin:0 0 14px}.sector-readonly button[hidden]{display:none!important}</style><style>.training-docs,.training-doc-queue{border:1px solid var(--bd);border-radius:10px;padding:12px;display:grid;gap:8px;margin:8px 0}.training-doc-row,.training-doc-card{display:grid;gap:6px;border-bottom:1px solid var(--bd);padding:8px 0}.training-doc-row{grid-template-columns:minmax(0,1fr) auto;align-items:center}.training-doc-row span,.training-doc-card{min-width:0;overflow-wrap:anywhere}.training-doc-row small,.training-doc-card small{display:block;color:var(--mut);font-size:.75rem}.training-doc-card .training-actions{display:flex;flex-wrap:wrap;gap:6px}.training-pdf-dialog{width:min(94vw,1100px);height:90vh;max-height:90vh;max-width:94vw;padding:10px;border:1px solid var(--bd);border-radius:12px;background:var(--sf);color:var(--tx)}.training-pdf-head{display:flex;flex-wrap:wrap;gap:9px;align-items:center;min-width:0}.training-pdf-head strong{flex:1;overflow-wrap:anywhere;min-width:180px}.training-pdf-dialog iframe{display:block;width:100%;height:calc(100% - 70px);border:0;margin-top:10px}.training-doc-rejected{max-width:none}.training-doc-queue h4{margin:0}</style></head><body class="home coamo-glass">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <symbol id="panel-icon-more" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/></symbol>
  <symbol id="panel-icon-back" viewBox="0 0 24 24"><path d="M19 12H5m6 6-6-6 6-6"/></symbol>
@@ -5715,6 +5715,70 @@ function openGeradorPo(){
 $('#gerador-po-back').addEventListener('click',()=>geradorPoPage.close());
 geradorPoPage.addEventListener('close',()=>{geradorRequest?.abort();geradorPoFrame.removeAttribute('src');});
 window.addEventListener('coamo:access-cleared',()=>geradorPoPage.close());
+function injectTrainingProposal(html,kind,sector){
+ if(!['po','lup'].includes(kind)||!['envase','refinaria'].includes(sector))throw Error('Documento fora do setor.');
+ const core=kind==='po'?'async function pdfExport()':'async function pdf(d)';
+ if(!html.includes(core)||!html.includes('</body>'))return html.replace('</body>','<p role="status">Integração com treinamentos indisponível nesta versão do editor. Você ainda pode exportar o documento.</p></body>');
+ const shared=`
+ (function(){
+  const targetSector=${JSON.stringify(sector)},kind=${JSON.stringify(kind)};
+  const exportButton=document.getElementById('pdf');if(!exportButton)return;
+  const btn=document.createElement('button');btn.type='button';btn.className='primary';btn.textContent='Enviar para aprovação do treinamento';
+  btn.style.whiteSpace='normal';exportButton.insertAdjacentElement('afterend',btn);
+  const msg=document.createElement('p');msg.setAttribute('role','status');msg.style.fontSize='.9rem';msg.textContent='O PDF será enviado para aprovação da Gestão. Só entra no catálogo depois de aprovado.';exportButton.parentElement.insertAdjacentElement('afterend',msg);
+  let request=null;
+  btn.onclick=async()=>{
+   let title,filename,plant,blob,documentData,previousInert=document.body.inert;
+   try{
+    btn.disabled=true;
+    if(kind==='po'){
+     const error=validation();if(error)throw Error(error);
+     plant=draft.plant;title=['PO',draft.code,draft.summary].filter(Boolean).join(' - ');filename=stem()+'.pdf';documentData=draft;
+    }else{
+     const d=data();if(!d.tema||!isPlant(d.plant)||!OPTIONS[d.plant].includes(d.process))throw Error('Preencha o tema, a planta e o processo.');
+     if(pendingPhotos)throw Error('Aguarde o carregamento das fotos.');
+     d.tasks=d.tasks.filter(t=>t.description.trim()||validPhoto(t.photo));if(!d.tasks.length)throw Error('Adicione pelo menos uma tarefa.');
+     plant=d.plant;title=['LUP',d.numero,d.tema].filter(Boolean).join(' - ');filename=name(d)+'.pdf';documentData=d;
+    }
+    if((plant===ENVASE?'envase':plant===REFINARIA?'refinaria':'')!==targetSector)throw Error('Selecione a planta do setor aberto no Portal para enviar o documento.');
+    if(!window.confirm('Enviar este PDF para revisão da Gestão? Ele só será incluído no catálogo após aprovação.'))return;
+    msg.textContent='Gerando PDF do documento…';document.body.inert=true;
+    // Keep the exact PDF and request ID for a retry of the same draft. PDF exporters may vary generation metadata.
+    const identity=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(documentData))))).map(v=>v.toString(16).padStart(2,'0')).join('');
+    title=title.trim().slice(0,150);
+    if(request?.identity===identity){blob=request.blob;}
+    else{
+     blob=kind==='po'?await pdfExport():await pdf(documentData);
+     if(!(blob instanceof Blob)||blob.size>6291456)throw Error('PDF acima de 6 MB. Reduza o tamanho das fotos e tente novamente.');
+     request={identity,id:crypto.randomUUID(),blob};
+    }
+    msg.textContent='Enviando solicitação…';
+    const result=await parent.submitTrainingProposal(window,kind,{sector:targetSector,title,fileName:filename.slice(0,176).replace(/\.pdf$/i,'')+'.pdf',requestId:request.id},blob);
+    if(!result?.id)throw Error('O Portal não confirmou o armazenamento. Tente novamente.');
+    msg.textContent=result.status==='approved'?'Documento aprovado no catálogo.':result.status==='rejected'?'Esta solicitação já foi rejeitada. Consulte a Gestão.':'✅ Solicitação registrada. Aguardando aprovação da Gestão.';
+   }catch(e){msg.textContent=e?.message||'Não foi possível enviar. Tente novamente.';}
+   finally{document.body.inert=previousInert;btn.disabled=false;}
+  };
+ })();
+ `;
+ const end=html.lastIndexOf('</body>');return html.slice(0,end)+'<script>'+shared+'<'+'/script>'+html.slice(end);
+}
+
+async function trainingPdfBase64(blob){
+ if(!blob||!['[object Blob]','[object File]'].includes(Object.prototype.toString.call(blob))||blob.size<5||blob.size>6291456)throw Error('Selecione um PDF de até 6 MB.');
+ const prefix=new Uint8Array(await blob.slice(0,5).arrayBuffer());if(String.fromCharCode(...prefix)!=='%PDF-')throw Error('Selecione um arquivo PDF válido.');
+ return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('Não foi possível ler o PDF.'));reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
+}
+async function submitGeneratedTrainingDocument(requester,kind,metadata,blob){
+ const sector=AREA,profile=accessProfile;
+ const allowed=()=>profile===accessProfile&&geradorPoPage.open&&geradorPoFrame.contentWindow===requester&&AREA===sector&&canOpenSector(sector)&&canWriteSector(sector);
+ if(!allowed()||!['po','lup'].includes(kind)||metadata?.sector!==sector||!metadata?.requestId)throw Error('Envie o documento pelo gerador do seu setor.');
+ const b64=await trainingPdfBase64(blob);if(!allowed())throw Error('O setor ou a sessão mudou.');
+ const res=await supabaseClient.rpc('panel_training_document_submit',{request_id:metadata.requestId,target_sector:sector,source_kind:kind,training_title:String(metadata.title||'').slice(0,150),target_activities:[],file_name:String(metadata.fileName||'documento.pdf').slice(0,180),pdf_base64:b64});
+ if(res.error||!res.data?.id)throw Error(res.error?.code==='42501'?'Seu acesso não permite enviar neste setor.':'O Portal não confirmou o envio. Tente novamente.');
+ return res.data;
+}
+
 async function loadEnvaseGenerator(requester,kind){
  const sector=AREA;
  const allowed=()=>geradorPoPage.open&&geradorPoFrame.contentWindow===requester&&AREA===sector&&accessSectors.has(sector)&&canOpenSector(sector);
@@ -5732,7 +5796,7 @@ async function loadEnvaseGenerator(requester,kind){
   const text=await response.text();
   if(!allowed()||request.signal.aborted)throw new Error('A abertura foi interrompida.');
   if(!text.startsWith('<!doctype html>')||!text.includes('name="envase-draft-owner"'))throw new Error('O editor não carregou corretamente.');
-  return text;
+  return injectTrainingProposal(text,kind,sector);
  }catch(error){
   if(error instanceof TypeError||error?.name==='AbortError')throw new Error('Não foi possível carregar o editor agora. Tente novamente.');
   throw error;
@@ -6420,15 +6484,54 @@ function aOperationalMonitor(){
    canSave();refreshPeopleLabels();
   }
   function refreshTemplateSelection(){const i=templateRows.findIndex(templateMatch);if(i>=0)template.value=String(i);else if(titleField.value.trim()){let old=template.querySelector('[value="draft"]');if(!old){old=document.createElement('option');old.value='draft';template.append(old);}old.textContent=titleField.value.trim()+' · rascunho';template.value='draft';}else template.value='';}
+let catalogDocs=[],catalogDocsAvailable=false;const catalogDocRequests=new Map();
+  const catalogWritable=()=>isManagement()&&canWriteSector(sector);
+  const sameDocTemplate=(d,t)=>d.title===t.title&&JSON.stringify([...(d.activityIds||[])].sort())===JSON.stringify([...(t.activityIds||[])].sort());
+  const docStatusText=d=>({pending:'Aguardando aprovação',approved:'Aprovado',rejected:'Rejeitado'})[d.status]||d.status;
+  const docMeta=d=>esc(d.submittedName||'Operação')+' · '+esc(fmt(d.submittedAt))+' · '+esc(docStatusText(d));
+  const docLink=d=>'<button type="button" class="g" data-training-doc-open="'+esc(d.id)+'">Conferir PDF</button>';
+  function docAttachments(t,i){if(!catalogDocsAvailable)return '';const rows=catalogDocs.filter(d=>d.status==='approved'&&sameDocTemplate(d,t));return '<div class="training-docs"><strong>Material em PDF</strong>'+rows.map(d=>'<div class="training-doc-row"><span>'+esc(d.fileName)+'<small>'+docMeta(d)+'</small></span>'+docLink(d)+'</div>').join('')+
+   (!rows.length?'<p class="mut">Nenhum PDF anexado.</p>':'')+(catalogWritable()?'<label class="training-field">Anexar novo PDF (até 6 MB)<input type="file" accept=".pdf,application/pdf" data-training-doc-file="'+i+'"></label><p role="status" data-training-doc-feedback></p>':'')+'</div>';}
+  function docQueue(){if(!catalogDocsAvailable)return isManagement()?'<p class="mut">Não foi possível consultar os PDFs e propostas. Atualize a lista.</p>':'';const pending=catalogDocs.filter(d=>d.status==='pending'),rejected=catalogDocs.filter(d=>d.status==='rejected');
+   return '<section class="training-doc-queue"><h4>Documentos aguardando aprovação <span class="mut">'+pending.length+'</span></h4><p class="mut">P.O./LUP enviados pela operação. Só após aprovação entram no catálogo, sem registrar presença.</p>'+
+    pending.map(d=>'<article class="training-doc-card"><strong>'+esc(d.title)+'</strong><small>'+docMeta(d)+'</small><small>'+esc(d.fileName)+'</small><div class="training-actions">'+docLink(d)+(catalogWritable()?'<button class="b" type="button" data-training-doc-decision="approved" data-doc-id="'+esc(d.id)+'">Aprovar inclusão</button><button class="g" type="button" data-training-doc-decision="rejected" data-doc-id="'+esc(d.id)+'">Rejeitar proposta</button>':'')+'</div><p role="status" data-training-doc-feedback></p></article>').join('')+(!pending.length?'<p class="mut">Nenhuma proposta pendente.</p>':'')+
+    (rejected.length?'<details class="training-doc-rejected"><summary>Histórico de rejeições · '+rejected.length+'</summary>'+rejected.map(d=>'<p><strong>'+esc(d.title)+'</strong><br>'+docMeta(d)+'<br>'+esc(d.decisionNote||'')+'</p>').join('')+'</details>':'')+'</section>';}
+  async function showTrainingPdf(id,button){
+   button.disabled=true;const original=button.textContent;button.textContent='Carregando…';
+   try{const res=await rpc('panel_training_document_download',{target:id});if(res.error||!res.data?.pdfBase64)throw Error('Não foi possível carregar o PDF.');
+    if(!live())return;
+    const raw=atob(res.data.pdfBase64),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+    const dialog=document.createElement('dialog');dialog.className='training-pdf-dialog';const head=document.createElement('div');head.className='training-pdf-head';const label=document.createElement('strong');label.textContent=res.data.fileName||'Documento PDF';const download=document.createElement('a');download.href=url;download.download=label.textContent;download.textContent='Baixar PDF';download.className='g';const close=document.createElement('button');close.type='button';close.className='g';close.textContent='Fechar';head.append(label,download,close);const frame=document.createElement('iframe');frame.title='Documento PDF para revisão';frame.src=url;dialog.append(head,frame);document.body.append(dialog);close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{dialog.remove();URL.revokeObjectURL(url)},{once:true});dialog.showModal();
+   }catch(e){if(live())window.alert(e.message||'PDF indisponível.');}finally{if(button.isConnected){button.disabled=false;button.textContent=original;}}
+  }
+  function bindCatalogDocs(target){
+   for(const b of target.querySelectorAll('[data-training-doc-open]'))b.onclick=()=>void showTrainingPdf(b.dataset.trainingDocOpen,b);
+   for(const b of target.querySelectorAll('[data-training-doc-decision]'))b.onclick=async()=>{
+    if(!catalogWritable())return;const d=catalogDocs.find(x=>x.id===b.dataset.docId);if(!d||d.status!=='pending')return;const decision=b.dataset.trainingDocDecision;
+    let reason=null;if(decision==='rejected'){reason=window.prompt('Justifique a rejeição (o PDF será descartado):');if(!reason?.trim())return;}else if(!window.confirm('Aprovar a inclusão de “'+d.title+'” no catálogo? Isso não registra treinamento realizado.'))return;
+    const box=b.closest('.training-doc-card'),status=box.querySelector('[data-training-doc-feedback]');box.querySelectorAll('button').forEach(x=>x.disabled=true);status.textContent='Registrando decisão…';
+    const res=await rpc('panel_training_document_review',{target:d.id,decision,reason:reason?.trim().slice(0,1000)||null});if(!live())return;
+    if(res.error||res.data?.status!==decision){status.textContent='Não foi possível registrar. Atualize e tente novamente.';box.querySelectorAll('button').forEach(x=>x.disabled=false);return;}await loadCatalog();
+   };
+   for(const input of target.querySelectorAll('[data-training-doc-file]'))input.onchange=async()=>{
+    if(!catalogWritable())return;const file=input.files?.[0],t=templateRows[Number(input.dataset.trainingDocFile)],status=input.closest('.training-docs').querySelector('[data-training-doc-feedback]');if(!file||!t)return;
+    if(!window.confirm('Anexar este PDF a “'+t.title+'”? O histórico anterior fica preservado.')){input.value='';return;}
+    input.disabled=true;status.textContent='Enviando PDF…';
+    try{const b64=await trainingPdfBase64(file),key=JSON.stringify([sector,t.title,[...(t.activityIds||[])].sort(),file.name,Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))).map(x=>x.toString(16).padStart(2,'0')).join('')]);if(!catalogDocRequests.has(key))catalogDocRequests.set(key,crypto.randomUUID());const res=await rpc('panel_training_document_submit',{request_id:catalogDocRequests.get(key),target_sector:sector,source_kind:'catalog',training_title:t.title,target_activities:t.activityIds||[],file_name:file.name.replace(/\.pdf$/i,'').slice(0,176)+'.pdf',pdf_base64:b64});if(!live())return;if(res.error||res.data?.status!=='approved')throw Error('O Portal não confirmou o anexo. Tente novamente.');await loadCatalog();}
+    catch(e){if(live())status.textContent=e.message||'Não foi possível anexar.';}finally{if(input.isConnected){input.disabled=false;input.value='';}}
+   };
+  }
+
   async function loadCatalog(){
-   const res=await rpc('panel_monitor_training_catalog');if(!live())return;
+   const [res,docs]=await Promise.all([rpc('panel_monitor_training_catalog'),isManagement()?rpc('panel_training_document_list',{target_sector:sector}):Promise.resolve({data:[]})]);if(!live())return;
+   catalogDocsAvailable=isManagement()&&!docs.error&&Array.isArray(docs.data);catalogDocs=catalogDocsAvailable?docs.data:[];
    if(res.error){catalogInfo.textContent='Não foi possível carregar o catálogo. Atualize a lista para tentar novamente.';return;}
    templateRows=res.data||[];
    template.innerHTML='<option value="">Selecione do catálogo</option>'+templateRows.map((t,i)=>'<option value="'+i+'">'+esc(t.title)+' · '+esc(machineShort('template',t))+' · '+(t.activityIds.length?t.activityIds.length+' atividade(s)':'Sem vínculo com checklist')+'</option>').join('');refreshTemplateSelection();drawCatalog();
   }
   template.onchange=()=>{if(template.value==='draft')return;if(template.value===''){titleField.value='';for(const c of form.querySelectorAll('[name="activity"]'))c.checked=false;renderMachineChoices([]);canSave();refreshPeopleLabels();saveDraft();return;}const t=templateRows[Number(template.value)];if(t){setTemplate(t);saveDraft();}};
   function drawCatalog(){
-   const target=$('#mo-template-list'),search=$('#mo-catalog-search'),normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim(),term=normalize(search.value);rememberTrainingExpansion(target);search.oninput=drawCatalog;const visible=templateRows.map((t,i)=>({t,i})).filter(({t})=>!term||normalize(t.title).includes(term)).sort((a,b)=>String(a.t.title).localeCompare(String(b.t.title),'pt-BR'));target.innerHTML=visible.map(({t,i})=>'<details class="training-course compact-course" data-compact-course="catalog|'+i+'" '+openCompactCourse('catalog',i)+'><summary>'+compactTitle(t.title,compactBadge('Abrir'),(t.activityIds.length?groupNumber(t.activityIds.length,'atividade vinculada','atividades vinculadas'):'Sem vínculo com checklist')+' · '+machineShort('template',t))+'</summary><div class="training-course-body">'+machineBlock('template',i,t)+'<p>'+(t.activityIds.map(id=>esc(data.catalog.find(a=>a.id===id)?.label||id)).join('; ')||'Treinamento geral, sem vínculo com checklist')+'</p><div class="training-actions"><button class="b" type="button" data-use-catalog-plan="'+i+'">Programar</button><button class="g" type="button" data-use-catalog-done="'+i+'">Enviar para confirmação</button></div></div></details>').join('')||'<p class="mut">'+(term?'Nenhum treinamento encontrado.':'Nenhum treinamento cadastrado. Use Novo treinamento.')+'</p>';bindTrainingExpansion(target);
+   const target=$('#mo-template-list'),search=$('#mo-catalog-search'),normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim(),term=normalize(search.value);rememberTrainingExpansion(target);search.oninput=drawCatalog;const visible=templateRows.map((t,i)=>({t,i})).filter(({t})=>!term||normalize(t.title).includes(term)).sort((a,b)=>String(a.t.title).localeCompare(String(b.t.title),'pt-BR'));target.innerHTML=visible.map(({t,i})=>'<details class="training-course compact-course" data-compact-course="catalog|'+i+'" '+openCompactCourse('catalog',i)+'><summary>'+compactTitle(t.title,compactBadge('Abrir'),(t.activityIds.length?groupNumber(t.activityIds.length,'atividade vinculada','atividades vinculadas'):'Sem vínculo com checklist')+' · '+machineShort('template',t))+'</summary><div class="training-course-body">'+machineBlock('template',i,t)+docAttachments(t,i)+'<p>'+(t.activityIds.map(id=>esc(data.catalog.find(a=>a.id===id)?.label||id)).join('; ')||'Treinamento geral, sem vínculo com checklist')+'</p><div class="training-actions"><button class="b" type="button" data-use-catalog-plan="'+i+'">Programar</button><button class="g" type="button" data-use-catalog-done="'+i+'">Enviar para confirmação</button></div></div></details>').join('')||'<p class="mut">'+(term?'Nenhum treinamento encontrado.':'Nenhum treinamento cadastrado. Use Novo treinamento.')+'</p>';target.insertAdjacentHTML('afterbegin',docQueue());bindTrainingExpansion(target);bindCatalogDocs(target);
    for(const b of target.querySelectorAll('[data-use-catalog-plan]'))b.onclick=()=>openForm('plan',templateRows[Number(b.dataset.useCatalogPlan)],false);
    for(const b of target.querySelectorAll('[data-use-catalog-done]'))b.onclick=()=>openForm('done',templateRows[Number(b.dataset.useCatalogDone)],false);bindMachineEditors(target);
   }
