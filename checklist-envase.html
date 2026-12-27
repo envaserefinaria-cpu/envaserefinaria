@@ -316,7 +316,9 @@ let turno = currentShift;
 try {
   const remembered = /^(\d{4}-\d{2}-\d{2}):([ABC])$/.exec(sessionStorage.getItem("envase:selection") || "");
   if (remembered) [, date, turno] = remembered;
-} catch {}
+ } catch {}
+const routedDate=new URLSearchParams(location.search).get("day"),routedShift=new URLSearchParams(location.search).get("shift");
+if(/^\d{4}-\d{2}-\d{2}$/.test(routedDate||"")&&["A","B","C"].includes(routedShift)){date=routedDate;turno=routedShift;}
 let page = "home";
 let data;
 let hourSelected;
