@@ -4,7 +4,7 @@ SELECT DISTINCT ON(v->>'id') v->>'id' id,v->>'label' label,v->>'area' area
 FROM public.panel_checklist_versions t CROSS JOIN LATERAL jsonb_array_elements(t.items) v
 WHERE t.sector='refinaria' AND t.effective_day IS NOT NULL ORDER BY v->>'id',t.effective_day DESC,t.created_at DESC,t.id DESC;
 REVOKE ALL ON public.panel_ref_monitor_activities FROM PUBLIC,anon,authenticated;
-DO $clone$ DECLARE n text; BEGIN FOREACH n IN ARRAY ARRAY['training','courses','course_activities','course_people','training_templates','planned_courses','planned_people','training_notice_links','capacity_events'] LOOP
+DO $clone$ DECLARE n text; BEGIN FOREACH n IN ARRAY ARRAY['training','courses','course_activities','course_people','training_templates','planned_courses','planned_people','training_notice_links','capacity_events','checklist_delegates'] LOOP
  EXECUTE format('CREATE TABLE public.%I (LIKE public.%I INCLUDING ALL)','panel_ref_monitor_'||n,'panel_monitor_'||n);
  EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY','panel_ref_monitor_'||n);
  EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC,anon,authenticated','panel_ref_monitor_'||n);
