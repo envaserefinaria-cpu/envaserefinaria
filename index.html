@@ -1761,11 +1761,11 @@ body:has(#checklist-page[open]){overflow:hidden}
  #dashboard.coamo-general .grid{gap:10px}
  #dashboard.coamo-general :is(.bar,.actions,.filters) :is(button,select,input:not([type=checkbox]):not([type=radio])){min-height:42px}
  #dashboard.coamo-general .envase-period-scroll:has(.coamo-chart-scroll){overflow:visible;max-width:100%;min-width:0}
- #dashboard.coamo-general .coamo-chart-scroll{width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;outline-offset:-2px;padding-bottom:3px}
- #dashboard.coamo-general .coamo-chart-surface{min-width:var(--coamo-chart-min,100%);width:100%;max-width:none!important;height:var(--coamo-chart-height,300px)!important;position:relative}
- #dashboard.coamo-general .coamo-chart-surface canvas{max-width:none!important}
+ #dashboard.coamo-general .coamo-chart-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow:visible;margin:0;outline-offset:-2px;padding:0}
+ #dashboard.coamo-general .coamo-chart-surface{min-width:0!important;width:100%!important;max-width:100%!important;height:var(--coamo-chart-height,300px)!important;position:relative}
+ #dashboard.coamo-general .coamo-chart-surface canvas{display:block;min-width:0!important;width:100%!important;max-width:100%!important;height:100%!important}
  #dashboard.coamo-general .coamo-chart-hint{font-size:11px;margin:6px 0 3px}
- #dashboard.coamo-general .coamo-chart-pages{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;margin:8px 0}
+ #dashboard.coamo-general .coamo-chart-pages{display:flex;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;margin:8px 0}#dashboard.coamo-general .coamo-chart-pages[hidden]{display:none!important}#dashboard.coamo-general .coamo-chart-pages button{min-width:0;max-width:100%;font-size:12px;min-height:42px;padding-inline:9px}
  #dashboard.coamo-general .coamo-chart-pages span{font-size:12px;color:var(--mut)}
  #dashboard.coamo-general .coamo-chart-annotations{display:flex;flex-wrap:wrap;gap:7px 14px;border-top:1px solid var(--bd);margin:10px 0 0;padding:9px 0;font-size:12px;font-weight:650}
  #dashboard.coamo-general .coamo-label-values{border-top:1px solid var(--bd);margin-top:9px;max-width:100%;overflow:auto}
@@ -3442,7 +3442,7 @@ function coamoLabelText(data,settings,dataset,index){
 function coamoGraphLabels(data,opt={},extra={}){
  const old=opt.plugins||{},v=old.vl||{},r=old.refineryValues||{},a=old.ac||{},p=old.projectionEnds||{};
  const type=extra.type,radial=['doughnut','pie','polarArea'].includes(type);
- const s={enabled:true,units:old.coamoLabelUnit?.units||r.units||[],dec:v.dec??a.dec,custom:old.el?.t,suffix:v.suf||a.suffix||p.unit||'',total:Boolean(v.stack&&v.total||old.envaseReadableLabels?.mode==='extremes'),order:extra.orders||[],delay:a.on?a:null,ends:p.on?p:null,share:!!r.share,radial};
+ const s={enabled:true,units:old.coamoLabelUnit?.units||r.units||[],dec:v.dec??a.dec,custom:old.el?.t,suffix:v.suf||a.suffix||p.unit||'',total:Boolean(v.stack&&v.total||old.envaseReadableLabels?.mode==='extremes'),order:extra.orders||[],delay:a.on?a:null,ends:p.on?p:null,share:!!r.share,radial,input:old.envaseReadableLabels?.input||''};
  return s;
 }
 function coamoGraphOptions(data,opt,settings){
@@ -3462,32 +3462,94 @@ function coamoGraphOptions(data,opt,settings){
  return options;
 }
 function coamoGraphSpace(canvas,data,options,settings,type){
- if(settings.radial){const wrap=canvas.parentElement;wrap.style.height=Math.max(wrap.clientHeight||255,250+Math.ceil(data.labels.length/3)*24)+'px';return {wrap,settings};}
- const host=canvas.parentElement, horizontal=options.indexAxis==='y', count=data.labels.length, series=Math.max(1,data.datasets.length+(settings.total?1:0)+(settings.order.length?1:0));
- const ctx=canvas.getContext('2d');ctx.save();ctx.font='700 12px system-ui,sans-serif';
- let longest=42;
- for(let d=0;d<data.datasets.length;d++)for(let i=0;i<count;i++){const t=coamoLabelText(data,settings,d,i);if(t!=null)longest=Math.max(longest,ctx.measureText(t).width+12);}
- if(settings.order.length)longest=Math.max(longest,...settings.order.filter(Number.isFinite).map(x=>ctx.measureText('Ordem '+x.toLocaleString('pt-BR')).width+12));
- ctx.restore();
- const slot=Math.ceil(longest*2+15), pageSize=Math.max(1,Math.floor(7800/slot));
- const width=Math.min(8000,Math.max(horizontal?Math.max(520,longest+360):0,(horizontal?0:Math.min(count,pageSize)*slot)+150));
- const height=horizontal?Math.max(host.clientHeight||260,count*Math.max(42,series*18+16)+90):Math.max(host.clientHeight||250,270+Math.max(0,series-3)*19);
- const wrap=document.createElement('div');wrap.className='coamo-chart-scroll';wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Gráfico com todos os rótulos; deslize horizontalmente quando necessário');
- host.before(wrap);wrap.append(host);host.classList.add('coamo-chart-surface');host.style.setProperty('--coamo-chart-min',width+'px');host.style.setProperty('--coamo-chart-height',height+'px');
- const hint=document.createElement('p');hint.className='coamo-chart-hint mut noprint';hint.textContent='Deslize o gráfico para conferir todos os valores.';wrap.after(hint);
- const sync=()=>{hint.hidden=wrap.scrollWidth<=wrap.clientWidth+2};
- if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(sync);observer.observe(wrap);host.$coamoChartObserver=observer}
- requestAnimationFrame(sync);
- // Keep every category accessible when the range would exceed safe canvas dimensions.
- let pages=null;if(!horizontal&&count>pageSize){
-  const controls=document.createElement('div');controls.className='coamo-chart-pages noprint';const prev=document.createElement('button'),next=document.createElement('button'),status=document.createElement('span');
-  prev.className=next.className='btn';prev.type=next.type='button';prev.textContent='‹ Anteriores';next.textContent='Próximos ›';status.setAttribute('role','status');controls.append(prev,status,next);hint.after(controls);
-  const axis=options.scales?.x||{};options.scales={...options.scales,x:{...axis,min:0,max:pageSize-1}};
-  let start=0;const set=(chart,n)=>{start=Math.max(0,Math.min(count-1,n));chart.options.scales.x.min=start;chart.options.scales.x.max=Math.min(count-1,start+pageSize-1);prev.disabled=start===0;next.disabled=start+pageSize>=count;status.textContent=(start+1)+'–'+Math.min(count,start+pageSize)+' de '+count;chart.update('none');wrap.scrollLeft=0};
-  pages=chart=>{prev.addEventListener('click',()=>set(chart,Math.max(0,start-pageSize)));next.addEventListener('click',()=>set(chart,start+pageSize));prev.disabled=true;status.textContent='1–'+pageSize+' de '+count;chart.$coamoPage={show:index=>{if(index<start||index>=start+pageSize)set(chart,Math.floor(index/pageSize)*pageSize)},restore:()=>set(chart,start)};};
+ const host=canvas.parentElement;
+ if(settings.radial){
+  host.style.height=Math.min(440,Math.max(255,250+Math.ceil(data.labels.length/3)*19))+'px';
+  return {wrap:host,settings};
  }
- // Ensure pixels do not exceed safe common mobile canvas limits.
- options.devicePixelRatio=Math.min(window.devicePixelRatio||1,Math.max(1,Math.floor(12000/Math.max(width,height))));
+ const horizontal=options.indexAxis==='y', count=data.labels.length;
+ const series=Math.max(1,data.datasets.length+(settings.total?1:0)+(settings.order.length?1:0));
+ const ctx=canvas.getContext('2d');ctx.save();ctx.font='700 11px system-ui,sans-serif';
+ let longest=34;
+ for(let d=0;d<data.datasets.length;d++)for(let i=0;i<count;i++){const t=coamoLabelText(data,settings,d,i);if(t!=null)longest=Math.max(longest,ctx.measureText(t).width+10);}
+ for(const n of settings.order||[])if(Number.isFinite(n))longest=Math.max(longest,ctx.measureText(n.toLocaleString('pt-BR')).width+10);
+ ctx.restore();
+ const wrap=document.createElement('div');wrap.className='coamo-chart-scroll';wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Gráfico paginado com todos os rótulos');
+ host.before(wrap);wrap.append(host);host.classList.add('coamo-chart-surface');host.style.removeProperty('--coamo-chart-min');host.style.minWidth='0';host.style.maxWidth='100%';host.style.width='100%';
+ const width=()=>Math.max(0,Math.floor(wrap.getBoundingClientRect().width||wrap.clientWidth||host.clientWidth||0));
+ const category=horizontal?'y':'x';
+ const axis=options.scales?.[category]||{};
+ const compact=()=>width()<=480;
+ const countForWidth=()=>{
+  const w=width()||320;
+  if(horizontal)return Math.max(1,Math.min(count||1,w<480?3:5));
+  // Reserve room for both the value axis and the entire outer labels.
+  const usable=Math.max(80,w-(w<480?86:125));
+  const lineOnly=type==='line';
+  const slot=Math.max(42,longest+(lineOnly?18:9));
+  return Math.max(1,Math.min(count||1,w<480?3:w<750?5:7,Math.floor(usable/slot)||1));
+ };
+ let pageSize=countForWidth(),limit=pageSize,start=0,focus=0,measuredWidth=width(),isBusy=false;
+ const pickerId=settings.input||'';
+ const hasNewest=Boolean(pickerId)||(!horizontal&&data.labels.length>1&&data.labels.every(l=>typeof l==='string'&&/^\d{1,2}\/\d{1,2}(?:\/\d{2,4})?$/.test(l)));
+ if(hasNewest){focus=Math.max(0,count-1);start=Math.floor(focus/pageSize)*pageSize;}
+ options.scales={...options.scales,[category]:{...axis,min:start,max:Math.max(start,Math.min(count-1,start+pageSize-1))}};
+ options.layout={...options.layout,padding:{...options.layout?.padding,left:horizontal?3:Math.min(10,Number(options.layout?.padding?.left)||8),right:horizontal?Math.min(38,Math.max(10,longest/3)):Math.min(14,Number(options.layout?.padding?.right)||12),top:22,bottom:8}};
+ if(horizontal){
+  options.scales.y.ticks={...options.scales.y.ticks,autoSkip:false,font:{...options.scales.y.ticks?.font,size:10},callback:function(v){
+   const item=this.getLabelForValue(v),str=Array.isArray(item)?item.join(' '):String(item);
+   const max=width()<480?13:width()<720?19:25, lines=[];
+   for(const word of str.split(/\s+/)){if(!lines.length||lines.at(-1).length+word.length+1>max)lines.push(word);else lines[lines.length-1]+=' '+word}
+   return lines.map(line=>line.length>max?line.match(new RegExp('.{1,'+max+'}','g'))||[line]:[line]).flat();
+  }};
+ }else options.scales.x.ticks={...options.scales.x.ticks,maxTicksLimit:7,maxRotation:0,autoSkip:false};
+ const height=()=>horizontal?Math.min(435,Math.max(250,100+Math.min(pageSize,count||1)*Math.max(55,series*18+17))):Math.min(440,Math.max(compact()?272:300,254+Math.max(0,series-3)*19));
+ const sizeHost=()=>{host.style.setProperty('--coamo-chart-height',height()+'px');};
+ sizeHost();
+ // Bounded canvas dimensions at any screen width. No horizontal chart scrolling.
+ options.devicePixelRatio=Math.min(window.devicePixelRatio||1,2);
+ const controls=document.createElement('div');controls.className='coamo-chart-pages noprint';
+ const prev=document.createElement('button'),next=document.createElement('button'),status=document.createElement('span');
+ prev.className=next.className='btn';prev.type=next.type='button';prev.textContent='‹ Anteriores';next.textContent='Próximos ›';
+ prev.setAttribute('aria-label','Mostrar categorias anteriores');next.setAttribute('aria-label','Mostrar próximas categorias');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ controls.append(prev,status,next);wrap.after(controls);
+ function displayState(){controls.hidden=count<=pageSize;prev.disabled=start<=0;next.disabled=start+pageSize>=count;status.textContent=count?(start+1)+'–'+Math.min(count,start+pageSize)+' de '+count:'Sem dados';}
+ displayState();
+ const pages=chart=>{
+  function draw(index,resize=false,allowReduce=true){
+   if(isBusy||!count)return;
+   isBusy=true;
+   try{
+    focus=Math.max(0,Math.min(count-1,index));start=Math.floor(focus/pageSize)*pageSize;
+    sizeHost();
+    if(resize)chart.resize();
+    const setAxis=()=>{const a=chart.options.scales[category];a.min=start;a.max=Math.min(count-1,start+pageSize-1);chart.update('none');};
+    setAxis();
+    // If real Chart.js geometry still has colliding labels, reduce the window,
+    // not the font or chart width. All remaining categories stay reachable.
+    while(allowReduce&&pageSize>1&&chart.$coamoLabels?.missing?.some(v=>!v.legend)){
+     pageSize--;start=Math.floor(focus/pageSize)*pageSize;sizeHost();setAxis();
+    }
+    displayState();
+    if(chart.$coamoLabels?.missing?.some(v=>!v.legend)&&chart.$coamoDetail){chart.$coamoDetail.open=true;chart.$coamoDetail.querySelector('summary').textContent='Valores adicionais e detalhamento do gráfico';}
+   }finally{isBusy=false;}
+  }
+  function go(index){
+   draw(index);
+   const picker=pickerId?document.getElementById(pickerId):null;
+   if(picker&&picker.selectedIndex!==focus&&picker.options[focus]){picker.selectedIndex=focus;picker.dispatchEvent(new Event('change',{bubbles:true}));}
+  }
+  prev.addEventListener('click',()=>go(Math.max(0,start-pageSize)));
+  next.addEventListener('click',()=>go(Math.min(count-1,start+pageSize)));
+  chart.$coamoPage={show:index=>{if(Number.isInteger(index)&&index>=0&&index<count){focus=index;if(index<start||index>=start+pageSize)draw(index);}},restore:()=>draw(focus),get size(){return pageSize}};
+  draw(focus);
+  if(typeof ResizeObserver==='function'){
+   const observer=new ResizeObserver(()=>{
+    const w=width();if(w<1||Math.abs(w-measuredWidth)<2)return;measuredWidth=w;limit=countForWidth();pageSize=limit;
+    draw(focus,true);
+   });observer.observe(wrap);host.$coamoChartObserver=observer;
+  }
+ };
  return {wrap,host,pages,settings};
 }
 function coamoChartLabelsAfterDraw(chart,args,s){
@@ -3524,10 +3586,10 @@ function coamoChartLabelsAfterDraw(chart,args,s){
   const half=(g.measureText(t).width+7)/2, center=cat.getPixelForValue(i);
   const prev=i>0?cat.getPixelForValue(i-1):center-(cat.getPixelForValue(i+1)-center||area.width);
   const next=i<data.labels.length-1?cat.getPixelForValue(i+1):center+(center-prev||area.width);
-  const band=data.labels.length===1?(horizontal?area.height:area.width):Math.max(18,Math.min(Math.abs(center-prev)||99999,Math.abs(next-center)||99999));
+  const visibleCount=Math.max(1,Math.floor(cat.max)-Math.ceil(cat.min)+1);const band=visibleCount===1?(horizontal?area.height:area.width):Math.max(18,Math.min(Math.abs(center-prev)||99999,Math.abs(next-center)||99999));
   let minX=area.left+half,maxX=area.right-half,minY=area.top-11,maxY=area.bottom-7;
   if(horizontal){minY=Math.max(minY,center-band/2+8);maxY=Math.min(maxY,center+band/2-8);maxX=Math.min(chart.width-half-3,area.right+Math.max(0,chart.width-area.right-half-5));}
-  else{minX=Math.max(minX,center-band/2+half+2);maxX=Math.min(maxX,center+band/2-half-2);}
+  else if(visibleCount>1){minX=Math.max(minX,center-band/2+half+1);maxX=Math.min(maxX,center+band/2-half-1);}
   if(minX>maxX||minY>maxY)return false;
   const bound=(v,a,b)=>Math.max(a,Math.min(b,v)),X=bound(px,minX,maxX),Y=bound(py,minY,maxY);
   const yOffsets=[0];for(let dY=16;dY<maxY-minY+16;dY+=16)yOffsets.push(-dY,dY);
@@ -3548,7 +3610,7 @@ function coamoChartLabelsAfterDraw(chart,args,s){
    if(!candidate(t,px,py,bar?tx:color,bar?'bar':'point',di,i,anchor))missing.push({d:di,i,text:t});
   }
   if(s.total&&stack.length){const total=stack.reduce((a,b)=>a+b.raw,0);const t=total.toLocaleString('pt-BR',{maximumFractionDigits:s.dec??3});const edge=stack[stack.length-1].p;const px=horizontal?Math.max(...stack.map(o=>Math.max(o.p.x,o.p.base)))+(g.measureText(t).width+7)/2+4:edge.x;const py=horizontal?edge.y:Math.min(...stack.map(o=>o.p.y))-15;if(!candidate(t,px,py,tx,'total',-1,i,{x:px,y:py}))missing.push({d:-1,i,text:t});}
-  if(Number.isFinite(s.order?.[i])){const val=s.order[i],t='Ordem '+val.toLocaleString('pt-BR'),px=x.getPixelForValue(i),py=y.getPixelForValue(val)-9;if(!candidate(t,px,py,css('--er'),'order',-2,i,{x:px,y:py+9}))missing.push({d:-2,i,text:t});}
+  if(Number.isFinite(s.order?.[i])){const val=s.order[i],t=val.toLocaleString('pt-BR'),px=x.getPixelForValue(i),py=y.getPixelForValue(val)-9;if(!candidate(t,px,py,css('--er'),'order',-2,i,{x:px,y:py+9}))missing.push({d:-2,i,text:t});}
  }
  g.restore();
 }
@@ -4039,7 +4101,7 @@ function aTurno(t){opeBind(t);const read=metricBinder('turno','c1',S.dias,d=>[['
 
 function metricAxes(){return {x:{ticks:{autoSkip:true,maxRotation:0,maxTicksLimit:innerWidth<640?6:12}},y:{beginAtZero:true,grace:'8%',ticks:{maxTicksLimit:6}}};}
 function metricWindowControls(id,days){
- return days.length>7?`<button type="button" class="btn" id="metric-window-${id}" aria-pressed="false">Ver 7 registros</button><span class="mut chart-range" id="metric-range-${id}" role="status"></span>`:'';
+ return ''; // A janela adaptativa mantém os mesmos dados e seletor; navegação no gráfico.
 }
 function metricDay(id,days){return days.length?`<div class="chart-day"><label for="metric-${id}">Data</label><select id="metric-${id}">${days.map(d=>`<option value="${esc(d)}">${esc(fd(d))}</option>`).join('')}</select>${metricWindowControls(id,days)}</div><div class="chart-readout" id="metric-value-${id}" role="status" aria-atomic="true"></div>`:'<p class="mut">Sem lançamentos no período.</p>';}
 const envaseReadableLabels={
@@ -4136,24 +4198,7 @@ const envaseReadableLabels={
 };
 window.Chart?.register(envaseReadableLabels);
 function metricWindow(id,chartId,days,el){
- const toggle=$('#metric-window-'+id), range=$('#metric-range-'+id);
- let compact=false;
- function refresh(){
-  const chart=window.Chart?.getChart(chartId);if(!chart)return;
-  const axis=chart.options.scales.x;
-  if(compact){
-   const start=Math.max(0,Math.min(days.length-7,el.selectedIndex-3));
-   axis.min=start;axis.max=Math.min(days.length-1,start+6);
-   if(range)range.textContent=fd(days[axis.min])+' a '+fd(days[axis.max])+' · escolha uma data para mudar a janela.';
-  }else{
-   if(chart.$coamoPage){chart.$coamoPage.restore();chart.$coamoPage.show(el.selectedIndex);}else{delete axis.min;delete axis.max;}
-   if(range)range.textContent='';
-  }
-  chart.update('none');
-  const scroll=chart.canvas.closest('.coamo-chart-scroll');if(scroll&&scroll.scrollWidth>scroll.clientWidth){const pixel=chart.scales.x?.getPixelForValue(el.selectedIndex);if(Number.isFinite(pixel))scroll.scrollLeft=Math.max(0,pixel-scroll.clientWidth/2);}
- }
- toggle?.addEventListener('click',()=>{compact=!compact;toggle.setAttribute('aria-pressed',String(compact));toggle.textContent=compact?'Ver período completo':'Ver 7 registros';refresh();});
- return refresh;
+ return ()=>{const chart=window.Chart?.getChart(chartId);if(!chart)return;chart.$coamoPage?.show(el.selectedIndex);};
 }
 function metricBinder(id,chartId,days,values){
  const el=$('#metric-'+id), output=$('#metric-value-'+id);
@@ -6884,7 +6929,7 @@ function preparePrint(){
    options:{...Chart.helpers.clone(options),responsive:false,animation:false,devicePixelRatio:2},plugins});
   chart.data.datasets.forEach((_,i)=>copy.setDatasetVisibility(i,chart.isDatasetVisible(i)));
   copy.update('none');
-  if(chart.$coamoDetail&&(chart.$coamoPage||copy.$coamoLabels?.missing?.some(x=>!x.legend))){chart.$coamoDetail.classList.add('coamo-print-values');chart.$coamoDetail.open=true;}
+  if(chart.$coamoDetail&&((chart.$coamoPage&&chart.$coamoPage.size<chart.data.labels.length)||copy.$coamoLabels?.missing?.some(x=>!x.legend))){chart.$coamoDetail.classList.add('coamo-print-values');chart.$coamoDetail.open=true;}
   wrapper.style.setProperty('--print-chart-height',height+'px');
   wrapper.appendChild(canvas);wrapper.classList.add('has-print-chart');
   printCharts.push({copy,canvas,wrapper});
