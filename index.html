@@ -1765,9 +1765,7 @@ body:has(#checklist-page[open]){overflow:hidden}
  #dashboard.coamo-general .coamo-chart-surface{min-width:0!important;width:100%!important;max-width:100%!important;height:var(--coamo-chart-height,300px)!important;position:relative}
  #dashboard.coamo-general .coamo-chart-surface canvas{display:block;min-width:0!important;width:100%!important;max-width:100%!important;height:100%!important}
  #dashboard.coamo-general .coamo-chart-hint{font-size:11px;margin:6px 0 3px}
- #dashboard.coamo-general .coamo-chart-pages{display:flex;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;margin:8px 0}#dashboard.coamo-general .coamo-chart-pages[hidden]{display:none!important}#dashboard.coamo-general .coamo-chart-pages button{min-width:0;max-width:100%;font-size:12px;min-height:42px;padding-inline:9px}
- #dashboard.coamo-general .coamo-chart-pages span{font-size:12px;color:var(--mut)}
- #dashboard.coamo-general .coamo-chart-annotations{display:flex;flex-wrap:wrap;gap:7px 14px;border-top:1px solid var(--bd);margin:10px 0 0;padding:9px 0;font-size:12px;font-weight:650}
+   #dashboard.coamo-general .coamo-chart-annotations{display:flex;flex-wrap:wrap;gap:7px 14px;border-top:1px solid var(--bd);margin:10px 0 0;padding:9px 0;font-size:12px;font-weight:650}
  #dashboard.coamo-general .coamo-label-values{border-top:1px solid var(--bd);margin-top:9px;max-width:100%;overflow:auto}
  #dashboard.coamo-general .coamo-label-values summary{font-size:12px;min-height:36px;padding:9px 0;color:var(--mut);font-weight:650;cursor:pointer}
  #dashboard.coamo-general .coamo-label-table :is(th,td){padding:7px 9px;white-space:nowrap}
@@ -3462,155 +3460,117 @@ function coamoGraphOptions(data,opt,settings){
  return options;
 }
 function coamoGraphSpace(canvas,data,options,settings,type){
- const host=canvas.parentElement;
- if(settings.radial){
-  host.style.height=Math.min(440,Math.max(255,250+Math.ceil(data.labels.length/3)*19))+'px';
-  return {wrap:host,settings};
- }
- const horizontal=options.indexAxis==='y', count=data.labels.length;
- const series=Math.max(1,data.datasets.length+(settings.total?1:0)+(settings.order.length?1:0));
- const ctx=canvas.getContext('2d');ctx.save();ctx.font='700 11px system-ui,sans-serif';
- let longest=34;
- for(let d=0;d<data.datasets.length;d++)for(let i=0;i<count;i++){const t=coamoLabelText(data,settings,d,i);if(t!=null)longest=Math.max(longest,ctx.measureText(t).width+10);}
- for(const n of settings.order||[])if(Number.isFinite(n))longest=Math.max(longest,ctx.measureText(n.toLocaleString('pt-BR')).width+10);
- ctx.restore();
- const wrap=document.createElement('div');wrap.className='coamo-chart-scroll';wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Gráfico paginado com todos os rótulos');
+ const host=canvas.parentElement,count=data.labels.length,horizontal=options.indexAxis==='y';
+ if(settings.radial){host.style.height=Math.min(440,Math.max(255,250+Math.ceil(count/3)*19))+'px';return {wrap:host,settings};}
+ const wrap=document.createElement('div');wrap.className='coamo-chart-scroll';wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Gráfico completo do período');
  host.before(wrap);wrap.append(host);host.classList.add('coamo-chart-surface');host.style.removeProperty('--coamo-chart-min');host.style.minWidth='0';host.style.maxWidth='100%';host.style.width='100%';
+ const category=horizontal?'y':'x',axis=options.scales?.[category]||{};
+ const {min:_min,max:_max,...fullAxis}=axis;
+ options.scales={...options.scales,[category]:fullAxis};
+ options.layout={...options.layout,padding:{...(typeof options.layout?.padding==='object'?options.layout.padding:{}),left:horizontal?3:8,right:horizontal?Math.min(45,Math.max(12,Number(options.layout?.padding?.right)||12)):12,top:20,bottom:6}};
  const width=()=>Math.max(0,Math.floor(wrap.getBoundingClientRect().width||wrap.clientWidth||host.clientWidth||0));
- const category=horizontal?'y':'x';
- const axis=options.scales?.[category]||{};
- const compact=()=>width()<=480;
- const countForWidth=()=>{
-  const w=width()||320;
-  if(horizontal)return Math.max(1,Math.min(count||1,w<480?3:5));
-  // Reserve room for both the value axis and the entire outer labels.
-  const usable=Math.max(80,w-(w<480?86:125));
-  const lineOnly=type==='line';
-  const slot=Math.max(42,longest+(lineOnly?18:9));
-  return Math.max(1,Math.min(count||1,w<480?3:w<750?5:7,Math.floor(usable/slot)||1));
- };
- let pageSize=countForWidth(),limit=pageSize,start=0,focus=0,measuredWidth=width(),isBusy=false;
- const pickerId=settings.input||'';
- const hasNewest=Boolean(pickerId)||(!horizontal&&data.labels.length>1&&data.labels.every(l=>typeof l==='string'&&/^\d{1,2}\/\d{1,2}(?:\/\d{2,4})?$/.test(l)));
- if(hasNewest){focus=Math.max(0,count-1);start=Math.floor(focus/pageSize)*pageSize;}
- options.scales={...options.scales,[category]:{...axis,min:start,max:Math.max(start,Math.min(count-1,start+pageSize-1))}};
- options.layout={...options.layout,padding:{...options.layout?.padding,left:horizontal?3:Math.min(10,Number(options.layout?.padding?.left)||8),right:horizontal?Math.min(38,Math.max(10,longest/3)):Math.min(14,Number(options.layout?.padding?.right)||12),top:22,bottom:8}};
- if(horizontal){
-  options.scales.y.ticks={...options.scales.y.ticks,autoSkip:false,font:{...options.scales.y.ticks?.font,size:10},callback:function(v){
-   const item=this.getLabelForValue(v),str=Array.isArray(item)?item.join(' '):String(item);
-   const max=width()<480?13:width()<720?19:25, lines=[];
-   for(const word of str.split(/\s+/)){if(!lines.length||lines.at(-1).length+word.length+1>max)lines.push(word);else lines[lines.length-1]+=' '+word}
-   return lines.map(line=>line.length>max?line.match(new RegExp('.{1,'+max+'}','g'))||[line]:[line]).flat();
-  }};
- }else options.scales.x.ticks={...options.scales.x.ticks,maxTicksLimit:7,maxRotation:0,autoSkip:false};
- const height=()=>horizontal?Math.min(435,Math.max(250,100+Math.min(pageSize,count||1)*Math.max(55,series*18+17))):Math.min(440,Math.max(compact()?272:300,254+Math.max(0,series-3)*19));
- const sizeHost=()=>{host.style.setProperty('--coamo-chart-height',height()+'px');};
- sizeHost();
- // Bounded canvas dimensions at any screen width. No horizontal chart scrolling.
- options.devicePixelRatio=Math.min(window.devicePixelRatio||1,2);
- const controls=document.createElement('div');controls.className='coamo-chart-pages noprint';
- const prev=document.createElement('button'),next=document.createElement('button'),status=document.createElement('span');
- prev.className=next.className='btn';prev.type=next.type='button';prev.textContent='‹ Anteriores';next.textContent='Próximos ›';
- prev.setAttribute('aria-label','Mostrar categorias anteriores');next.setAttribute('aria-label','Mostrar próximas categorias');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- controls.append(prev,status,next);wrap.after(controls);
- function displayState(){controls.hidden=count<=pageSize;prev.disabled=start<=0;next.disabled=start+pageSize>=count;status.textContent=count?(start+1)+'–'+Math.min(count,start+pageSize)+' de '+count:'Sem dados';}
- displayState();
- const pages=chart=>{
-  function draw(index,resize=false,allowReduce=true){
-   if(isBusy||!count)return;
-   isBusy=true;
-   try{
-    focus=Math.max(0,Math.min(count-1,index));start=Math.floor(focus/pageSize)*pageSize;
-    sizeHost();
-    if(resize)chart.resize();
-    const setAxis=()=>{const a=chart.options.scales[category];a.min=start;a.max=Math.min(count-1,start+pageSize-1);chart.update('none');};
-    setAxis();
-    // If real Chart.js geometry still has colliding labels, reduce the window,
-    // not the font or chart width. All remaining categories stay reachable.
-    while(allowReduce&&pageSize>1&&chart.$coamoLabels?.missing?.some(v=>!v.legend)){
-     pageSize--;start=Math.floor(focus/pageSize)*pageSize;sizeHost();setAxis();
-    }
-    displayState();
-    if(chart.$coamoLabels?.missing?.some(v=>!v.legend)&&chart.$coamoDetail){chart.$coamoDetail.open=true;chart.$coamoDetail.querySelector('summary').textContent='Valores adicionais e detalhamento do gráfico';}
-   }finally{isBusy=false;}
-  }
-  function go(index){
-   draw(index);
-   const picker=pickerId?document.getElementById(pickerId):null;
-   if(picker&&picker.selectedIndex!==focus&&picker.options[focus]){picker.selectedIndex=focus;picker.dispatchEvent(new Event('change',{bubbles:true}));}
-  }
-  prev.addEventListener('click',()=>go(Math.max(0,start-pageSize)));
-  next.addEventListener('click',()=>go(Math.min(count-1,start+pageSize)));
-  chart.$coamoPage={show:index=>{if(Number.isInteger(index)&&index>=0&&index<count){focus=index;if(index<start||index>=start+pageSize)draw(index);}},restore:()=>draw(focus),get size(){return pageSize}};
-  draw(focus);
-  if(typeof ResizeObserver==='function'){
-   const observer=new ResizeObserver(()=>{
-    const w=width();if(w<1||Math.abs(w-measuredWidth)<2)return;measuredWidth=w;limit=countForWidth();pageSize=limit;
-    draw(focus,true);
-   });observer.observe(wrap);host.$coamoChartObserver=observer;
-  }
- };
- return {wrap,host,pages,settings};
+ const originalHeight=parseFloat(host.style.height)||host.clientHeight||280;
+ function resizeHost(){const mobile=(width()||320)<480;const preferred=horizontal?Math.max(originalHeight,Math.min(600,count*31+80)):Math.max(Math.min(originalHeight,400),mobile?300:315);host.style.setProperty('--coamo-chart-height',Math.min(horizontal?620:410,preferred)+'px');}
+ resizeHost();
+ if(horizontal){options.scales.y.ticks={...options.scales.y.ticks,autoSkip:false,font:{...options.scales.y.ticks?.font,size:10},callback:function(v){
+  const item=this.getLabelForValue(v),str=Array.isArray(item)?item.join(' '):String(item),max=width()<480?13:width()<720?19:25,lines=[];
+  for(const word of str.split(/\s+/)){if(!lines.length||lines.at(-1).length+word.length+1>max)lines.push(word);else lines[lines.length-1]+=' '+word}
+  return lines.map(line=>line.length>max?line.match(new RegExp('.{1,'+max+'}','g'))||[line]:[line]).flat();
+ }};}else options.scales.x.ticks={...options.scales.x.ticks,autoSkip:true,maxRotation:0,maxTicksLimit:Math.max(4,Math.min(14,Math.floor((width()||320)/55)))};
+ options.devicePixelRatio=Math.min(window.devicePixelRatio||1,2);let measured=width();
+ const resize=chart=>{if(typeof ResizeObserver!=='function')return;const observer=new ResizeObserver(()=>{const w=width();if(w<1||Math.abs(w-measured)<2)return;measured=w;resizeHost();if(!horizontal)chart.options.scales.x.ticks.maxTicksLimit=Math.max(4,Math.min(14,Math.floor(w/55)));chart.resize();});observer.observe(wrap);host.$coamoChartObserver=observer;};
+ return {wrap,host,settings,resize};
 }
 function coamoChartLabelsAfterDraw(chart,args,s){
  if(!s?.enabled)return;
  const area=chart.chartArea,g=chart.ctx;if(!area||!g)return;
  const placed=[],missing=[];chart.$coamoLabels={placed,missing};
- g.save();g.font='700 11px system-ui,sans-serif';g.textBaseline='middle';g.textAlign='center';g.lineWidth=3;g.lineJoin='round';
  const data=chart.data,horizontal=chart.options.indexAxis==='y',x=chart.scales.x,y=chart.scales.y;
- const tx='#183b30',sf='#fff';
- const rendered=(t,cx,cy,color,kind,d,i,anchor)=>{
-  const w=g.measureText(t).width+7,box={l:cx-w/2,r:cx+w/2,t:cy-7,b:cy+7,kind,d,i,text:t,x:cx,y:cy};
-  if(placed.some(b=>box.l<b.r+2&&box.r>b.l-2&&box.t<b.b+2&&box.b>b.t-2))return false;
-  if(cx-w/2<3||cx+w/2>chart.width-3||cy<8||cy>chart.height-8)return false;
-  if(anchor&&Math.hypot(anchor.x-cx,anchor.y-cy)>18){g.save();g.strokeStyle=color||tx;g.globalAlpha=.48;g.lineWidth=.75;g.beginPath();g.moveTo(anchor.x,anchor.y);g.lineTo(cx,cy+(anchor.y>cy?7:-7));g.stroke();g.restore();}
-  g.fillStyle=sf;g.fillRect(box.l,box.t,w,14);g.fillStyle=color||tx;g.fillText(t,cx,cy);
-  placed.push(box);return true;
- };
+ const tx='#183b30',sf='#fff',size=chart.width<430?10:11;
+ g.save();g.font='700 '+size+'px system-ui,sans-serif';g.textBaseline='middle';g.textAlign='center';g.lineWidth=3;g.lineJoin='round';
+ function collide(box){return placed.some(b=>box.l<b.r+1&&box.r>b.l-1&&box.t<b.b+1&&box.b>b.t-1)}
+ function renderLabel(t,cx,cy,color,kind,d,i,anchor,rotate=false){
+  const len=g.measureText(t).width+5,w=rotate?size+2:len,h=rotate?len:size+3;
+  const box={l:cx-w/2,r:cx+w/2,t:cy-h/2,b:cy+h/2,kind,d,i,text:t,x:cx,y:cy,rotated:rotate};
+  if(collide(box)||box.l<2||box.r>chart.width-2||box.t<2||box.b>chart.height-2)return false;
+  if(anchor&&Math.hypot(anchor.x-cx,anchor.y-cy)>Math.max(18,h/2+4)){
+   g.save();g.strokeStyle=color||tx;g.globalAlpha=.4;g.lineWidth=.65;g.beginPath();g.moveTo(anchor.x,anchor.y);g.lineTo(cx,cy+(anchor.y>cy?h/2:-h/2));g.stroke();g.restore();
+  }
+  g.save();g.translate(cx,cy);if(rotate)g.rotate(-Math.PI/2);
+  g.fillStyle=sf;g.fillRect(-len/2,-(size+3)/2,len,size+3);g.fillStyle=color||tx;g.fillText(t,0,0);g.restore();placed.push(box);return true;
+ }
  function colorFor(index,i){const ds=data.datasets[index],raw=ds.borderColor||ds.backgroundColor;const c=Array.isArray(raw)?raw[i]:raw;return typeof c==='string'&&/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)?c:tx;}
- const onScreen=(cat,i)=>!cat||!Number.isFinite(cat.min)||i>=Math.ceil(cat.min)&&i<=Math.floor(cat.max);
  if(s.radial){
   for(const [di,ds] of data.datasets.entries())if(chart.isDatasetVisible(di)){
    const meta=chart.getDatasetMeta(di);meta.data.forEach((p,i)=>{
     const t=coamoLabelText(data,s,di,i);if(t==null||!chart.getDataVisibility(i)||!p)return;
     const pt=p.tooltipPosition(),w=g.measureText(t).width+9;
-    // Tiny/zero segments are represented by the always-visible numeric legend.
     const angle=Math.abs(p.endAngle-p.startAngle),rad=(p.innerRadius+p.outerRadius)/2;
-    if(angle*rad<w||!rendered(t,pt.x,pt.y,tx,'slice',di,i))missing.push({d:di,i,text:t,legend:true});
+    if(angle*rad<w||!renderLabel(t,pt.x,pt.y,tx,'slice',di,i))missing.push({d:di,i,text:t,legend:true});
    });
   }g.restore();return;
  }
  if(!x||!y){g.restore();return}
- const cat=horizontal?y:x;
- function candidate(t,px,py,color,kind,d,i,anchor){
-  const half=(g.measureText(t).width+7)/2, center=cat.getPixelForValue(i);
-  const prev=i>0?cat.getPixelForValue(i-1):center-(cat.getPixelForValue(i+1)-center||area.width);
-  const next=i<data.labels.length-1?cat.getPixelForValue(i+1):center+(center-prev||area.width);
-  const visibleCount=Math.max(1,Math.floor(cat.max)-Math.ceil(cat.min)+1);const band=visibleCount===1?(horizontal?area.height:area.width):Math.max(18,Math.min(Math.abs(center-prev)||99999,Math.abs(next-center)||99999));
-  let minX=area.left+half,maxX=area.right-half,minY=area.top-11,maxY=area.bottom-7;
-  if(horizontal){minY=Math.max(minY,center-band/2+8);maxY=Math.min(maxY,center+band/2-8);maxX=Math.min(chart.width-half-3,area.right+Math.max(0,chart.width-area.right-half-5));}
-  else if(visibleCount>1){minX=Math.max(minX,center-band/2+half+1);maxX=Math.min(maxX,center+band/2-half-1);}
+ const cat=horizontal?y:x,n=data.labels.length;
+ const bound=(v,a,b)=>Math.max(a,Math.min(b,v));
+ function candidate(e,rotate=false){
+  const {t,px,py,color,kind,d,i,anchor}=e,halfW=(rotate?size+2:g.measureText(t).width+5)/2,halfH=(rotate?g.measureText(t).width+5:size+3)/2;
+  const center=cat.getPixelForValue(i),step=n<2?(horizontal?area.height:area.width):Math.abs(cat.getPixelForValue(1)-cat.getPixelForValue(0));
+  let minX=area.left+halfW,maxX=area.right-halfW,minY=area.top+halfH-6,maxY=area.bottom-halfH;
+  if(horizontal){
+   minY=Math.max(minY,center-step/2+halfH);maxY=Math.min(maxY,center+step/2-halfH);
+   maxX=Math.min(chart.width-halfW-3,area.right+Math.max(0,chart.width-area.right-halfW-4));
+  }else if(!rotate&&n>1){minX=Math.max(minX,center-step/2+halfW);maxX=Math.min(maxX,center+step/2-halfW);}
+  else if(rotate){minX=Math.max(minX,px-2);maxX=Math.min(maxX,px+2);if(minX>maxX){minX=maxX=bound(px,area.left+halfW,area.right-halfW);}}
   if(minX>maxX||minY>maxY)return false;
-  const bound=(v,a,b)=>Math.max(a,Math.min(b,v)),X=bound(px,minX,maxX),Y=bound(py,minY,maxY);
-  const yOffsets=[0];for(let dY=16;dY<maxY-minY+16;dY+=16)yOffsets.push(-dY,dY);
-  const xOffsets=horizontal?[0,-half-6,half+6,-2*half-12,2*half+12]:[0];
-  for(const dy of yOffsets){const cy=bound(Y+dy,minY,maxY);for(const dx of xOffsets){const cx=bound(X+dx,minX,maxX);if(rendered(t,cx,cy,tx,kind,d,i,anchor))return true;}}
+  const X=bound(px,minX,maxX),Y=bound(rotate&&kind==='total'?py-halfH+5:py,minY,maxY);
+  const offsets=[0],increment=rotate?10:14;
+  for(let dY=increment;dY<maxY-minY+increment;dY+=increment)offsets.push(-dY,dY);
+  const xOffsets=horizontal?[0,-halfW-5,halfW+5,-2*halfW-9,2*halfW+9]:[0];
+  for(const dy of offsets)for(const dx of xOffsets)if(renderLabel(t,bound(X+dx,minX,maxX),bound(Y+dy,minY,maxY),color,kind,d,i,anchor,rotate))return true;
   return false;
  }
- for(let i=0;i<data.labels.length;i++){
-  if(!onScreen(cat,i))continue;
+ const primary=[],secondary=[],orders=[];
+ for(let i=0;i<n;i++){
   const stack=[];
   for(let di=0;di<data.datasets.length;di++){
    if(!chart.isDatasetVisible(di))continue;
-   const meta=chart.getDatasetMeta(di),p=meta.data[i],t=coamoLabelText(data,s,di,i);if(t==null||!p||p.skip||!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
-   const bar=meta.type==='bar',raw=data.datasets[di].data[i],anchor={x:p.x,y:p.y},color=colorFor(di,i);
+   const meta=chart.getDatasetMeta(di),p=meta.data[i],t=coamoLabelText(data,s,di,i);
+   if(t==null||!p||p.skip||!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
+   const bar=meta.type==='bar',raw=data.datasets[di].data[i],anchor={x:p.x,y:p.y};
    if(bar)stack.push({raw,p,di});
    const px=horizontal?(bar?Math.max(p.x,p.base)+(g.measureText(t).width+7)/2+5:p.x):p.x;
    const py=horizontal?p.y:bar&&s.total&&Math.abs(p.base-p.y)>19?(p.base+p.y)/2:p.y-10;
-   if(!candidate(t,px,py,bar?tx:color,bar?'bar':'point',di,i,anchor))missing.push({d:di,i,text:t});
+   const entry={t,px,py,color:bar?tx:colorFor(di,i),kind:bar?'bar':'point',d:di,i,anchor};
+   (s.total&&bar?secondary:primary).push(entry);
   }
-  if(s.total&&stack.length){const total=stack.reduce((a,b)=>a+b.raw,0);const t=total.toLocaleString('pt-BR',{maximumFractionDigits:s.dec??3});const edge=stack[stack.length-1].p;const px=horizontal?Math.max(...stack.map(o=>Math.max(o.p.x,o.p.base)))+(g.measureText(t).width+7)/2+4:edge.x;const py=horizontal?edge.y:Math.min(...stack.map(o=>o.p.y))-15;if(!candidate(t,px,py,tx,'total',-1,i,{x:px,y:py}))missing.push({d:-1,i,text:t});}
-  if(Number.isFinite(s.order?.[i])){const val=s.order[i],t=val.toLocaleString('pt-BR'),px=x.getPixelForValue(i),py=y.getPixelForValue(val)-9;if(!candidate(t,px,py,css('--er'),'order',-2,i,{x:px,y:py+9}))missing.push({d:-2,i,text:t});}
+  if(s.total&&stack.length){
+   const total=stack.reduce((a,b)=>a+b.raw,0),t=total.toLocaleString('pt-BR',{maximumFractionDigits:s.dec??3});
+   const edge=stack[stack.length-1].p,px=horizontal?Math.max(...stack.map(o=>Math.max(o.p.x,o.p.base)))+(g.measureText(t).width+7)/2+4:edge.x;
+   const py=horizontal?edge.y:Math.min(...stack.map(o=>o.p.y))-12;
+   primary.push({t,px,py,color:tx,kind:'total',d:-1,i,anchor:{x:horizontal?px-g.measureText(t).width/2:px,y:horizontal?py:py+12}});
+  }
+  if(Number.isFinite(s.order?.[i])){const val=s.order[i],t=val.toLocaleString('pt-BR'),px=x.getPixelForValue(i),py=y.getPixelForValue(val)-9;orders.push({t,px,py,color:'#9a3c3b',kind:'order',d:-2,i,anchor:{x:px,y:py+9}});}
+ }
+ // The full data domain is rendered at every size; first label each actual
+ // total/bar or line point, then the other stacked values. Rotate compact
+ // labels instead of expanding, paging or clipping the chart.
+ const plotStep=n<2?area.width:Math.abs(cat.getPixelForValue(1)-cat.getPixelForValue(0));
+ for(const e of primary){
+  const fit=candidate(e,false)||(!horizontal&&candidate(e,true));
+  if(!fit)missing.push({d:e.d,i:e.i,text:e.t,kind:e.kind});
+ }
+ // A constant production order is labeled once in the accompanying key.
+ // Dense stacked charts prioritize the TOTAL of each actual bar; segments
+ // are labeled directly only when their own horizontal space permits.
+ const sameOrder=orders.length>1&&orders.every(o=>o.t===orders[0].t);
+ for(const e of orders){
+  if(sameOrder||(!horizontal&&plotStep<25)){missing.push({d:e.d,i:e.i,text:e.t,kind:e.kind});continue;}
+  if(!(candidate(e,false)||(!horizontal&&candidate(e,true))))missing.push({d:e.d,i:e.i,text:e.t,kind:e.kind});
+ }
+ for(const e of secondary){
+  const fit=Number(data.datasets[e.d]?.data[e.i])!==0&&(horizontal||plotStep>=28)&&candidate(e,false);
+  if(!fit)missing.push({d:e.d,i:e.i,text:e.t,kind:e.kind});
  }
  g.restore();
 }
@@ -3618,7 +3578,7 @@ const coamoAllLabels={id:'coamoAllLabels',descriptors:{_scriptable:false,_indexa
 window.Chart?.register(coamoAllLabels);
 function coamoGraphAttach(chart,space,settings){
  const canvas=chart.canvas, target=space.wrap, data=chart.data;
- if(!chart.$coamoAttached)space.pages?.(chart);chart.$coamoAttached=true;
+ if(!chart.$coamoAttached)space.resize?.(chart);chart.$coamoAttached=true;
  chart.$coamoDetail?.remove();chart.$coamoNote?.remove();chart.$coamoNote=null;
  chart.$coamoRefresh=(updated=settings)=>coamoGraphAttach(chart,space,updated);
  const note=document.createElement('div');note.className='coamo-chart-annotations';
@@ -3629,6 +3589,7 @@ function coamoGraphAttach(chart,space,settings){
   if(idx>=0)annotations.push('Maior atraso: −'+biggest.toLocaleString('pt-BR',{maximumFractionDigits:a.dec??2})+(a.suffix||'')+' ('+data.labels[idx]+')');
   if(!a.onlyDelay&&actual&&order){const i=data.labels.length-1;if(Number.isFinite(actual[i])&&Number.isFinite(order[i])){const diff=actual[i]-order[i];annotations.push('Desvio final: '+(diff>0?'+':'')+diff.toLocaleString('pt-BR',{maximumFractionDigits:a.dec??2})+(a.suffix||''));}}
  }
+ if(settings.order?.length){const nums=settings.order.filter(Number.isFinite);if(nums.length){const lo=Math.min(...nums),hi=Math.max(...nums);annotations.push(lo===hi?'Ordem diária: '+lo.toLocaleString('pt-BR'):'Ordens diárias: '+lo.toLocaleString('pt-BR')+' a '+hi.toLocaleString('pt-BR'));}}
  if(settings.ends){const i=data.labels.length-1;for(const [idx,label] of [[1,'Projeção final'],[2,'Meta mensal']]){const t=coamoLabelText(data,settings,idx,i);if(t!=null)annotations.push(label+': '+t)}}
  if(settings.total){const totals=data.labels.map((_,i)=>{const l=data.datasets.map(d=>d.data[i]).filter(Number.isFinite);return l.length?l.reduce((a,b)=>a+b,0):null});let min=Infinity,max=-Infinity,lo=-1,hi=-1;totals.forEach((v,i)=>{if(v==null)return;if(v<min){min=v;lo=i}if(v>max){max=v;hi=i}});if(lo>=0)annotations.push('Menor: '+min.toLocaleString('pt-BR')+' ('+data.labels[lo]+')');if(hi>=0)annotations.push('Maior: '+max.toLocaleString('pt-BR')+' ('+data.labels[hi]+')');}
  annotations.forEach(t=>{const span=document.createElement('span');span.textContent=t;note.append(span)});if(note.childElementCount){target.after(note);chart.$coamoNote=note;}
@@ -3637,7 +3598,7 @@ function coamoGraphAttach(chart,space,settings){
  ['Período / categoria',...data.datasets.map((d,i)=>d.label||'Valor '+(i+1)),...(settings.total?['Total']:[]),...(settings.order.length?['Ordem']:[])].forEach(t=>{const cell=document.createElement('th');cell.textContent=t;row.append(cell)});head.append(row);table.append(head);const tbody=document.createElement('tbody');
  data.labels.forEach((label,i)=>{const r=document.createElement('tr');let values=data.datasets.map((_,d)=>coamoLabelText(data,settings,d,i)??'—');if(settings.total){const vs=data.datasets.map(d=>d.data[i]).filter(Number.isFinite);values.push(vs.length?vs.reduce((a,b)=>a+b,0).toLocaleString('pt-BR',{maximumFractionDigits:settings.dec??3}):'—')}if(settings.order.length)values.push(Number.isFinite(settings.order[i])?settings.order[i].toLocaleString('pt-BR'):'—');[Array.isArray(label)?label.join(' '):label,...values].forEach(t=>{const cell=document.createElement('td');cell.textContent=t;r.append(cell)});tbody.append(r)});table.append(tbody);details.append(sum,table);(note.childElementCount?note:target).after(details);
  chart.$coamoDetail=details;
- if(chart.$coamoLabels?.missing?.some(x=>!x.legend)){details.open=true;sum.textContent='Valores adicionais e detalhamento do gráfico';}
+ if(chart.$coamoLabels?.missing?.some(x=>!x.legend)){sum.textContent='Todos os valores por data (período completo)';details.open=chart.$coamoLabels.missing.some(x=>!x.legend&&(x.kind==='total'||x.kind==='point'||x.kind==='bar'&&!settings.total));}
 }
 
 const ch=(id,type,data,opt)=>{
@@ -4101,7 +4062,7 @@ function aTurno(t){opeBind(t);const read=metricBinder('turno','c1',S.dias,d=>[['
 
 function metricAxes(){return {x:{ticks:{autoSkip:true,maxRotation:0,maxTicksLimit:innerWidth<640?6:12}},y:{beginAtZero:true,grace:'8%',ticks:{maxTicksLimit:6}}};}
 function metricWindowControls(id,days){
- return ''; // A janela adaptativa mantém os mesmos dados e seletor; navegação no gráfico.
+ return ''; // Gráfico do período inteiro.
 }
 function metricDay(id,days){return days.length?`<div class="chart-day"><label for="metric-${id}">Data</label><select id="metric-${id}">${days.map(d=>`<option value="${esc(d)}">${esc(fd(d))}</option>`).join('')}</select>${metricWindowControls(id,days)}</div><div class="chart-readout" id="metric-value-${id}" role="status" aria-atomic="true"></div>`:'<p class="mut">Sem lançamentos no período.</p>';}
 const envaseReadableLabels={
@@ -4198,7 +4159,7 @@ const envaseReadableLabels={
 };
 window.Chart?.register(envaseReadableLabels);
 function metricWindow(id,chartId,days,el){
- return ()=>{const chart=window.Chart?.getChart(chartId);if(!chart)return;chart.$coamoPage?.show(el.selectedIndex);};
+ return ()=>{}; // O seletor modifica apenas os detalhes, sem limitar o gráfico.
 }
 function metricBinder(id,chartId,days,values){
  const el=$('#metric-'+id), output=$('#metric-value-'+id);
@@ -6929,7 +6890,7 @@ function preparePrint(){
    options:{...Chart.helpers.clone(options),responsive:false,animation:false,devicePixelRatio:2},plugins});
   chart.data.datasets.forEach((_,i)=>copy.setDatasetVisibility(i,chart.isDatasetVisible(i)));
   copy.update('none');
-  if(chart.$coamoDetail&&((chart.$coamoPage&&chart.$coamoPage.size<chart.data.labels.length)||copy.$coamoLabels?.missing?.some(x=>!x.legend))){chart.$coamoDetail.classList.add('coamo-print-values');chart.$coamoDetail.open=true;}
+  if(chart.$coamoDetail&&copy.$coamoLabels?.missing?.some(x=>!x.legend)){chart.$coamoDetail.classList.add('coamo-print-values');chart.$coamoDetail.open=true;}
   wrapper.style.setProperty('--print-chart-height',height+'px');
   wrapper.appendChild(canvas);wrapper.classList.add('has-print-chart');
   printCharts.push({copy,canvas,wrapper});
