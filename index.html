@@ -1851,7 +1851,161 @@ body:has(#checklist-page[open]){overflow:hidden}
 #mo-training-home .training-plan-editor [data-plan-edit-status]{font-size:.85rem;overflow-wrap:anywhere}
 #mo-training-home .training-plan-editor [data-plan-edit-status]:empty{display:none}
 @media(max-width:620px){#mo-training-home .training-plan-editor .training-fields{grid-template-columns:minmax(0,1fr)}}
-</style><style>.scoped-readonly-banner{padding:12px 15px;border:1px solid #ad8c42;background:#fff1cb;color:#65470b;border-radius:10px;font-weight:700;margin:0 0 14px}.sector-readonly button[hidden]{display:none!important}</style><style>.training-docs,.training-doc-queue{border:1px solid var(--bd);border-radius:10px;padding:12px;display:grid;gap:8px;margin:8px 0}.training-doc-row,.training-doc-card{display:grid;gap:6px;border-bottom:1px solid var(--bd);padding:8px 0}.training-doc-row{grid-template-columns:minmax(0,1fr) auto;align-items:center}.training-doc-row span,.training-doc-card{min-width:0;overflow-wrap:anywhere}.training-doc-row small,.training-doc-card small{display:block;color:var(--mut);font-size:.75rem}.training-doc-card .training-actions{display:flex;flex-wrap:wrap;gap:6px}.training-pdf-dialog{width:min(94vw,1100px);height:90vh;max-height:90vh;max-width:94vw;padding:10px;border:1px solid var(--bd);border-radius:12px;background:var(--sf);color:var(--tx)}.training-pdf-head{display:flex;flex-wrap:wrap;gap:9px;align-items:center;min-width:0}.training-pdf-head strong{flex:1;overflow-wrap:anywhere;min-width:180px}.training-pdf-dialog iframe{display:block;width:100%;height:calc(100% - 70px);border:0;margin-top:10px}.training-doc-rejected{max-width:none}.training-doc-queue h4{margin:0}</style></head><body class="home coamo-glass">
+</style><style>.scoped-readonly-banner{padding:12px 15px;border:1px solid #ad8c42;background:#fff1cb;color:#65470b;border-radius:10px;font-weight:700;margin:0 0 14px}.sector-readonly button[hidden]{display:none!important}</style><style>.training-docs,.training-doc-queue{border:1px solid var(--bd);border-radius:10px;padding:12px;display:grid;gap:8px;margin:8px 0}.training-doc-row,.training-doc-card{display:grid;gap:6px;border-bottom:1px solid var(--bd);padding:8px 0}.training-doc-row{grid-template-columns:minmax(0,1fr) auto;align-items:center}.training-doc-row span,.training-doc-card{min-width:0;overflow-wrap:anywhere}.training-doc-row small,.training-doc-card small{display:block;color:var(--mut);font-size:.75rem}.training-doc-card .training-actions{display:flex;flex-wrap:wrap;gap:6px}.training-pdf-dialog{width:min(94vw,1100px);height:90vh;max-height:90vh;max-width:94vw;padding:10px;border:1px solid var(--bd);border-radius:12px;background:var(--sf);color:var(--tx)}.training-pdf-head{display:flex;flex-wrap:wrap;gap:9px;align-items:center;min-width:0}.training-pdf-head strong{flex:1;overflow-wrap:anywhere;min-width:180px}.training-pdf-dialog iframe{display:block;width:100%;height:calc(100% - 70px);border:0;margin-top:10px}.training-doc-rejected{max-width:none}.training-doc-queue h4{margin:0}</style><style>
+@media screen{#dashboard.coamo-general.coamo-legacy-production .performance .performance-pair{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px}#dashboard.coamo-general.coamo-legacy-production .performance-chart{min-width:0;max-width:100%}#dashboard.coamo-general.coamo-legacy-production .performance-chart.card{padding:17px}#dashboard.coamo-general.coamo-legacy-production .performance-chart .cv{min-width:0;max-width:100%;width:100%}#dashboard.coamo-general.coamo-legacy-production .performance-chart .cv canvas{max-width:100%}}
+@media screen and (max-width:1160px){#dashboard.coamo-general.coamo-legacy-production .performance .performance-pair{grid-template-columns:minmax(0,1fr)}}
+@media screen and (max-width:720px){#dashboard.coamo-general.coamo-legacy-production .performance-chart.card{padding:12px}}
+</style><style>/* Capacitação: apresentação reconstruída a partir da prévia aprovada. Estados representam somente treinamentos. */
+#mo-content .cap-machines-v2.cap-preview-restored{gap:14px;max-width:none;min-width:0}
+#mo-content .cap-preview-restored .cap-header{padding:0;gap:5px;margin:0;min-height:0;align-items:flex-start}
+#mo-content .cap-preview-restored .cap-header h3{font-size:clamp(1.4rem,2vw,1.8rem);line-height:1.13;letter-spacing:-.025em;margin:0 0 4px}
+#mo-content .cap-preview-restored .cap-header p{font-size:.88rem;margin:0}
+#mo-content .cap-preview-restored .cap-header-icon{display:none}
+#mo-content .cap-preview-restored .cap-panel{border:1px solid var(--bd);border-radius:14px;padding:15px 17px;background:var(--sf);box-shadow:none;min-width:0}
+#mo-content .cap-preview-restored .cap-filters{grid-template-columns:repeat(5,minmax(0,1fr));padding:9px 14px;gap:11px}
+#mo-content .cap-preview-restored .cap-filters label{font-size:.76rem;font-weight:700;gap:3px;color:var(--mut)}
+#mo-content .cap-preview-restored .cap-filters :is(select,input[type=month]),#mo-content .cap-preview-restored .cap-mobile-roster select{min-height:34px;border-radius:10px;padding:5px 10px;font-size:.83rem;font-weight:700;text-align:center}
+#mo-content .cap-preview-restored .cap-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+#mo-content .cap-preview-restored .cap-kpi{min-height:108px;padding:13px 16px;gap:6px;border-radius:14px;box-shadow:none;background:var(--sf);border:1px solid var(--bd)}
+#mo-content .cap-preview-restored .cap-kpi.cap-primary{background:#124c3e;color:#fff;border-color:#124c3e}
+#mo-content .cap-preview-restored .cap-kpi.cap-primary :is(span,small){color:#d6e9df}
+#mo-content .cap-preview-restored .cap-kpi-top>span:first-child{font-size:.88rem;font-weight:720}
+#mo-content .cap-preview-restored .cap-kpi>strong{font-size:2rem;line-height:1.04;font-weight:800;letter-spacing:-.035em}
+#mo-content .cap-preview-restored .cap-kpi-den{font-size:inherit!important;color:inherit!important;letter-spacing:inherit}
+#mo-content .cap-preview-restored .cap-kpi>small{font-size:.74rem;line-height:1.2}
+#mo-content .cap-preview-restored .cap-kpi-icon,#mo-content .cap-preview-restored .cap-kpi .cap-v2-track{display:none}
+#mo-content .cap-preview-restored .cap-section-head{gap:3px;margin:0;min-width:0}
+#mo-content .cap-preview-restored .cap-section-head :is(h3,h4){font-size:1.22rem;margin:0;line-height:1.2}
+#mo-content .cap-preview-restored .cap-section-head p{font-size:.8rem;margin:3px 0 0}
+#mo-content .cap-machines-v2.cap-preview-restored .cap-table-wrap{overflow-x:auto!important;min-width:0!important;max-width:100%!important;border:none;padding:0;margin:6px 0 0;contain:inline-size;scroll-padding-inline-start:185px}
+#mo-content .cap-machines-v2.cap-preview-restored .cap-table{width:max(100%,var(--cap-matrix-min,560px))!important;min-width:var(--cap-matrix-min,560px)!important;border-collapse:separate;border-spacing:0;table-layout:fixed!important}
+#mo-content .cap-machines-v2.cap-preview-restored .cap-table col.cap-person-col{width:185px}
+#mo-content .cap-machines-v2.cap-preview-restored .cap-table col.cap-machine-col{width:auto}
+#mo-content .cap-machines-v2.cap-preview-restored .cap-table col.cap-coverage-col{width:105px}
+#mo-content .cap-machines-v2.cap-preview-restored .cap-table :is(th,td){padding:4px 6px!important;line-height:1.16;font-size:.75rem;border-bottom:1px solid var(--bd);white-space:normal!important}
+#mo-content .cap-machines-v2.cap-preview-restored .cap-table thead th{padding:10px 6px!important;background:var(--hd,#eef4f1);font-weight:750;color:var(--mut);text-align:center}
+#mo-content .cap-machines-v2.cap-preview-restored .cap-table tr>:first-child{width:185px!important;min-width:185px!important;max-width:185px!important;position:sticky;left:0;text-align:left;box-shadow:none}
+#mo-content .cap-preview-restored .cap-table .cap-person-name{display:inline-block;font-size:.8rem;min-height:24px;padding:0;background:none;color:var(--tx);border:0;font-weight:750;text-align:left;line-height:1.2}
+#mo-content .cap-preview-restored .cap-table th small{font-size:.65rem;line-height:1.05;margin:0;display:block}
+#mo-content .cap-preview-restored .cap-table tr.cap-current>:is(th,td){background:#eaf4ef}
+#mo-content .cap-preview-restored .cap-table .cap-cell{padding:0;min-height:28px;height:auto;display:grid;gap:1px;justify-items:center;border:0;background:transparent;box-shadow:none}
+#mo-content .cap-preview-restored .cap-cell-number{width:74px;max-width:100%;min-width:0!important;min-height:26px;height:auto;display:inline-flex;justify-content:center;align-items:center;padding:4px 6px;border-radius:9px;font-size:.83rem;font-style:normal;font-weight:800;line-height:1.05}
+#mo-content .cap-preview-restored .cap-cell-number.validated,#mo-content .cap-preview-restored .cap-machine-state.validated{background:#d9eee4;color:#0b6247}
+#mo-content .cap-preview-restored .cap-cell-number.pending,#mo-content .cap-preview-restored .cap-machine-state.pending{background:#fff1cd;color:#86630a}
+#mo-content .cap-preview-restored .cap-cell-number.contested,#mo-content .cap-preview-restored .cap-machine-state.contested{background:#f9e8dc;color:#963b22}
+#mo-content .cap-preview-restored .cap-cell-number.none,#mo-content .cap-preview-restored .cap-machine-state.none{background:#e9eeeb;color:#65776f}
+#mo-content .cap-preview-restored .cap-cell-flag{font-size:.58rem;line-height:1;color:var(--mut);padding:0;white-space:normal;max-width:100%}
+#mo-content .cap-preview-restored .cap-matrix-coverage{font-weight:750;color:#0b6b50;text-align:center}
+#mo-content .cap-preview-restored .cap-matrix-coverage .cap-v2-track{display:none}
+#mo-content .cap-preview-restored .cap-matrix-scroll-note{padding:2px 0 6px;font-size:.72rem}
+#mo-content .cap-preview-restored .cap-preview-bottom{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:12px;align-items:stretch}
+#mo-content .cap-preview-restored .cap-profile{display:grid;gap:14px;min-width:0}
+#mo-content .cap-preview-restored .cap-preview-person{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+#mo-content .cap-preview-restored .cap-preview-person h3{font-size:1.25rem;line-height:1.2;margin:0 0 5px}
+#mo-content .cap-preview-restored .cap-preview-person p{font-size:.8rem;margin:0}
+#mo-content .cap-preview-restored .cap-pill{background:#e0efe8;color:#0b6b50;font-size:.75rem;border-radius:999px;font-weight:750;display:inline-flex;align-items:center;justify-content:center;white-space:normal;padding:7px 14px;text-align:center}
+#mo-content .cap-preview-restored .cap-profile-shift,#mo-content .cap-preview-restored .cap-preview-mobile-value{display:none}
+#mo-content .cap-preview-restored .cap-preview-bars{display:grid;gap:12px}
+#mo-content .cap-preview-restored .cap-preview-bar{display:grid;gap:7px}
+#mo-content .cap-preview-restored .cap-preview-bar-label{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--mut);font-size:.85rem;font-weight:700}
+#mo-content .cap-preview-restored .cap-preview-bar-label strong{color:#0b6b50}
+#mo-content .cap-preview-restored .cap-v2-track{height:10px;border-radius:7px;background:#dbe7e1;display:block;width:100%;overflow:hidden}
+#mo-content .cap-preview-restored .cap-v2-track i{background:#0b6b50;height:100%;display:block;border-radius:7px}
+#mo-content .cap-preview-restored .cap-preview-second-track i{background:#52896e}
+#mo-content .cap-preview-restored .cap-preview-next-desktop p{font-size:.79rem;margin:4px 0;color:var(--tx)}
+#mo-content .cap-preview-restored .cap-preview-legend{display:grid;gap:7px;align-content:start}
+#mo-content .cap-preview-restored .cap-preview-legend h3{font-size:1.1rem;margin:0 0 6px}
+#mo-content .cap-preview-restored .cap-preview-legend>div{display:flex;gap:9px;align-items:center;font-size:.8rem;line-height:1.2}
+#mo-content .cap-preview-restored .cap-preview-legend .cap-cell-number{width:65px;flex:none}
+#mo-content .cap-preview-restored .cap-preview-legend p{font-size:.72rem;margin:2px 0 0}
+#mo-content .cap-preview-restored .cap-preview-mobile-list,#mo-content .cap-preview-restored .cap-preview-next-mobile{display:none}
+#mo-content .cap-preview-restored .cap-machine-detail{width:100%;min-width:0}
+#mo-content .cap-preview-restored .cap-foot{font-size:.75rem;margin:0;color:var(--mut)}
+@media(min-width:1200px){#mo-content .cap-preview-restored .cap-table-wrap:has(.cap-table col.cap-machine-col:nth-child(7):nth-last-child(2)) .cap-matrix-scroll-note{display:none}}
+@media(max-width:739px){
+ #mo-content .cap-machines-v2.cap-preview-restored{gap:12px}
+ #mo-content .cap-preview-restored .cap-header h3{font-size:1.5rem}
+ #mo-content .cap-preview-restored .cap-header p{font-size:.82rem}
+ #mo-content .cap-preview-restored .cap-kpis{display:none!important}
+ #mo-content .cap-preview-restored .cap-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0;border:none;background:transparent;box-shadow:none}
+ #mo-content .cap-preview-restored .cap-filters label:nth-child(2){order:1}
+ #mo-content .cap-preview-restored .cap-filters label:nth-child(3){order:2}
+ #mo-content .cap-preview-restored .cap-filters label:nth-child(1){order:3}
+ #mo-content .cap-preview-restored .cap-filters label:nth-child(5){order:4;grid-column:auto}
+ #mo-content .cap-preview-restored .cap-filters label:nth-child(4){display:none}
+ #mo-content .cap-preview-restored .cap-filters :is(select,input[type=month]),#mo-content .cap-preview-restored .cap-mobile-roster select{min-height:44px;font-size:16px}
+ #mo-content .cap-preview-restored .cap-matrix{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;display:block}
+ #mo-content .cap-preview-restored .cap-matrix>.cap-section-head,#mo-content .cap-preview-restored .cap-table-wrap{display:none!important}
+ #mo-content .cap-preview-restored .cap-mobile-roster{display:block!important;gap:0}
+ #mo-content .cap-preview-restored .cap-mobile-roster label{font-size:0;display:block}
+ #mo-content .cap-preview-restored .cap-mobile-roster select{width:100%;display:block;font-size:16px}
+ #mo-content .cap-preview-restored .cap-preview-bottom{display:block}
+ #mo-content .cap-preview-restored .cap-profile{padding:12px 14px;gap:10px;border-radius:14px}
+ #mo-content .cap-preview-restored .cap-profile-label,#mo-content .cap-preview-restored .cap-preview-legend,#mo-content .cap-preview-restored .cap-preview-next-desktop{display:none!important}
+ #mo-content .cap-preview-restored .cap-profile-shift{display:inline-flex;padding:5px 13px}
+ #mo-content .cap-preview-restored .cap-preview-person h3{font-size:1.3rem}
+ #mo-content .cap-preview-restored .cap-preview-primary-bar .cap-preview-bar-label{display:none}
+ #mo-content .cap-preview-restored .cap-preview-mobile-value{display:flex;align-items:baseline;gap:9px;color:var(--mut);flex-wrap:wrap;font-size:.79rem}
+ #mo-content .cap-preview-restored .cap-preview-mobile-value strong{font-size:1.9rem;font-weight:800;color:#0b6b50;letter-spacing:-.04em}
+ #mo-content .cap-preview-restored .cap-preview-bar:not(.cap-preview-primary-bar) .cap-preview-bar-label{justify-content:flex-start;gap:5px;font-size:.78rem}
+ #mo-content .cap-preview-restored .cap-preview-bar:not(.cap-preview-primary-bar) .cap-preview-bar-label strong{order:-1;color:var(--mut)}
+ #mo-content .cap-preview-restored .cap-preview-mobile-list{display:grid;gap:9px;min-width:0}
+ #mo-content .cap-preview-restored .cap-preview-mobile-list h3{font-size:1.12rem}
+ #mo-content .cap-preview-restored .cap-preview-mobile-list .cap-machine-rows{display:grid;grid-template-columns:minmax(0,1fr);padding:5px 13px;gap:0}
+ #mo-content .cap-preview-restored .cap-machine-row{display:flex;gap:6px;min-height:58px;padding:9px 0;border:0;border-bottom:1px solid var(--bd);border-radius:0;background:none;box-shadow:none}
+ #mo-content .cap-preview-restored .cap-machine-row:last-child{border-bottom:0}
+ #mo-content .cap-preview-restored .cap-machine-row-main{flex:1;min-width:0}
+ #mo-content .cap-preview-restored .cap-machine-row-main strong{font-size:.9rem;line-height:1.25}
+ #mo-content .cap-preview-restored .cap-machine-row-main small{font-size:.68rem;line-height:1.3;margin-top:3px}
+ #mo-content .cap-preview-restored .cap-machine-row-end{flex:none;display:flex;gap:4px;align-items:center}
+ #mo-content .cap-preview-restored .cap-machine-state{min-width:105px;max-width:145px;display:inline-flex;justify-content:center;align-items:center;text-align:center;white-space:normal;padding:7px 9px;border-radius:999px;font-weight:750;font-size:.73rem;line-height:1.2}
+ #mo-content .cap-preview-restored .cap-preview-next-mobile{display:grid;gap:6px;background:#e4f1e9;border-radius:14px;padding:14px;border:1px solid #dceae1}
+ #mo-content .cap-preview-restored .cap-preview-next-mobile h4{font-size:1rem;color:#0b6b50;margin:0 0 2px;font-weight:800}
+ #mo-content .cap-preview-restored .cap-preview-next-mobile p{font-size:.82rem;line-height:1.4;color:#16382d;margin:0}
+}
+
+@container (max-width:640px){
+ #mo-content .cap-machines-v2.cap-preview-restored{gap:12px}
+ #mo-content .cap-preview-restored .cap-header h3{font-size:1.5rem}
+ #mo-content .cap-preview-restored .cap-header p{font-size:.82rem}
+ #mo-content .cap-preview-restored .cap-kpis{display:none!important}
+ #mo-content .cap-preview-restored .cap-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0;border:none;background:transparent;box-shadow:none}
+ #mo-content .cap-preview-restored .cap-filters label:nth-child(2){order:1}
+ #mo-content .cap-preview-restored .cap-filters label:nth-child(3){order:2}
+ #mo-content .cap-preview-restored .cap-filters label:nth-child(1){order:3}
+ #mo-content .cap-preview-restored .cap-filters label:nth-child(5){order:4;grid-column:auto}
+ #mo-content .cap-preview-restored .cap-filters label:nth-child(4){display:none}
+ #mo-content .cap-preview-restored .cap-filters :is(select,input[type=month]),#mo-content .cap-preview-restored .cap-mobile-roster select{min-height:44px;font-size:16px}
+ #mo-content .cap-preview-restored .cap-matrix{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;display:block}
+ #mo-content .cap-preview-restored .cap-matrix>.cap-section-head,#mo-content .cap-preview-restored .cap-table-wrap{display:none!important}
+ #mo-content .cap-preview-restored .cap-mobile-roster{display:block!important;gap:0}
+ #mo-content .cap-preview-restored .cap-mobile-roster label{font-size:0;display:block}
+ #mo-content .cap-preview-restored .cap-mobile-roster select{width:100%;display:block;font-size:16px}
+ #mo-content .cap-preview-restored .cap-preview-bottom{display:block}
+ #mo-content .cap-preview-restored .cap-profile{padding:12px 14px;gap:10px;border-radius:14px}
+ #mo-content .cap-preview-restored .cap-profile-label,#mo-content .cap-preview-restored .cap-preview-legend,#mo-content .cap-preview-restored .cap-preview-next-desktop{display:none!important}
+ #mo-content .cap-preview-restored .cap-profile-shift{display:inline-flex;padding:5px 13px}
+ #mo-content .cap-preview-restored .cap-preview-person h3{font-size:1.3rem}
+ #mo-content .cap-preview-restored .cap-preview-primary-bar .cap-preview-bar-label{display:none}
+ #mo-content .cap-preview-restored .cap-preview-mobile-value{display:flex;align-items:baseline;gap:9px;color:var(--mut);flex-wrap:wrap;font-size:.79rem}
+ #mo-content .cap-preview-restored .cap-preview-mobile-value strong{font-size:1.9rem;font-weight:800;color:#0b6b50;letter-spacing:-.04em}
+ #mo-content .cap-preview-restored .cap-preview-bar:not(.cap-preview-primary-bar) .cap-preview-bar-label{justify-content:flex-start;gap:5px;font-size:.78rem}
+ #mo-content .cap-preview-restored .cap-preview-bar:not(.cap-preview-primary-bar) .cap-preview-bar-label strong{order:-1;color:var(--mut)}
+ #mo-content .cap-preview-restored .cap-preview-mobile-list{display:grid;gap:9px;min-width:0}
+ #mo-content .cap-preview-restored .cap-preview-mobile-list h3{font-size:1.12rem}
+ #mo-content .cap-preview-restored .cap-preview-mobile-list .cap-machine-rows{display:grid;grid-template-columns:minmax(0,1fr);padding:5px 13px;gap:0}
+ #mo-content .cap-preview-restored .cap-machine-row{display:flex;gap:6px;min-height:58px;padding:9px 0;border:0;border-bottom:1px solid var(--bd);border-radius:0;background:none;box-shadow:none}
+ #mo-content .cap-preview-restored .cap-machine-row:last-child{border-bottom:0}
+ #mo-content .cap-preview-restored .cap-machine-row-main{flex:1;min-width:0}
+ #mo-content .cap-preview-restored .cap-machine-row-main strong{font-size:.9rem;line-height:1.25}
+ #mo-content .cap-preview-restored .cap-machine-row-main small{font-size:.68rem;line-height:1.3;margin-top:3px}
+ #mo-content .cap-preview-restored .cap-machine-row-end{flex:none;display:flex;gap:4px;align-items:center}
+ #mo-content .cap-preview-restored .cap-machine-state{min-width:105px;max-width:145px;display:inline-flex;justify-content:center;align-items:center;text-align:center;white-space:normal;padding:7px 9px;border-radius:999px;font-weight:750;font-size:.73rem;line-height:1.2}
+ #mo-content .cap-preview-restored .cap-preview-next-mobile{display:grid;gap:6px;background:#e4f1e9;border-radius:14px;padding:14px;border:1px solid #dceae1}
+ #mo-content .cap-preview-restored .cap-preview-next-mobile h4{font-size:1rem;color:#0b6b50;margin:0 0 2px;font-weight:800}
+ #mo-content .cap-preview-restored .cap-preview-next-mobile p{font-size:.82rem;line-height:1.4;color:#16382d;margin:0}
+}
+</style><style>.training-doc-machine{min-width:0;border:1px solid var(--bd,#c5dbcf);border-radius:10px;padding:10px}.training-doc-machine legend{font-weight:700}.training-doc-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px;max-height:220px;overflow:auto}.training-doc-machine .training-choice{min-width:0;overflow-wrap:anywhere}.training-machine-add[hidden],.training-machine-editor details[hidden]{display:none!important}</style></head><body class="home coamo-glass">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <symbol id="panel-icon-more" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/></symbol>
  <symbol id="panel-icon-back" viewBox="0 0 24 24"><path d="M19 12H5m6 6-6-6 6-6"/></symbol>
@@ -3693,16 +3847,22 @@ const ch=(id,type,data,opt)=>{
  if(AREA==='refinaria'&&!labels.vl?.on&&!labels.ac?.on&&!labels.projectionEnds?.on&&!labels.el?.t){
   options.plugins={refineryValues:{enabled:true},...labels};
  }
- const settings=coamoGraphLabels(data,options,{type});
- const formatted=coamoGraphOptions(data,options,settings),space=coamoGraphSpace(canvas,data,formatted,settings,type);
- const chart=new Chart(canvas,{type,data,options:formatted});
- CH.push(chart);coamoGraphAttach(chart,space,settings);
+ const productionReport=M==='rel'&&((type==='bar'&&labels.vl?.stack&&data.datasets.length===3&&data.datasets.every(d=>/^Turno\s+[ABC]$/i.test(d.label||'')))||(type==='line'&&labels.ac?.on&&!labels.projectionEnds?.on&&data.datasets.some(d=>/(Produção|Ordem|Meta) acumulad/i.test(d.label||''))));
+ let chart;
+ if(M==='prod'||M==='turnos'||productionReport){
+  chart=new Chart(canvas,{type,data,options});CH.push(chart);
+  if(options.plugins?.refineryValues?.details)showChartValues(canvas,data,options.plugins.refineryValues);
+ }else{
+  const settings=coamoGraphLabels(data,options,{type});
+  const formatted=coamoGraphOptions(data,options,settings),space=coamoGraphSpace(canvas,data,formatted,settings,type);
+  chart=new Chart(canvas,{type,data,options:formatted});CH.push(chart);coamoGraphAttach(chart,space,settings);
+ }
  if(suppressChartMotion||animation===false||!canAnimatePanel())return;
  if(chartObserver)chartObserver.observe(canvas);else revealChart(canvas);
 };
 const cv=(id,h)=>`<div class="cv"${h?` style="height:${h}px"`:''}><canvas id="${id}"></canvas></div>`;
 const wrap=(s,n=22)=>{const out=[];let l='';String(s).split(' ').forEach(x=>{if(l&&(l+' '+x).length>n){out.push(l);l=x}else l=(l?l+' ':'')+x});if(l)out.push(l);return out.length?out:['']};
-const css=v=>getComputedStyle(document.getElementById('dashboard')?.classList.contains('coamo-general')?document.getElementById('dashboard'):document.documentElement).getPropertyValue(v).trim();
+const css=v=>{const d=document.getElementById('dashboard');return getComputedStyle(d?.classList.contains('coamo-general')&&!d.classList.contains('coamo-legacy-production')?d:document.documentElement).getPropertyValue(v).trim()};
 const TC=()=>({1:css('--pri'),2:css('--turn-b'),3:css('--bl')});
 
 /* ---------- IUA / OPE / OEE: critérios por tempo aprovados ---------- */
@@ -4074,12 +4234,12 @@ function prodCharts(){
  const actual=S.dias.reduce((n,d)=>n+S.pd[d].sum,0), order=hasOrder?S.dias.reduce((n,d)=>n+(DB.ordem[d]||0),0):null;
  return `<div class="prod-charts">
  <section class="card performance-chart"><h2>Produção diária por turno</h2>
- <p class="mut">Valores de todos os turnos e total diário. Toque numa barra para ver o dia.${hasOrder?' O traço indica a ordem do dia.':''}</p>
+ <p class="mut">Maior e menor total dos turnos visíveis. Toque numa barra para ver o dia.${hasOrder?' O traço indica a ordem do dia.':''}</p>
  <div class="cv prod-cv"><canvas id="c1" role="img" aria-label="Barras de produção diária por turno"></canvas></div>
  <div class="prod-chart-control"><label for="prod-chart-day">Data</label><select id="prod-chart-day" aria-controls="prod-chart-detail">${S.dias.map(d=>`<option value="${esc(d)}">${esc(fd(d))}</option>`).join('')}</select>${metricWindowControls('prod-diaria',S.dias)}</div>
  <div id="prod-chart-detail" role="status" aria-atomic="true"></div></section>
  <section class="card performance-chart"><h2>Evolução acumulada</h2>${prodValues(actual,order).replace('<dt>Diferença</dt>','<dt>Desvio final</dt>')}
- <p class="mut">Em caixas. Desvio = realizado menos ordem; o gráfico destaca apenas os valores finais.</p>
+ <p class="mut">Em caixas. Desvio = realizado menos ordem; o gráfico destaca o último dia exibido.</p>
  <div class="cv prod-cv prod-accum-cv"><canvas id="c2" role="img" aria-label="Evolução acumulada da produção em caixas"></canvas></div>${metricDay('acumulado',S.dias)}</section></div>`;
 }
 function aProd(){
@@ -4108,15 +4268,12 @@ function aProd(){
  }};
  const c1=$('#c1');
  if(window.Chart&&c1){
-  const prodData={labels:days.map(fd),datasets:[1,2,3].map(t=>({label:'Turno '+TN[t],data:days.map(d=>S.pd[d][t]),backgroundColor:T[t],maxBarThickness:46}))};
-  const prodOptions={
+  const chart=new Chart(c1,{type:'bar',data:{labels:days.map(fd),datasets:[1,2,3].map(t=>({label:'Turno '+TN[t],data:days.map(d=>S.pd[d][t]),backgroundColor:T[t],maxBarThickness:46}))},plugins:[orderMarkers],options:{
    responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},
    onClick:(event,hits,instance)=>{const index=hits[0]?.index??Math.round(instance.scales.x.getValueForPixel(event.x));if(days[index])selectDay(days[index]);},
    locale:'pt-BR',layout:{padding:{top:18}},scales:{x:{...axes.x,stacked:true},y:{...axes.y,stacked:true,grace:'8%',suggestedMax:orders.reduce((m,n)=>Math.max(m,n??0),0)}},
    plugins:{legend:{position:'bottom',labels:{boxWidth:10}},tooltip:{enabled:false},envaseReadableLabels:{input:'prod-chart-day',mode:'extremes'}}
-  };const settings=coamoGraphLabels(prodData,prodOptions,{type:'bar',orders});
-  const formatted=coamoGraphOptions(prodData,prodOptions,settings),space=coamoGraphSpace(c1,prodData,formatted,settings,'bar');
-  const chart=new Chart(c1,{type:'bar',data:prodData,plugins:[orderMarkers],options:formatted});CH.push(chart);coamoGraphAttach(chart,space,settings);
+  }});CH.push(chart);
  }
  let a=0,b=0;
  const totals=days.map(d=>a+=S.pd[d].sum), planned=orders.map(o=>b+=o??0), indices=new Map(days.map((d,i)=>[d,i]));
@@ -4236,7 +4393,7 @@ const envaseReadableLabels={
 };
 window.Chart?.register(envaseReadableLabels);
 function metricWindow(id,chartId,days,el){
- return ()=>{}; // O seletor modifica apenas os detalhes, sem limitar o gráfico.
+ return ()=>{if(M==='prod'||M==='turnos')window.Chart?.getChart(chartId)?.update('none');}; // O seletor modifica apenas os detalhes, sem limitar o gráfico.
 }
 function metricBinder(id,chartId,days,values){
  const el=$('#metric-'+id), output=$('#metric-value-'+id);
@@ -5723,8 +5880,23 @@ function injectTrainingProposal(html,kind,sector){
  (function(){
   const targetSector=${JSON.stringify(sector)},kind=${JSON.stringify(kind)};
   const exportButton=document.getElementById('pdf');if(!exportButton)return;
-  const btn=document.createElement('button');btn.type='button';btn.className='primary';btn.textContent='Enviar para aprovação do treinamento';
-  btn.style.whiteSpace='normal';exportButton.insertAdjacentElement('afterend',btn);
+  // Keep legacy elements in the DOM because upstream attaches handlers to their IDs.
+  const hideControl=control=>{if(control){control.hidden=true;control.setAttribute('aria-hidden','true');control.style.setProperty('display','none','important');}};
+  hideControl(document.getElementById('preview'));
+  if(kind==='po'){
+   hideControl(document.getElementById('newpo'));
+   hideControl(document.getElementById('backup'));
+   const restore=document.getElementById('restore');
+   hideControl(restore?.closest('label'));
+   hideControl(restore);
+   const newActions=document.getElementById('newpo')?.closest('.actions');
+   if(newActions?.contains(document.getElementById('backup'))&&newActions.contains(restore))hideControl(newActions);
+  }
+  const btn=document.createElement('button');btn.type='button';btn.className='primary';btn.textContent='Salvar e enviar para aprovação';
+  btn.style.whiteSpace='normal';
+  const clearButton=document.getElementById(kind==='po'?'clear-po':'clear-lup');
+  if(clearButton?.parentElement===exportButton.parentElement)clearButton.insertAdjacentElement('afterend',btn);
+  else exportButton.parentElement.appendChild(btn);
   const msg=document.createElement('p');msg.setAttribute('role','status');msg.style.fontSize='.9rem';msg.textContent='O PDF será enviado para aprovação da Gestão. Só entra no catálogo depois de aprovado.';exportButton.parentElement.insertAdjacentElement('afterend',msg);
   let request=null;
   btn.onclick=async()=>{
@@ -6088,12 +6260,11 @@ function drawOperationalCapacity(root,status,active){
  };
  function countCell(rows){
   const n=titleCount(accepted(rows)),p=pendingCount(rows),c=contestedCount(rows);
-  return '<span class="cap-cell-number '+(n?'validated':'none')+'">'+(n||'—')+'</span>'+
-   (p?'<small class="cap-cell-flag pending">'+p+' pend.</small>':'')+
-   (c?'<small class="cap-cell-flag contested">'+c+' cont.</small>':'');
+  const tone=n?'validated':c?'contested':p?'pending':'none',label=n?n+' val.':c?'Cont.':p?'Pend.':'—';
+  return '<span class="cap-cell-number '+tone+'">'+label+'</span>'+((n&&(p||c))||(!n&&p&&c)?'<small class="cap-cell-flag">'+(p?p+' pend. ':'')+(c?c+' cont.':'')+'</small>':'');
  }
  function legend(){
-  return '<div class="cap-matrix-legend"><span><i class="cap-legend-chip validated">2</i> Títulos confirmados</span><span><i class="cap-legend-chip none">—</i> Sem registro validado</span><span><i class="cap-legend-dot pending"></i> Pendentes</span><span><i class="cap-legend-dot contested"></i> Contestados</span></div>';
+  return '<aside class="cap-panel cap-preview-legend"><h3>Legenda de treinamento</h3><div><i class="cap-cell-number validated">2 val.</i><span>2 títulos confirmados</span></div><div><i class="cap-cell-number pending">Pend.</i><span>Aguardando confirmação</span></div><div><i class="cap-cell-number contested">Cont.</i><span>Treinamento contestado</span></div><div><i class="cap-cell-number none">—</i><span>Sem registro</span></div><p class="mut">Confirmação de participação, não domínio autônomo.</p></aside>';
  }
  function track(n,total,label,extra=''){
   if(!total)return '';
@@ -6116,11 +6287,11 @@ function drawOperationalCapacity(root,status,active){
   const person=people.find(x=>x.registration===state.selected),detailMachine=machines.find(x=>x.id===state.detail);
   const matrixAvailable=machines.length&&people.length;
   const kpis=[
-   {key:'machines',title:'Máquinas com validação',value:machineCount,den:machines.length,sub:'Com algum título confirmado',kind:'machines'},
+   {key:'machines',title:'Máquinas com validação',value:machineCount,den:machines.length,sub:'Máquinas com algum título confirmado',kind:'machines'},
    {key:'confirmed',title:'Treinamentos validados',value:distinctTitles,sub:'Títulos distintos por colaborador',kind:'confirmed'},
    {key:'pending',title:'Pendências de confirmação',value:pending,sub:'Solicitações em aberto',kind:'pending'}
   ].map((k,i)=>'<article class="cap-kpi '+(!i?'cap-primary':'')+(i===2&&pending?' cap-kpi-attention':'')+'" data-cap-kpi="'+k.key+'"><div class="cap-kpi-top"><span>'+k.title+'</span><span class="cap-kpi-icon">'+icon(k.kind)+'</span></div><strong>'+k.value+(k.den?'<small class="cap-kpi-den"> / '+k.den+'</small>':'')+'</strong><small>'+k.sub+'</small>'+(k.den?track(k.value,k.den,k.title):'')+'</article>').join('');
-  const table=matrixAvailable?'<div class="cap-table-wrap" tabindex="0" role="region" aria-label="Matriz por máquina"><p class="cap-matrix-scroll-note">Deslize a tabela para consultar todas as máquinas.</p><table class="cap-table" data-responsive-table="true" style="--cap-matrix-min:'+(218+machines.length*150+150)+'px"><colgroup><col class="cap-person-col">'+machines.map(()=>'<col class="cap-machine-col">').join('')+'<col class="cap-coverage-col"></colgroup><thead><tr><th scope="col">Colaborador</th>'+machines.map(m=>'<th scope="col" title="'+esc(m.name)+'">'+esc(m.name)+'</th>').join('')+'<th scope="col" class="cap-coverage-head">Máquinas<br>com validação</th></tr></thead><tbody>'+
+  const table=matrixAvailable?'<div class="cap-table-wrap" tabindex="0" role="region" aria-label="Matriz por máquina"><p class="cap-matrix-scroll-note">Deslize a tabela para consultar todas as máquinas.</p><table class="cap-table" data-responsive-table="true" style="--cap-matrix-min:'+(185+machines.length*95+105)+'px"><colgroup><col class="cap-person-col">'+machines.map(()=>'<col class="cap-machine-col">').join('')+'<col class="cap-coverage-col"></colgroup><thead><tr><th scope="col">Colaborador</th>'+machines.map(m=>'<th scope="col" title="'+esc(m.name)+'">'+esc(m.name)+'</th>').join('')+'<th scope="col" class="cap-coverage-head">Validação</th></tr></thead><tbody>'+
    people.map(p=>'<tr class="'+(state.selected===p.registration?'cap-current':'')+'"><th scope="row"><button class="cap-person-name" type="button" data-machine-person="'+esc(p.registration)+'" aria-pressed="'+String(state.selected===p.registration)+'">'+esc(p.name)+'</button><small>'+esc(p.position||'Colaborador')+' · Turno '+esc(p.shift)+'</small></th>'+
     machines.map(m=>{const rs=matching(p.registration,m.id),n=titleCount(accepted(rs)),pend=pendingCount(rs),con=contestedCount(rs);return '<td><button class="cap-cell cap-machine-cell" type="button" data-machine-person="'+esc(p.registration)+'" data-machine-detail="'+esc(m.id)+'" aria-pressed="'+String(state.selected===p.registration&&state.detail===m.id)+'" aria-label="'+esc(p.name+' · '+m.name+' · '+n+' título(s) validado(s)'+(pend?' · '+pend+' pendente(s)':'')+(con?' · '+con+' contestado(s)':''))+'">'+countCell(rs)+'</button></td>'}).join('')+
     '<td class="cap-matrix-coverage"><strong>'+ratio(covered(p.registration,machines),machines.length)+'</strong>'+track(covered(p.registration,machines),machines.length,'Máquinas com validação de '+p.name)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="cap-empty">'+(!machines.length?'Nenhuma máquina cadastrada neste setor. Registre as máquinas em Treinamentos.':'Nenhum colaborador disponível para este filtro.')+'</p>';
@@ -6129,23 +6300,32 @@ function drawOperationalCapacity(root,status,active){
   const detail=person?(()=>{
    const personal=attendance.filter(r=>r.registration===person.registration),personalRows=personal.filter(r=>linked(r).some(id=>mids.has(id))),personalTitles=titleCount(accepted(personalRows)),personalPending=new Set(personalRows.filter(r=>r.status==='pending').map(r=>r.id)).size,nMachines=covered(person.registration,machines);
    const noMachine=personal.filter(r=>!linked(r).length);
+   const confirmedRequests=new Set(personalRows.filter(r=>r.status==='confirmed').map(r=>r.id)).size,totalRequests=new Set(personalRows.map(r=>r.id)).size;
+   const pendingMachines=machines.filter(m=>pendingCount(matching(person.registration,m.id))).map(m=>m.name);
+   const contestedMachines=machines.filter(m=>contestedCount(matching(person.registration,m.id))).map(m=>m.name);
+   const emptyMachines=machines.filter(m=>!matching(person.registration,m.id).length).map(m=>m.name);
+   const nextSteps=[pendingMachines.length?'Acompanhar confirmações: '+pendingMachines.join(', ')+'.':'',contestedMachines.length?'Revisar contestações: '+contestedMachines.join(', ')+'.':'',emptyMachines.length?'Programar treinamento: '+emptyMachines.join(', ')+'.':''].filter(Boolean);
+   if(!nextSteps.length)nextSteps.push(machines.length?'Não há pendências de treinamento neste filtro.':'Cadastre máquinas para acompanhar treinamentos.');
    const initials=String(person.name||'Colaborador').trim().split(/\s+/).filter(Boolean).map(x=>x[0]).filter((_,i,a)=>i===0||i===a.length-1).join('').toLocaleUpperCase('pt-BR').slice(0,2);
    const machineList=machines.map(m=>{const rs=matching(person.registration,m.id),n=titleCount(accepted(rs)),p=pendingCount(rs),c=contestedCount(rs);
-    return '<button class="cap-machine-row" type="button" data-machine-person="'+esc(person.registration)+'" data-machine-detail="'+esc(m.id)+'" aria-pressed="'+String(state.detail===m.id)+'"><span class="cap-machine-row-main"><strong>'+esc(m.name)+'</strong><small>'+(!n&&!p&&!c?'Sem treinamento validado':(n?n+' título'+(n===1?'':'s')+' confirmado'+(n===1?'':'s'):'Sem validação')+(p?' · '+p+' pendente(s)':'')+(c?' · '+c+' contestado(s)':''))+'</small></span><span class="cap-machine-row-end"><span class="cap-cell-number '+(n?'validated':'none')+'">'+(n||'—')+'</span><span class="cap-chevron" aria-hidden="true">›</span></span></button>';
+    return '<button class="cap-machine-row" type="button" data-machine-person="'+esc(person.registration)+'" data-machine-detail="'+esc(m.id)+'" aria-pressed="'+String(state.detail===m.id)+'"><span class="cap-machine-row-main"><strong>'+esc(m.name)+'</strong><small>'+(!n&&!p&&!c?'Sem treinamento validado':(n?n+' título'+(n===1?'':'s')+' confirmado'+(n===1?'':'s'):'Sem validação')+(p?' · '+p+' pendente(s)':'')+(c?' · '+c+' contestado(s)':''))+'</small></span><span class="cap-machine-row-end"><span class="cap-machine-state '+(n?'validated':c?'contested':p?'pending':'none')+'">'+(n?n+' confirmado'+(n===1?'':'s'):c?'Contestado':p?'Pendente':'Sem registro')+'</span><span class="cap-chevron" aria-hidden="true">›</span></span></button>';
    }).join('');
    const records=detailMachine?matching(person.registration,detailMachine.id):[];
    const selectedDetail=detailMachine?'<section class="cap-machine-detail cap-detail-card" aria-label="Detalhes de '+esc(detailMachine.name)+'"><div class="cap-detail-heading"><div><small>Treinamentos da máquina</small><h4>'+esc(detailMachine.name)+'</h4></div><button class="cap-detail-close" type="button" id="cap-machine-close" aria-label="Fechar detalhes da máquina">×</button></div><h5>Validados <span class="cap-detail-number validated">'+titleCount(accepted(records))+'</span></h5><div class="cap-record-list">'+rowList(accepted(records))+'</div><h5>Pendentes e contestações <span class="cap-detail-number pending">'+records.filter(r=>r.status!=='confirmed').length+'</span></h5><div class="cap-record-list">'+rowList(records.filter(r=>r.status!=='confirmed'))+'</div></section>':
     '<aside class="cap-detail-card cap-detail-placeholder"><span class="cap-placeholder-icon">'+icon('confirmed')+'</span><h4>Detalhes por máquina</h4><p class="mut">Selecione uma máquina na matriz ou no perfil para conferir títulos, datas e confirmações.</p></aside>';
-   return '<section class="cap-panel cap-profile"><div class="cap-profile-top"><div class="cap-profile-id"><div class="cap-avatar" aria-hidden="true">'+esc(initials)+'</div><div><small class="cap-eyebrow">Perfil individual</small><h3>'+esc(person.name)+'</h3><p class="mut">'+esc(person.position||'Colaborador')+' · Turno '+esc(person.shift)+' · '+esc(managerLabel(person))+'</p></div></div><span class="cap-pill">Histórico de treinamento</span></div>'+
-    '<div class="cap-person-metrics"><div class="cap-person-metric cap-person-coverage"><span>Máquinas com validação</span><strong>'+ratio(nMachines,machines.length)+'</strong>'+track(nMachines,machines.length,'Máquinas com validação de '+person.name)+'</div><div class="cap-person-metric"><span>Títulos validados</span><strong>'+personalTitles+'</strong><small>Treinamentos distintos</small></div><div class="cap-person-metric"><span>Confirmações pendentes</span><strong>'+personalPending+'</strong><small>Solicitações em aberto</small></div></div>'+
-    '<div class="cap-profile-body '+(detailMachine?'cap-has-detail':'')+'"><div class="cap-profile-machines"><div class="cap-section-head"><h4>Treinamentos por máquina</h4><small>'+machines.length+' equipamento(s)</small></div><div class="cap-machine-rows">'+(machineList||'<p class="cap-quiet">Nenhuma máquina cadastrada.</p>')+'</div></div>'+selectedDetail+'</div>'+
-    (noMachine.length?'<details class="cap-unlinked"><summary>Sem máquina vinculada · '+noMachine.length+' registro(s)</summary><p class="mut">Registros preservados e fora dos indicadores por máquina. Para associar, edite o curso em Treinamentos.</p>'+rowList(noMachine)+'</details>':'')+'</section>';
-  })():'';
+   return '<div class="cap-preview-bottom"><section class="cap-panel cap-profile"><div class="cap-preview-person"><div><h3>'+esc(person.name)+'</h3><p class="mut">'+esc(person.position||'Colaborador')+' · Turno '+esc(person.shift)+'</p></div><span class="cap-pill cap-profile-label">Perfil individual</span><span class="cap-pill cap-profile-shift">Turno '+esc(person.shift)+'</span></div>'+
+    '<div class="cap-preview-bars"><div class="cap-preview-bar cap-preview-primary-bar"><div class="cap-preview-bar-label"><span>Máquinas com validação</span><strong>'+nMachines+' de '+machines.length+'</strong></div><div class="cap-preview-mobile-value"><strong>'+nMachines+' de '+machines.length+'</strong><span>máquinas com treinamento validado</span></div>'+track(nMachines,machines.length,'Máquinas com validação de '+person.name)+'</div><div class="cap-preview-bar"><div class="cap-preview-bar-label"><span>Treinamentos confirmados</span><strong>'+confirmedRequests+' de '+totalRequests+'</strong></div>'+track(confirmedRequests,totalRequests,'Treinamentos confirmados de '+person.name,'cap-preview-second-track')+'</div></div>'+
+    '<div class="cap-preview-next-desktop">'+nextSteps.map(step=>'<p>'+esc(step)+'</p>').join('')+'</div></section>'+legend()+'</div>'+
+    '<section class="cap-preview-mobile-list"><div class="cap-section-head"><h3>Treinamento por máquina</h3></div><div class="cap-panel cap-machine-rows">'+(machineList||'<p class="cap-quiet">Nenhuma máquina cadastrada.</p>')+'</div></section>'+
+    (detailMachine?selectedDetail:'')+
+    '<section class="cap-preview-next-mobile"><h4>Próximos passos</h4>'+nextSteps.map(step=>'<p>'+esc(step)+'</p>').join('')+'</section>'+
+    (noMachine.length?'<details class="cap-panel cap-unlinked"><summary>Sem máquina vinculada · '+noMachine.length+' registro(s)</summary><p class="mut">Registros preservados e fora dos indicadores por máquina. Para associar, edite o curso em Treinamentos.</p>'+rowList(noMachine)+'</details>':'');
+   })():'';
   const monthLabel=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(state.month+'-01T00:00:00Z'));
-  root.innerHTML='<div class="capacity cap-machines-v2"><header class="cap-heading cap-header"><div><small class="cap-eyebrow">DESENVOLVIMENTO DA EQUIPE</small><h3>Capacitação por máquina</h3><p class="mut">Histórico de treinamentos confirmados até '+esc(monthLabel)+'.</p></div><span class="cap-header-icon" aria-hidden="true">'+icon('machines')+'</span></header>'+
+  root.innerHTML='<div class="capacity cap-machines-v2 cap-preview-restored"><header class="cap-heading cap-header"><div><h3>Capacitação técnica</h3><p class="mut">Histórico de treinamentos confirmados até '+esc(monthLabel)+'.</p></div><span class="cap-header-icon" aria-hidden="true">'+icon('machines')+'</span></header>'+
    '<section class="cap-filters cap-panel"><label>Mês<input type="month" id="cap-machine-month" max="'+esc(current)+'" value="'+esc(state.month)+'"></label><label>Turno<select id="cap-machine-shift">'+field('','Todos os turnos')+[...new Set(data.people.map(x=>x.shift))].sort().map(t=>field(t,'Turno '+t)).join('')+'</select></label><label>Gestor<select id="cap-machine-manager">'+field('','Todos os gestores')+managers.map(v=>field(v,v)).join('')+'</select></label><label>Colaborador<select id="cap-machine-person">'+field('','Todos os colaboradores')+selectable.map(x=>field(x.registration,x.name)).join('')+'</select></label><label>Máquina<select id="cap-machine-machine">'+field('','Todas as máquinas')+data.machines.map(m=>field(m.id,m.name)).join('')+'</select></label></section><div class="cap-kpis">'+kpis+'</div>'+
    (unlinked.length?'<details class="cap-global-unlinked"><summary>'+unlinked.length+' confirmação(ões) sem máquina vinculada <span>›</span></summary><p class="mut">Registros preservados e fora da matriz. Edite o vínculo em Treinamentos.</p></details>':'')+
-   '<section class="cap-panel cap-matrix"><div class="cap-section-head"><div><h3>Matriz de treinamento</h3><p class="mut">'+(sector==='envase'?'Validação restrita às seis máquinas do Envase.':'Títulos distintos validados por colaborador e máquina.')+'</p></div><span class="cap-pill">'+people.length+' colaborador(es)</span></div>'+table+mobile+(matrixAvailable?legend():'')+'</section>'+detail+
+   '<section class="cap-panel cap-matrix"><div class="cap-section-head"><div><h3>Matriz de treinamento</h3><p class="mut">'+(sector==='envase'?'Validação restrita às seis máquinas do Envase.':'Títulos distintos validados por colaborador e máquina.')+'</p></div><span class="cap-pill">'+people.length+' colaborador(es)</span></div>'+table+mobile+'</section>'+detail+
    '<p class="cap-foot">Treinamento validado representa confirmação de participação, não comprova domínio autônomo nem altera a nota do colaborador.</p></div>';
   for(const key of ['shift','manager','person','machine']){setValue('#cap-machine-'+key,state[key]);q('#cap-machine-'+key).onchange=e=>{state[key]=e.target.value;if(key==='shift'){state.manager='';state.person=''}if(key==='manager')state.person='';if(key==='machine')state.detail=state.machine;draw()}}
   q('#cap-machine-month').onchange=e=>{if(e.target.value&&e.target.value<=current){state.month=e.target.value;void refresh()}else e.target.value=state.month};
@@ -6352,7 +6532,7 @@ function aOperationalMonitor(){
    '<label class="training-field" id="mo-template-field">Treinamento <select id="mo-template"><option value="">Selecione do catálogo</option></select></label><label class="training-field" id="mo-training-name">Nome do treinamento<input name="title" maxlength="150" required placeholder="Ex.: Controle de peso"></label>'+
    '<select name="mode" hidden><option value="template">Novo treinamento</option><option value="done">Registrar realizado</option><option value="plan">Programar</option></select>'+
    '<div id="mo-activity-linked" class="training-linked" hidden></div>'+
-   '<fieldset class="training-fieldset" id="mo-machine-fields"><legend>Máquinas do treinamento (opcional)</legend><p class="mut">Selecione os equipamentos em que o treinamento se aplica. Sem seleção, é um treinamento geral.</p><p id="mo-machine-count" class="training-linked" role="status">Carregando máquinas…</p><div id="mo-machine-options" class="training-machine-options"></div><details class="training-machine-add"><summary>＋ Cadastrar máquina</summary><label class="training-field">Nome real da máquina<input maxlength="150" id="mo-machine-name"></label><button class="g" type="button" id="mo-machine-add">Cadastrar</button><p role="status" id="mo-machine-add-status"></p></details></fieldset>'+
+   '<fieldset class="training-fieldset" id="mo-machine-fields"><legend>Máquinas do treinamento (opcional)</legend><p class="mut">Selecione os equipamentos em que o treinamento se aplica. Sem seleção, é um treinamento geral.</p><p id="mo-machine-count" class="training-linked" role="status">Carregando máquinas…</p><div id="mo-machine-options" class="training-machine-options"></div><details class="training-machine-add" '+(sector==='envase'?'hidden':'')+'><summary>＋ Cadastrar máquina</summary><label class="training-field">Nome real da máquina<input maxlength="150" id="mo-machine-name"></label><button class="g" type="button" id="mo-machine-add">Cadastrar</button><p role="status" id="mo-machine-add-status"></p></details></fieldset>'+
    '<div class="training-fields" id="mo-session-fields"><label class="training-field">Turno <select name="shift" required>'+monitorOptions([['A','Turno A'],['B','Turno B'],['C','Turno C']],'Selecione')+'</select></label>'+
    '<label class="training-field"><span id="mo-date-label">Realizado em (Dourados)</span> <input type="datetime-local" name="done" required></label></div>'+
    '<fieldset class="training-fieldset" id="mo-activity-fields"><legend>Atividades do checklist (opcional)</legend><p class="mut">Se o treinamento não tiver relação com o checklist, deixe sem seleção.</p><label class="training-field">Buscar atividade<input id="mo-activity-search" type="search" placeholder="Pesquisar no checklist" style="width:100%"></label><p id="mo-selected-count" class="mut">0 selecionadas</p><div class="training-activities">'+activities+'</div></fieldset>'+
@@ -6369,19 +6549,21 @@ function aOperationalMonitor(){
   const formTitle=$('#mo-form-title'),titleField=form.elements.namedItem('title'),templateSave=$('#mo-template-save'),templateSend=$('#mo-template-send'),selectedActivities=()=>[...form.querySelectorAll('[name="activity"]:checked')].map(x=>x.value).sort();
   let machineContext={machines:[],templates:[],courses:[],plans:[]},machineLoaded=false,machineSelection=[];
   const machineOptionIds=()=>[...form.querySelectorAll('[name="machine"]:checked')].map(x=>x.value).sort();
-  const selectedMachines=()=>machineLoaded?machineOptionIds():[...machineSelection];
+  const envaseTrainingMachineIds=['sopradora','enchedora','rotuladora','encaixotadora','paletizador','robopac'];
+  const allowedTrainingMachine=id=>sector!=='envase'||envaseTrainingMachineIds.includes(id);
+  const selectedMachines=()=>(machineLoaded?machineOptionIds():[...machineSelection]).filter(allowedTrainingMachine);
   const canonicalActivities=c=>JSON.stringify([...(c.activityIds||[])].sort());
   const machineLink=(kind,record)=>{
    if(!record)return [];
    const found=kind==='template'?machineContext.templates.find(x=>x.title===record.title&&canonicalActivities(x)===canonicalActivities(record)):(machineContext[kind==='course'?'courses':'plans']||[]).find(x=>String(x.id)===String(record.id));
-   return found?.machineIds||[];
+   return (found?.machineIds||[]).filter(allowedTrainingMachine);
   };
-  const machineNames=ids=>(ids||[]).map(id=>machineContext.machines.find(m=>m.id===id)?.name||id);
+  const machineNames=ids=>(ids||[]).filter(allowedTrainingMachine).map(id=>machineContext.machines.find(m=>m.id===id)?.name||id);
   const machineText=(kind,record)=>!machineLoaded?'Vínculos de máquinas indisponíveis':machineNames(machineLink(kind,record)).join(', ')||'Sem máquina vinculada';
   const machineShort=(kind,record)=>{if(!machineLoaded)return 'Máquina indisponível';const names=machineNames(machineLink(kind,record));return names.length===1?names[0]:names.length?names.length+' máquinas':'Sem máquina vinculada'};
   const machineChoices=(ids,name)=>machineContext.machines.length?machineContext.machines.map(m=>'<label class="training-choice"><input type="checkbox" name="'+name+'" value="'+esc(m.id)+'" '+(ids.includes(m.id)?'checked':'')+'><span>'+esc(m.name)+'</span></label>').join(''):'<p class="mut">Nenhuma máquina deste setor cadastrada. Adicione o nome real abaixo.</p>';
   function renderMachineChoices(ids=machineSelection){
-   machineSelection=[...ids];const target=$('#mo-machine-options');if(!target)return;
+   machineSelection=[...ids].filter(allowedTrainingMachine);const target=$('#mo-machine-options');if(!target)return;
    target.innerHTML=machineLoaded?machineChoices(machineSelection,'machine'):'<p class="mut">Catálogo de máquinas indisponível. Atualize a lista antes de salvar.</p>';
    for(const c of target.querySelectorAll('[name="machine"]'))c.onchange=()=>{machineSelection=machineOptionIds();updateMachineSelectionLabel()};
    updateMachineSelectionLabel();
@@ -6390,9 +6572,10 @@ function aOperationalMonitor(){
   async function loadMachineContext(){
    const res=await rpc('panel_training_machine_context',{target_sector:sector});if(!live())return false;
    if(res?.error||!Array.isArray(res?.data?.machines)){machineLoaded=false;renderMachineChoices();canSave();return false;}
-   machineContext={machines:res.data.machines,templates:res.data.templates||[],courses:res.data.courses||[],plans:res.data.plans||[]};machineLoaded=true;renderMachineChoices();canSave();return true;
+   machineContext={machines:sector==='envase'?envaseTrainingMachineIds.map(id=>res.data.machines.find(m=>m.id===id)).filter(Boolean):res.data.machines,templates:res.data.templates||[],courses:res.data.courses||[],plans:res.data.plans||[]};machineLoaded=true;renderMachineChoices();canSave();return true;
   }
   async function addTrainingMachine(name,feedback,submit){
+   if(sector==='envase'){feedback.textContent='O Envase utiliza somente as seis máquinas definidas pela Gestão.';return false;}
    const label=String(name.value||'').trim();if(!label){feedback.textContent='Informe o nome da máquina.';return false}
    submit.disabled=true;feedback.textContent='Salvando máquina…';const r=await rpc('panel_training_machine_add',{target_sector:sector,machine_name:label});if(!live()||!feedback.isConnected)return false;submit.disabled=false;
    if(r.error||!r.data?.id){feedback.textContent='Não foi possível salvar a máquina.';return false}
@@ -6405,7 +6588,7 @@ function aOperationalMonitor(){
     const kind=button.dataset.machineEditKind,key=button.dataset.machineEditKey,record=kind==='template'?templateRows[Number(key)]:(kind==='course'?allCourses:planRows).find(x=>String(x.id)===key),panel=button.nextElementSibling;
     if(!record||!panel)return;if(!panel.hidden){panel.hidden=true;return;}
     const selectIds=()=>[...panel.querySelectorAll('[name="machine-edit"]:checked')].map(x=>x.value).sort();
-    function render(ids){panel.innerHTML='<div class="training-machine-options">'+machineChoices(ids,'machine-edit')+'</div><p class="mut">Deixe sem seleção para um treinamento geral. Essa alteração não modifica presença ou confirmações.</p><details><summary>＋ Cadastrar máquina</summary><label class="training-field">Nome real da máquina<input maxlength="150" data-machine-name></label><button class="g" type="button" data-machine-add>Cadastrar</button><p data-machine-add-status role="status"></p></details><button class="b" type="button" data-machine-save>Salvar vínculo</button><p data-machine-save-status role="status"></p>';
+    function render(ids){panel.innerHTML='<div class="training-machine-options">'+machineChoices(ids,'machine-edit')+'</div><p class="mut">Deixe sem seleção para um treinamento geral. Essa alteração não modifica presença ou confirmações.</p><details '+(sector==='envase'?'hidden':'')+'><summary>＋ Cadastrar máquina</summary><label class="training-field">Nome real da máquina<input maxlength="150" data-machine-name></label><button class="g" type="button" data-machine-add>Cadastrar</button><p data-machine-add-status role="status"></p></details><button class="b" type="button" data-machine-save>Salvar vínculo</button><p data-machine-save-status role="status"></p>';
      const add=panel.querySelector('[data-machine-add]');add.onclick=async()=>{const ids=selectIds(),ok=await addTrainingMachine(panel.querySelector('[data-machine-name]'),panel.querySelector('[data-machine-add-status]'),add);if(ok&&panel.isConnected){render(ids);renderMachineChoices();panel.querySelector('[data-machine-save-status]').textContent='Máquina cadastrada. Selecione e salve o vínculo.';}};
      const save=panel.querySelector('[data-machine-save]');save.onclick=async()=>{const feedback=panel.querySelector('[data-machine-save-status]'),ids=selectIds();save.disabled=true;feedback.textContent='Salvando vínculo…';const res=await rpc('panel_training_machine_update',{target_sector:sector,target_kind:kind,target_id:kind==='template'?null:record.id,training_title:kind==='template'?record.title:null,target_activities:kind==='template'?record.activityIds:null,machine_ids:ids});if(!live()||!panel.isConnected)return;save.disabled=false;
       if(res.error||res.data!==true){feedback.textContent='Não foi possível salvar o vínculo. Confira conexão e permissões.';return;}
@@ -6488,13 +6671,14 @@ let catalogDocs=[],catalogDocsAvailable=false;const catalogDocRequests=new Map()
   const catalogWritable=()=>isManagement()&&canWriteSector(sector);
   const sameDocTemplate=(d,t)=>d.title===t.title&&JSON.stringify([...(d.activityIds||[])].sort())===JSON.stringify([...(t.activityIds||[])].sort());
   const docStatusText=d=>({pending:'Aguardando aprovação',approved:'Aprovado',rejected:'Rejeitado'})[d.status]||d.status;
-  const docMeta=d=>esc(d.submittedName||'Operação')+' · '+esc(fmt(d.submittedAt))+' · '+esc(docStatusText(d));
+  const docMeta=d=>esc(d.submittedName||'Operação')+(d.submittedShift?' · Turno '+esc(d.submittedShift):'')+' · '+esc(fmt(d.submittedAt))+' · '+esc(docStatusText(d))+(d.decidedName?' · '+esc(d.status==='approved'?'Aprovado por ':'Rejeitado por ')+esc(d.decidedName):'')+(d.status==='approved'&&d.machineIds?.length?' · '+esc(machineNames(d.machineIds).join(', ')):d.generalTraining?' · Treinamento geral':'');
+  const docMachinePicker=d=>'<fieldset class="training-doc-machine"><legend>Máquina do treinamento</legend><p class="mut">Selecione uma ou mais máquinas, ou indique treinamento geral.</p><div class="training-doc-choices">'+machineChoices([], 'doc-machine')+'</div><label class="training-choice"><input type="checkbox" data-doc-general><span>Treinamento geral (sem máquina)</span></label></fieldset>';
   const docLink=d=>'<button type="button" class="g" data-training-doc-open="'+esc(d.id)+'">Conferir PDF</button>';
   function docAttachments(t,i){if(!catalogDocsAvailable)return '';const rows=catalogDocs.filter(d=>d.status==='approved'&&sameDocTemplate(d,t));return '<div class="training-docs"><strong>Material em PDF</strong>'+rows.map(d=>'<div class="training-doc-row"><span>'+esc(d.fileName)+'<small>'+docMeta(d)+'</small></span>'+docLink(d)+'</div>').join('')+
-   (!rows.length?'<p class="mut">Nenhum PDF anexado.</p>':'')+(catalogWritable()?'<label class="training-field">Anexar novo PDF (até 6 MB)<input type="file" accept=".pdf,application/pdf" data-training-doc-file="'+i+'"></label><p role="status" data-training-doc-feedback></p>':'')+'</div>';}
+   (!rows.length?'<p class="mut">Nenhum PDF anexado.</p>':'')+(!rows.length&&catalogWritable()?'<label class="training-field">Anexar PDF (até 6 MB)<input type="file" accept=".pdf,application/pdf" data-training-doc-file="'+i+'"></label><p role="status" data-training-doc-feedback></p>':'')+'</div>';}
   function docQueue(){if(!catalogDocsAvailable)return isManagement()?'<p class="mut">Não foi possível consultar os PDFs e propostas. Atualize a lista.</p>':'';const pending=catalogDocs.filter(d=>d.status==='pending'),rejected=catalogDocs.filter(d=>d.status==='rejected');
    return '<section class="training-doc-queue"><h4>Documentos aguardando aprovação <span class="mut">'+pending.length+'</span></h4><p class="mut">P.O./LUP enviados pela operação. Só após aprovação entram no catálogo, sem registrar presença.</p>'+
-    pending.map(d=>'<article class="training-doc-card"><strong>'+esc(d.title)+'</strong><small>'+docMeta(d)+'</small><small>'+esc(d.fileName)+'</small><div class="training-actions">'+docLink(d)+(catalogWritable()?'<button class="b" type="button" data-training-doc-decision="approved" data-doc-id="'+esc(d.id)+'">Aprovar inclusão</button><button class="g" type="button" data-training-doc-decision="rejected" data-doc-id="'+esc(d.id)+'">Rejeitar proposta</button>':'')+'</div><p role="status" data-training-doc-feedback></p></article>').join('')+(!pending.length?'<p class="mut">Nenhuma proposta pendente.</p>':'')+
+    pending.map(d=>'<article class="training-doc-card"><strong>'+esc(d.title)+'</strong><small>'+docMeta(d)+'</small><small>'+esc(d.fileName)+'</small><small class="mut">Fila compartilhada · Gestores e supervisor do setor</small>'+((catalogWritable()&&d.canReview!==false)?docMachinePicker(d):'')+'<div class="training-actions">'+docLink(d)+((catalogWritable()&&d.canReview!==false)?'<button class="b" type="button" data-training-doc-decision="approved" data-doc-id="'+esc(d.id)+'">Aprovar inclusão</button><button class="g" type="button" data-training-doc-decision="rejected" data-doc-id="'+esc(d.id)+'">Rejeitar proposta</button>':'')+'</div><p role="status" data-training-doc-feedback></p></article>').join('')+(!pending.length?'<p class="mut">Nenhuma proposta pendente.</p>':'')+
     (rejected.length?'<details class="training-doc-rejected"><summary>Histórico de rejeições · '+rejected.length+'</summary>'+rejected.map(d=>'<p><strong>'+esc(d.title)+'</strong><br>'+docMeta(d)+'<br>'+esc(d.decisionNote||'')+'</p>').join('')+'</details>':'')+'</section>';}
   async function showTrainingPdf(id,button){
    button.disabled=true;const original=button.textContent;button.textContent='Carregando…';
@@ -6507,11 +6691,14 @@ let catalogDocs=[],catalogDocsAvailable=false;const catalogDocRequests=new Map()
   function bindCatalogDocs(target){
    for(const b of target.querySelectorAll('[data-training-doc-open]'))b.onclick=()=>void showTrainingPdf(b.dataset.trainingDocOpen,b);
    for(const b of target.querySelectorAll('[data-training-doc-decision]'))b.onclick=async()=>{
-    if(!catalogWritable())return;const d=catalogDocs.find(x=>x.id===b.dataset.docId);if(!d||d.status!=='pending')return;const decision=b.dataset.trainingDocDecision;
+    if(!catalogWritable())return;const d=catalogDocs.find(x=>x.id===b.dataset.docId);if(!d||d.status!=='pending'||d.canReview===false)return;const decision=b.dataset.trainingDocDecision;
+    const box=b.closest('.training-doc-card'),status=box.querySelector('[data-training-doc-feedback]');
+    const machineIds=Array.from(box.querySelectorAll('[name="doc-machine"]:checked'),x=>x.value).filter(allowedTrainingMachine),general=Boolean(box.querySelector('[data-doc-general]')?.checked);
+    if(decision==='approved'&&(!machineLoaded||(!machineIds.length&&!general)||(machineIds.length&&general))){status.textContent='Escolha uma ou mais máquinas, ou treinamento geral.';return;}
     let reason=null;if(decision==='rejected'){reason=window.prompt('Justifique a rejeição (o PDF será descartado):');if(!reason?.trim())return;}else if(!window.confirm('Aprovar a inclusão de “'+d.title+'” no catálogo? Isso não registra treinamento realizado.'))return;
-    const box=b.closest('.training-doc-card'),status=box.querySelector('[data-training-doc-feedback]');box.querySelectorAll('button').forEach(x=>x.disabled=true);status.textContent='Registrando decisão…';
-    const res=await rpc('panel_training_document_review',{target:d.id,decision,reason:reason?.trim().slice(0,1000)||null});if(!live())return;
-    if(res.error||res.data?.status!==decision){status.textContent='Não foi possível registrar. Atualize e tente novamente.';box.querySelectorAll('button').forEach(x=>x.disabled=false);return;}await loadCatalog();
+    box.querySelectorAll('button').forEach(x=>x.disabled=true);status.textContent='Registrando decisão…';
+    const res=await rpc('panel_training_document_review_v2',{target:d.id,decision,reason:reason?.trim().slice(0,1000)||null,target_machines:decision==='approved'?machineIds:[],general_training:decision==='approved'&&general});if(!live())return;
+    if(res.error||res.data?.status!==decision){status.textContent='Não foi possível registrar. A solicitação pode já ter sido decidida. Atualize e tente novamente.';box.querySelectorAll('button').forEach(x=>x.disabled=false);return;}await loadMachineContext();await loadCatalog();
    };
    for(const input of target.querySelectorAll('[data-training-doc-file]'))input.onchange=async()=>{
     if(!catalogWritable())return;const file=input.files?.[0],t=templateRows[Number(input.dataset.trainingDocFile)],status=input.closest('.training-docs').querySelector('[data-training-doc-feedback]');if(!file||!t)return;
@@ -6992,6 +7179,7 @@ function managementWriteControl(button){if(!button||button.closest('#account-con
  function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFields.clear();if((['cfg','custos-gestao'].includes(M)&&!isManagement())||(M==='gestao'&&!canOpenLeadership())||(['monitor-operacional','avaliacao-desempenho'].includes(M)&&!canOpenLeadership()))M='visao';
  $('#dashboard').classList.toggle('management-view',['gestao','custos-gestao'].includes(M));
  $('#dashboard').classList.toggle('coamo-general',['visao','prod','turnos','ins','fal','ord','proj','qual','custos','custos-gestao','imp','rel'].includes(M));
+ $('#dashboard').classList.toggle('coamo-legacy-production',['prod','turnos'].includes(M));
  $('#shift-picker').hidden=!isShiftView();
  $('#shift-selection').value=selectedShift;
  $('#dashboard').classList.toggle('shift-mobile',AREA==='envase'&&isShiftView());
