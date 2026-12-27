@@ -1694,6 +1694,18 @@ body:has(#checklist-page[open]){overflow:hidden}
 }
 
 
+/* Matriz de capacitação: colunas legíveis e rolagem restrita à tabela. */
+#mo-content .cap-machines-v2 .cap-table-wrap{width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:auto!important;overflow-y:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scroll-padding-inline-start:218px;contain:inline-size}
+#mo-content .cap-machines-v2 .cap-table{display:table!important;table-layout:fixed!important;width:max(100%,var(--cap-matrix-min,560px))!important;min-width:var(--cap-matrix-min,560px)!important;max-width:none!important;border-collapse:separate}
+#mo-content .cap-machines-v2 .cap-table col.cap-person-col{width:218px}
+#mo-content .cap-machines-v2 .cap-table col.cap-machine-col{width:150px}
+#mo-content .cap-machines-v2 .cap-table col.cap-coverage-col{width:150px}
+#mo-content .cap-machines-v2 .cap-table :is(th,td){min-width:0!important;max-width:none!important;overflow-wrap:normal!important;word-break:normal!important;hyphens:none;white-space:normal!important;text-overflow:clip!important;letter-spacing:normal;line-height:1.35;padding:10px 8px}
+#mo-content .cap-machines-v2 .cap-table thead th:not(:first-child){text-align:center;vertical-align:middle;font-size:.76rem}
+#mo-content .cap-machines-v2 .cap-table tr>:first-child{width:218px!important;min-width:218px!important;max-width:218px!important;position:sticky;left:0;z-index:3;background:var(--sf,#fff);box-shadow:2px 0 3px #163d3420;text-align:left;overflow-wrap:break-word!important}
+#mo-content .cap-machines-v2 .cap-table thead tr>:first-child{z-index:4;background:var(--hd)}
+#mo-content .cap-machines-v2 .cap-matrix-scroll-note{position:sticky;left:0;width:max-content;max-width:100%;margin:0;padding:6px 10px;font-size:.75rem;color:var(--mut);background:var(--sf,#fff)}
+
 /* Reestilização isolada de Configuração — não altera permissões, dados ou ações. */
 #settings-view{container-type:inline-size;min-width:0;max-width:100%;gap:16px}
 #settings-view .cfg-header{padding:3px 0 6px}
@@ -6044,7 +6056,7 @@ function drawOperationalCapacity(root,status,active){
    {key:'confirmed',title:'Treinamentos validados',value:distinctTitles,sub:'Títulos distintos por colaborador',kind:'confirmed'},
    {key:'pending',title:'Pendências de confirmação',value:pending,sub:'Solicitações em aberto',kind:'pending'}
   ].map((k,i)=>'<article class="cap-kpi '+(!i?'cap-primary':'')+(i===2&&pending?' cap-kpi-attention':'')+'" data-cap-kpi="'+k.key+'"><div class="cap-kpi-top"><span>'+k.title+'</span><span class="cap-kpi-icon">'+icon(k.kind)+'</span></div><strong>'+k.value+(k.den?'<small class="cap-kpi-den"> / '+k.den+'</small>':'')+'</strong><small>'+k.sub+'</small>'+(k.den?track(k.value,k.den,k.title):'')+'</article>').join('');
-  const table=matrixAvailable?'<div class="cap-table-wrap" tabindex="0" role="region" aria-label="Matriz por máquina"><table class="cap-table" data-responsive-table="true"><thead><tr><th scope="col">Colaborador</th>'+machines.map(m=>'<th scope="col">'+esc(m.name)+'</th>').join('')+'<th scope="col" class="cap-coverage-head">Máquinas<br>com validação</th></tr></thead><tbody>'+
+  const table=matrixAvailable?'<div class="cap-table-wrap" tabindex="0" role="region" aria-label="Matriz por máquina"><p class="cap-matrix-scroll-note">Deslize a tabela para consultar todas as máquinas.</p><table class="cap-table" data-responsive-table="true" style="--cap-matrix-min:'+(218+machines.length*150+150)+'px"><colgroup><col class="cap-person-col">'+machines.map(()=>'<col class="cap-machine-col">').join('')+'<col class="cap-coverage-col"></colgroup><thead><tr><th scope="col">Colaborador</th>'+machines.map(m=>'<th scope="col" title="'+esc(m.name)+'">'+esc(m.name)+'</th>').join('')+'<th scope="col" class="cap-coverage-head">Máquinas<br>com validação</th></tr></thead><tbody>'+
    people.map(p=>'<tr class="'+(state.selected===p.registration?'cap-current':'')+'"><th scope="row"><button class="cap-person-name" type="button" data-machine-person="'+esc(p.registration)+'" aria-pressed="'+String(state.selected===p.registration)+'">'+esc(p.name)+'</button><small>'+esc(p.position||'Colaborador')+' · Turno '+esc(p.shift)+'</small></th>'+
     machines.map(m=>{const rs=matching(p.registration,m.id),n=titleCount(accepted(rs)),pend=pendingCount(rs),con=contestedCount(rs);return '<td><button class="cap-cell cap-machine-cell" type="button" data-machine-person="'+esc(p.registration)+'" data-machine-detail="'+esc(m.id)+'" aria-pressed="'+String(state.selected===p.registration&&state.detail===m.id)+'" aria-label="'+esc(p.name+' · '+m.name+' · '+n+' título(s) validado(s)'+(pend?' · '+pend+' pendente(s)':'')+(con?' · '+con+' contestado(s)':''))+'">'+countCell(rs)+'</button></td>'}).join('')+
     '<td class="cap-matrix-coverage"><strong>'+ratio(covered(p.registration,machines),machines.length)+'</strong>'+track(covered(p.registration,machines),machines.length,'Máquinas com validação de '+p.name)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="cap-empty">'+(!machines.length?'Nenhuma máquina cadastrada neste setor. Registre as máquinas em Treinamentos.':'Nenhum colaborador disponível para este filtro.')+'</p>';
@@ -6069,7 +6081,7 @@ function drawOperationalCapacity(root,status,active){
   root.innerHTML='<div class="capacity cap-machines-v2"><header class="cap-heading cap-header"><div><small class="cap-eyebrow">DESENVOLVIMENTO DA EQUIPE</small><h3>Capacitação por máquina</h3><p class="mut">Histórico de treinamentos confirmados até '+esc(monthLabel)+'.</p></div><span class="cap-header-icon" aria-hidden="true">'+icon('machines')+'</span></header>'+
    '<section class="cap-filters cap-panel"><label>Mês<input type="month" id="cap-machine-month" max="'+esc(current)+'" value="'+esc(state.month)+'"></label><label>Turno<select id="cap-machine-shift">'+field('','Todos os turnos')+[...new Set(data.people.map(x=>x.shift))].sort().map(t=>field(t,'Turno '+t)).join('')+'</select></label><label>Gestor<select id="cap-machine-manager">'+field('','Todos os gestores')+managers.map(v=>field(v,v)).join('')+'</select></label><label>Colaborador<select id="cap-machine-person">'+field('','Todos os colaboradores')+selectable.map(x=>field(x.registration,x.name)).join('')+'</select></label><label>Máquina<select id="cap-machine-machine">'+field('','Todas as máquinas')+data.machines.map(m=>field(m.id,m.name)).join('')+'</select></label></section><div class="cap-kpis">'+kpis+'</div>'+
    (unlinked.length?'<details class="cap-global-unlinked"><summary>'+unlinked.length+' confirmação(ões) sem máquina vinculada <span>›</span></summary><p class="mut">Registros preservados e fora da matriz. Edite o vínculo em Treinamentos.</p></details>':'')+
-   '<section class="cap-panel cap-matrix"><div class="cap-section-head"><div><h3>Matriz de treinamento</h3><p class="mut">Títulos distintos validados por colaborador e máquina.</p></div><span class="cap-pill">'+people.length+' colaborador(es)</span></div>'+table+mobile+(matrixAvailable?legend():'')+'</section>'+detail+
+   '<section class="cap-panel cap-matrix"><div class="cap-section-head"><div><h3>Matriz de treinamento</h3><p class="mut">'+(sector==='envase'?'Validação restrita às seis máquinas do Envase.':'Títulos distintos validados por colaborador e máquina.')+'</p></div><span class="cap-pill">'+people.length+' colaborador(es)</span></div>'+table+mobile+(matrixAvailable?legend():'')+'</section>'+detail+
    '<p class="cap-foot">Treinamento validado representa confirmação de participação, não comprova domínio autônomo nem altera a nota do colaborador.</p></div>';
   for(const key of ['shift','manager','person','machine']){setValue('#cap-machine-'+key,state[key]);q('#cap-machine-'+key).onchange=e=>{state[key]=e.target.value;if(key==='shift'){state.manager='';state.person=''}if(key==='manager')state.person='';if(key==='machine')state.detail=state.machine;draw()}}
   q('#cap-machine-month').onchange=e=>{if(e.target.value&&e.target.value<=current){state.month=e.target.value;void refresh()}else e.target.value=state.month};
@@ -6083,7 +6095,11 @@ function drawOperationalCapacity(root,status,active){
   if(!active())return;const token=++ticket;status.textContent='Carregando treinamentos validados…';root.replaceChildren();let res;try{res=await supabaseClient.rpc('panel_training_machine_matrix',{target_sector:sector,target_month:state.month+'-01'})}catch{res={error:true}}
   if(!active()||token!==ticket)return;
   if(res?.error||!res?.data||!Array.isArray(res.data.people)||!Array.isArray(res.data.machines)||!Array.isArray(res.data.records)){status.textContent='Não foi possível carregar a capacitação. Confira a conexão e as permissões.';root.innerHTML='<button type="button" class="g" id="cap-retry">Tentar novamente</button>';q('#cap-retry').onclick=()=>void refresh();return}
-  data=res.data;buildIndex();status.textContent='';draw();
+  // O Envase valida unicamente as seis máquinas definidas pela Gestão.
+  // Não remover equipamentos do catálogo, vínculos ou histórico; a Refinaria mantém sua matriz própria.
+  const envaseValidationIds=['sopradora','enchedora','rotuladora','encaixotadora','paletizador','robopac'];
+  const validationMachines=sector==='envase'?envaseValidationIds.map(id=>res.data.machines.find(m=>m.id===id)).filter(Boolean):res.data.machines;
+  data={...res.data,machines:validationMachines};buildIndex();status.textContent='';draw();
  }
  void refresh();
 }
