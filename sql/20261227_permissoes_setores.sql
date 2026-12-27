@@ -172,23 +172,42 @@ END $$;
 -- Access wrappers (requires foundation and barriers in same transaction).
 -- Legacy account RPCs are kept for internal use only; API callers use scoped routes.
 CREATE FUNCTION public.panel_manage_scoped_sector_list(target_sector text)
-RETURNS TABLE(user_id uuid,email text,name text,role text,sector text,approved boolean,confirmed boolean,scope text)
+RETURNS TABLE(user_id uuid,email text,name text,role text,sector text,approved boolean,confirmed boolean,scope text,profile_exists boolean,verified_staff_sector text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE me jsonb:=public.panel_management_actor_scope(auth.uid());
 BEGIN
  IF me->>'role' IS DISTINCT FROM 'management' OR target_sector NOT IN ('envase','refinaria') THEN RAISE EXCEPTION 'Gestão necessária' USING ERRCODE='42501';END IF;
- RETURN QUERY SELECT a.user_id,a.email,a.name,a.role,CASE WHEN a.role='management' THEN x.sector ELSE a.sector END,a.approved,a.confirmed,x.scope
- FROM public.panel_manage_sector_list(target_sector) a LEFT JOIN public.panel_management_authority x ON x.user_id=a.user_id
- WHERE a.role<>'management' OR x.scope='coordinator' OR x.sector=target_sector OR (x.user_id IS NULL AND me->>'scope'='coordinator');
+ RETURN QUERY SELECT a.user_id,a.email,a.name,CASE WHEN p.user_id IS NULL THEN 'operator' ELSE a.role END,
+ CASE WHEN p.user_id IS NULL THEN coalesce(staff.sector,a.sector) WHEN a.role='management' THEN x.sector ELSE a.sector END,
+ a.approved,a.confirmed,x.scope,p.user_id IS NOT NULL,staff.sector
+ FROM public.panel_manage_list() a
+ LEFT JOIN public.panel_profiles p ON p.user_id=a.user_id
+ LEFT JOIN public.panel_management_authority x ON x.user_id=a.user_id
+ LEFT JOIN LATERAL (SELECT CASE WHEN count(*)=1 THEN min(s.sector) END AS sector FROM public.panel_staff s WHERE s.user_id=a.user_id) staff ON true
+ WHERE (p.user_id IS NULL AND (staff.sector=target_sector OR (staff.sector IS NULL AND (a.sector=target_sector OR me->>'scope'='coordinator'))))
+ OR (p.user_id IS NOT NULL AND ((a.role<>'management' AND p.sector=target_sector) OR x.scope='coordinator' OR x.sector=target_sector OR (a.role='management' AND x.user_id IS NULL AND me->>'scope'='coordinator')));
 END $$;
 CREATE FUNCTION public.panel_manage_scoped_access(target_user uuid,operation text,operator_sector text DEFAULT NULL,management_scope text DEFAULT NULL)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE me jsonb:=public.panel_management_actor_scope(auth.uid());target public.panel_profiles%rowtype;prior_sector text;chosen_sector text;actor uuid:=auth.uid();
+DECLARE me jsonb:=public.panel_management_actor_scope(auth.uid());target public.panel_profiles%rowtype;prior_sector text;chosen_sector text;verified_sector text;target_email text;target_confirmed timestamptz;actor uuid:=auth.uid();
 BEGIN
  IF me->>'role' IS DISTINCT FROM 'management' OR me->>'scope' NOT IN ('sector','coordinator') OR target_user IS NULL OR target_user=actor THEN RAISE EXCEPTION 'Gestão autorizada necessária' USING ERRCODE='42501';END IF;
  IF operation NOT IN ('operator','management','revoke','delete') OR operation IS NULL THEN RAISE EXCEPTION 'Operação inválida' USING ERRCODE='22023';END IF;
  SELECT * INTO target FROM public.panel_profiles WHERE user_id=target_user FOR UPDATE;
- IF target.user_id IS NULL AND (me->>'scope'<>'coordinator' OR NOT EXISTS(SELECT 1 FROM auth.users WHERE id=target_user)) THEN RAISE EXCEPTION 'Conta não encontrada ou setor ainda não confirmado' USING ERRCODE='42501';END IF;
+ IF target.user_id IS NULL THEN
+  -- A signup request is not proof of sector/role. Permit a first approval only as operator.
+  IF operation<>'operator' THEN RAISE EXCEPTION 'Primeiro libere a conta como operador e, depois, configure a Gestão explicitamente' USING ERRCODE='42501';END IF;
+  SELECT u.email,u.email_confirmed_at INTO target_email,target_confirmed FROM auth.users u WHERE id=target_user FOR UPDATE;
+  IF target_confirmed IS NULL OR target_email IS NULL OR lower(target_email)!~'^[^@[:space:]]+@coamo[.]com[.]br$' THEN RAISE EXCEPTION 'Conta corporativa confirmada necessária' USING ERRCODE='42501';END IF;
+  IF NOT public.panel_management_actor_can_write(actor,operator_sector) THEN RAISE EXCEPTION 'Setor fora da sua permissão' USING ERRCODE='42501';END IF;
+  IF me->>'scope'='sector' THEN
+   PERFORM 1 FROM public.panel_staff WHERE user_id=target_user FOR UPDATE;
+   SELECT CASE WHEN count(*)=1 THEN min(s.sector) END INTO verified_sector FROM public.panel_staff s WHERE s.user_id=target_user;
+   IF verified_sector IS DISTINCT FROM operator_sector THEN RAISE EXCEPTION 'Vincule primeiro a conta ao cadastro confirmado da sua equipe' USING ERRCODE='42501';END IF;
+  END IF;
+  PERFORM public.panel_manage_access(target_user,'operator',operator_sector);
+  RETURN true;
+ END IF;
  prior_sector:=public.panel_scope_resolve_profile(target_user);
  IF me->>'scope'='sector' THEN
   IF target.role='management' OR NOT public.panel_management_actor_can_write(actor,prior_sector) THEN RAISE EXCEPTION 'Conta fora da sua permissão de gestão' USING ERRCODE='42501';END IF;
