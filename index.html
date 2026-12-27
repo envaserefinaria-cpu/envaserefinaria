@@ -1482,6 +1482,49 @@ body:has(#checklist-page[open]){overflow:hidden}
 
 .operation-priority-badge{display:inline-flex;align-items:center;border-radius:999px;padding:4px 10px;margin:0 0 8px;font-size:.8rem;font-weight:700;color:#176745;background:#dff1e6;white-space:normal;overflow-wrap:anywhere;max-width:100%}.operation-priority-badge[data-priority=media]{color:#805919;background:#fff0cb}.operation-priority-badge[data-priority=alta]{color:#9b3030;background:#f9dedb}.operation-priority-badge[data-priority=legacy]{color:#52615b;background:#e9eeeb}#operation-login-dialog .profile-actions{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}#operation-login-signout{min-height:44px}#operation-login-priority{min-width:0}#operation-login-expiry{display:block;margin-top:10px}#operation-login-read{width:100%}
 
+/* Colaboradores e acessos — width-aware list, no inherited legacy two-column layout. */
+#settings-view #account-control{container:settings-access / inline-size;min-width:0;width:100%}
+#settings-view #account-control .cfg-account-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;min-width:0;width:100%}
+#settings-view #account-control .cfg-account-list-card{container:settings-access-list / inline-size;min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+#settings-view #account-control .cfg-account-detail{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+#settings-view #account-control #account-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;width:100%;margin:10px 0}
+#settings-view #account-control .cfg-account-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end;min-width:0}
+#settings-view #account-control .cfg-account-filters label{min-width:0;max-width:100%;white-space:normal;word-break:normal;overflow-wrap:break-word}
+#settings-view #account-control .cfg-account-filters label:first-child{grid-column:1/-1}
+#settings-view #account-control .cfg-account-filters :is(input,select){width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:42px}
+#settings-view #account-control .cfg-account-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px 10px;min-width:0;width:100%;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);text-align:left;overflow:visible}
+#settings-view #account-control .cfg-account-row.selected{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 9%,var(--sf))}
+#settings-view #account-control .cfg-account-row .cfg-person{grid-column:1/-1;grid-row:1;display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:10px;min-width:0;max-width:100%}
+#settings-view #account-control .cfg-avatar{width:38px;height:38px;min-width:38px;flex-shrink:0;align-self:start}
+#settings-view #account-control .cfg-person>div{min-width:0;max-width:100%;display:grid;gap:3px}
+#settings-view #account-control .cfg-person strong{font-size:14px;line-height:1.35;display:block;white-space:normal;word-break:normal;overflow-wrap:break-word;hyphens:none}
+#settings-view #account-control .cfg-person small{display:block;min-width:0;white-space:normal;word-break:normal;overflow-wrap:anywhere;line-height:1.35}
+#settings-view #account-control .cfg-account-row .cfg-account-role{grid-column:1;grid-row:2;min-width:0;white-space:normal;word-break:normal;overflow-wrap:break-word}
+#settings-view #account-control .cfg-account-row .cfg-state{grid-column:2;grid-row:2;justify-self:start;max-width:100%;min-width:0;width:auto;white-space:normal;word-break:normal;overflow-wrap:break-word}
+#settings-view #account-control .cfg-account-row button[data-cfg-row]{grid-column:1/-1;grid-row:3;justify-self:stretch;width:100%;min-width:0;min-height:40px;white-space:normal;word-break:normal;overflow-wrap:break-word;text-align:center}
+@container settings-access (min-width:850px){
+ #settings-view #account-control .cfg-account-layout:has(.cfg-account-detail:not([hidden])){grid-template-columns:minmax(0,1.75fr) minmax(285px,1fr)}
+}
+@container settings-access-list (min-width:420px){
+ #settings-view #account-control .cfg-account-row{grid-template-columns:minmax(110px,1fr) minmax(85px,1fr) minmax(92px,auto)}
+ #settings-view #account-control .cfg-account-row .cfg-person{grid-column:1/-1}
+ #settings-view #account-control .cfg-account-row button[data-cfg-row]{grid-column:3;grid-row:2;width:auto;justify-self:end}
+}
+@container settings-access-list (min-width:690px){
+ #settings-view #account-control .cfg-account-row{grid-template-columns:minmax(245px,2.4fr) minmax(110px,1fr) minmax(100px,1fr) minmax(92px,auto)}
+ #settings-view #account-control .cfg-account-row .cfg-person{grid-column:1;grid-row:1}
+ #settings-view #account-control .cfg-account-row .cfg-account-role{grid-column:2;grid-row:1}
+ #settings-view #account-control .cfg-account-row .cfg-state{grid-column:3;grid-row:1}
+ #settings-view #account-control .cfg-account-row button[data-cfg-row]{grid-column:4;grid-row:1}
+ #settings-view #account-control .cfg-account-filters{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}
+ #settings-view #account-control .cfg-account-filters label:first-child{grid-column:auto}
+}
+@container settings-access-list (max-width:330px){
+ #settings-view #account-control .cfg-account-filters{grid-template-columns:minmax(0,1fr)}
+ #settings-view #account-control .cfg-account-row{padding:10px}
+}
+
+
 /* Restoration of approved visual hierarchy, exclusively in the machine capacity view. */
 #mo-content .capacity.cap-machines-v2{
  display:grid;grid-template-columns:minmax(0,1fr);gap:14px;width:100%;max-width:none;min-width:0;
