@@ -1482,7 +1482,31 @@ body:has(#checklist-page[open]){overflow:hidden}
 
 .operation-priority-badge{display:inline-flex;align-items:center;border-radius:999px;padding:4px 10px;margin:0 0 8px;font-size:.8rem;font-weight:700;color:#176745;background:#dff1e6;white-space:normal;overflow-wrap:anywhere;max-width:100%}.operation-priority-badge[data-priority=media]{color:#805919;background:#fff0cb}.operation-priority-badge[data-priority=alta]{color:#9b3030;background:#f9dedb}.operation-priority-badge[data-priority=legacy]{color:#52615b;background:#e9eeeb}#operation-login-dialog .profile-actions{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}#operation-login-signout{min-height:44px}#operation-login-priority{min-width:0}#operation-login-expiry{display:block;margin-top:10px}#operation-login-read{width:100%}
 </style><link rel="stylesheet" href="./painel-glass.css?v=a5fe9a49eaee">
-<style>.mo-final-card summary{display:grid;gap:5px;cursor:pointer;overflow-wrap:anywhere}.mo-final-card .mo-final-counts{font-size:.82rem;color:var(--mut);font-weight:650}.mo-final-card .card{min-width:0}.mo-final-card details{padding:8px 0}.mo-final-card h4{margin:8px 0}.mo-final-card ul{padding-inline-start:20px}</style><style>#mo-training-home .training-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}#mo-training-home .training-kpis article{display:grid;gap:5px;padding:14px;border-radius:13px;border:1px solid var(--bd);background:var(--sf);min-width:0}#mo-training-home .training-kpis article:first-child{color:white;background:#104a39;border-color:#104a39}#mo-training-home .training-kpis small{font-weight:650;font-size:.79rem}#mo-training-home .training-kpis strong{font-size:clamp(1.25rem,4vw,1.75rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}@media(max-width:650px){#mo-training-home .training-kpis{gap:6px}#mo-training-home .training-kpis article{padding:9px}#mo-training-home .training-kpis small{font-size:.72rem}}</style></head><body class="home coamo-glass">
+<style>.mo-final-card summary{display:grid;gap:5px;cursor:pointer;overflow-wrap:anywhere}.mo-final-card .mo-final-counts{font-size:.82rem;color:var(--mut);font-weight:650}.mo-final-card .card{min-width:0}.mo-final-card details{padding:8px 0}.mo-final-card h4{margin:8px 0}.mo-final-card ul{padding-inline-start:20px}</style><style>#mo-training-home .training-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}#mo-training-home .training-kpis article{display:grid;gap:5px;padding:14px;border-radius:13px;border:1px solid var(--bd);background:var(--sf);min-width:0}#mo-training-home .training-kpis article:first-child{color:white;background:#104a39;border-color:#104a39}#mo-training-home .training-kpis small{font-weight:650;font-size:.79rem}#mo-training-home .training-kpis strong{font-size:clamp(1.25rem,4vw,1.75rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}@media(max-width:650px){#mo-training-home .training-kpis{gap:6px}#mo-training-home .training-kpis article{padding:9px}#mo-training-home .training-kpis small{font-size:.72rem}}</style>
+<style id="training-compact-list-css">
+#mo-training-home #mo-courses,#mo-training-home #mo-plans,#mo-training-home #mo-template-list,#mo-training-home #mo-history{display:grid;gap:8px;min-width:0}
+#mo-training-home .training-date-group{border:1px solid var(--bd);background:var(--sf);border-radius:12px;min-width:0}
+#mo-content:has(#mo-training) #mo-training-home :is(.training-date-group,.compact-course)>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;cursor:pointer;min-height:58px;padding:11px 13px;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+#mo-training-home :is(.training-date-group,.compact-course)>summary::-webkit-details-marker{display:none}
+#mo-training-home .training-compact-name{flex:1;min-width:0;display:grid;gap:3px;font-size:.91rem}
+#mo-training-home .training-compact-name small{font-size:.76rem;font-weight:500;color:var(--mut);line-height:1.3}
+#mo-training-home .training-compact-badges{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;align-items:center;max-width:53%;min-width:0}
+#mo-training-home .training-group-badge{font-size:.72rem;font-weight:700;border-radius:999px;padding:5px 8px;line-height:1.2;color:var(--mut);background:color-mix(in srgb,var(--mut) 10%,var(--sf));overflow-wrap:anywhere}
+#mo-training-home .training-group-badge.complete{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--sf))}
+#mo-training-home .training-group-badge.pending{color:#82571a;background:#f9e7bd}
+#mo-training-home .training-group-badge.contested{color:#9f2e2e;background:#f9d9d9}
+#mo-training-home .training-group-chevron{width:7px;height:7px;flex:none;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(-45deg)}
+#mo-training-home :is(.training-date-group,.compact-course)[open]>summary .training-group-chevron{transform:rotate(45deg)}
+#mo-training-home .training-date-body{border-top:1px solid var(--bd);padding:10px;display:grid;gap:7px;min-width:0}
+#mo-content:has(#mo-training) #mo-training-home .compact-course{padding:0}
+#mo-content:has(#mo-training) #mo-training-home .compact-course>.training-course-body{padding:0 12px 12px}
+#mo-training-home .training-history-month{display:grid;gap:8px;min-width:0}
+#mo-training-home .training-history-month h5{font-size:.94rem;text-transform:capitalize;margin:7px 0 0;color:var(--tx)}
+#mo-training-home .training-catalog-search{margin:10px 0;max-width:540px}
+#mo-training-home .training-catalog-search input{display:block;width:100%;margin-top:5px;box-sizing:border-box}
+@media(max-width:510px){#mo-content:has(#mo-training) #mo-training-home :is(.training-date-group,.compact-course)>summary{gap:7px;min-height:54px;padding:10px}#mo-training-home .training-compact-name{font-size:.84rem}#mo-training-home .training-compact-badges{gap:4px;max-width:49%}#mo-training-home .training-group-badge{font-size:.67rem;padding:4px 6px}#mo-training-home .training-date-body{padding:7px}}
+</style>
+</head><body class="home coamo-glass">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <symbol id="panel-icon-more" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/></symbol>
  <symbol id="panel-icon-back" viewBox="0 0 24 24"><path d="M19 12H5m6 6-6-6 6-6"/></symbol>
@@ -5703,7 +5727,7 @@ function aOperationalMonitor(){
    '<div class="training-kpis" aria-label="Resumo dos treinamentos"><article><small>Realizados</small><strong id="mo-kpi-done">—</strong></article><article><small>Confirmações</small><strong id="mo-kpi-accepted">—</strong></article><article><small>Programados</small><strong id="mo-kpi-plans">—</strong></article></div>'+
    '<section id="mo-done-panel" class="training-list-panel"><h4>Treinamentos realizados <span id="mo-course-count" class="mut"></span></h4><div id="mo-courses" aria-live="polite">Carregando treinamentos…</div></section>'+
    '<section id="mo-plan-panel" class="training-list-panel" hidden><h4>Treinamentos programados</h4><div id="mo-plans" aria-live="polite">Carregando programação…</div></section>'+
-   '<section id="mo-catalog-panel" class="training-list-panel" hidden><h4>Catálogo de treinamentos</h4><div id="mo-template-list" aria-live="polite">Carregando catálogo…</div></section>'+
+   '<section id="mo-catalog-panel" class="training-list-panel" hidden><h4>Catálogo de treinamentos</h4><label class="training-field training-catalog-search">Buscar treinamento<input type="search" id="mo-catalog-search" placeholder="Digite o nome do treinamento…"></label><div id="mo-template-list" aria-live="polite">Carregando catálogo…</div></section>'+
    '<section id="mo-history-panel" class="training-list-panel" hidden><h4>Histórico por colaborador</h4><div class="training-fields"><label class="training-field">Turno <select id="mo-history-shift"><option value="">Selecione</option></select></label><label class="training-field">Colaborador <select id="mo-history-person" disabled><option value="">Selecione o turno</option></select></label></div><div id="mo-history" aria-live="polite"></div><p class="mut">O histórico e a dupla confirmação continuam preservados.</p></section></div>'+
    '<form id="mo-training" class="card training-section" hidden><button type="button" class="g training-back" data-training-back>‹ Voltar para treinamentos</button><h3 id="mo-form-title">Novo treinamento</h3><p id="mo-catalog-info" class="mut" role="status"></p>'+
    '<label class="training-field" id="mo-template-field">Treinamento <select id="mo-template"><option value="">Selecione do catálogo</option></select></label><label class="training-field" id="mo-training-name">Nome do treinamento<input name="title" maxlength="150" required placeholder="Ex.: Controle de peso"></label>'+
@@ -5797,7 +5821,7 @@ function aOperationalMonitor(){
   }
   template.onchange=()=>{if(template.value==='draft')return;if(template.value===''){titleField.value='';for(const c of form.querySelectorAll('[name="activity"]'))c.checked=false;canSave();refreshPeopleLabels();saveDraft();return;}const t=templateRows[Number(template.value)];if(t){setTemplate(t);saveDraft();}};
   function drawCatalog(){
-   const target=$('#mo-template-list');target.innerHTML=templateRows.map((t,i)=>'<details class="training-course"><summary><strong class="training-course-title">'+esc(t.title)+'</strong><span class="training-course-meta">'+(t.activityIds.length?t.activityIds.length+' atividade(s)':'Sem vínculo com checklist')+'</span></summary><div class="training-course-body"><p>'+(t.activityIds.map(id=>esc(data.catalog.find(a=>a.id===id)?.label||id)).join('; ')||'Treinamento geral, sem vínculo com checklist')+'</p><div class="training-actions"><button class="b" type="button" data-use-catalog-plan="'+i+'">Programar</button><button class="g" type="button" data-use-catalog-done="'+i+'">Registrar realizado</button></div></div></details>').join('')||'<p class="mut">Nenhum treinamento cadastrado. Use Novo treinamento.</p>';
+   const target=$('#mo-template-list'),search=$('#mo-catalog-search'),normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim(),term=normalize(search.value);rememberTrainingExpansion(target);search.oninput=drawCatalog;const visible=templateRows.map((t,i)=>({t,i})).filter(({t})=>!term||normalize(t.title).includes(term)).sort((a,b)=>String(a.t.title).localeCompare(String(b.t.title),'pt-BR'));target.innerHTML=visible.map(({t,i})=>'<details class="training-course compact-course" data-compact-course="catalog|'+i+'" '+openCompactCourse('catalog',i)+'><summary>'+compactTitle(t.title,compactBadge('Abrir'),t.activityIds.length?groupNumber(t.activityIds.length,'atividade vinculada','atividades vinculadas'):'Treinamento geral')+'</summary><div class="training-course-body"><p>'+(t.activityIds.map(id=>esc(data.catalog.find(a=>a.id===id)?.label||id)).join('; ')||'Treinamento geral, sem vínculo com checklist')+'</p><div class="training-actions"><button class="b" type="button" data-use-catalog-plan="'+i+'">Programar</button><button class="g" type="button" data-use-catalog-done="'+i+'">Registrar realizado</button></div></div></details>').join('')||'<p class="mut">'+(term?'Nenhum treinamento encontrado.':'Nenhum treinamento cadastrado. Use Novo treinamento.')+'</p>';bindTrainingExpansion(target);
    for(const b of target.querySelectorAll('[data-use-catalog-plan]'))b.onclick=()=>openForm('plan',templateRows[Number(b.dataset.useCatalogPlan)],false);
    for(const b of target.querySelectorAll('[data-use-catalog-done]'))b.onclick=()=>openForm('done',templateRows[Number(b.dataset.useCatalogDone)],false);
   }
@@ -5839,23 +5863,64 @@ function aOperationalMonitor(){
   printMonth.onchange=printShift.onchange=drawPrint;
   $('#mo-print-confirm').onclick=()=>{const selected=allCourses.filter(c=>printSelected.has(c.id));if(selected.length)printAttendance(selected);};
 
-  function drawTrainingKpis(){const c=listLoaded?allCourses.filter(c=>inFilter(c,listMonth.value,courseFilter.value,'heldAt')):null,p=plansLoaded?planRows.filter(t=>t.status==='scheduled'&&inFilter(t,listMonth.value,courseFilter.value,'plannedAt')):null,people=c?c.flatMap(t=>t.people||[]):[];$('#mo-kpi-done').textContent=c?String(c.length):'—';$('#mo-kpi-accepted').textContent=c?(people.filter(x=>x.status==='confirmed').length+' / '+people.length):'—';$('#mo-kpi-plans').textContent=p?String(p.length):'—';}
+
+  const openTrainingGroups=new Set(),openTrainingCourses=new Set();
+  const compactDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Campo_Grande',year:'numeric',month:'2-digit',day:'2-digit'});
+  const trainingDay=value=>{const date=new Date(value||'');return Number.isFinite(date.getTime())?compactDateFormat.format(date):''};
+  const dayLabel=day=>day?day.slice(8,10)+'/'+day.slice(5,7)+(listMonth.value?'':'/'+day.slice(0,4)):'Data não informada';
+  const groupNumber=(n,singular,plural)=>n+' '+(n===1?singular:plural);
+  const compactBadge=(text,tone='neutral')=>'<span class="training-group-badge '+tone+'">'+esc(text)+'</span>';
+  const compactTitle=(title,badges,meta='')=>'<div class="training-compact-name"><strong class="training-course-title">'+esc(title)+'</strong>'+(meta?'<small>'+esc(meta)+'</small>':'')+'</div><div class="training-compact-badges">'+badges+'</div><span class="training-group-chevron" aria-hidden="true"></span>';
+  function groupMeta(kind,rows){
+   if(kind==='done'){
+    const people=rows.flatMap(c=>c.people||[]),confirmed=people.filter(p=>p.status==='confirmed').length,contested=people.filter(p=>p.status==='contested').length,pending=people.length-confirmed-contested;
+    return {meta:groupNumber(rows.length,'treinamento','treinamentos'),badges:compactBadge(people.length?confirmed+'/'+people.length+' confirmados':'Sem participantes',people.length&&confirmed===people.length?'complete':'neutral')+(pending?compactBadge(groupNumber(pending,'pendente','pendentes'),'pending'):'')+(contested?compactBadge(groupNumber(contested,'contestado','contestados'),'contested'):'')};
+   }
+   if(kind==='plan'){
+    const scheduled=rows.filter(c=>c.status==='scheduled'),ready=scheduled.filter(c=>Date.parse(c.plannedAt)<=Date.now()).length,pending=scheduled.flatMap(c=>c.people||[]).filter(p=>!p.seenAt).length,closed=rows.filter(c=>c.status==='closed').length,cancelled=rows.length-scheduled.length-closed;
+    const meta=[groupNumber(rows.length,'treinamento','treinamentos'),scheduled.length?scheduled.length+' programado(s)':'',closed?closed+' encerrado(s)':'',cancelled?cancelled+' cancelado(s)':''].filter(Boolean).join(' · ');
+    const badges=(ready?compactBadge(groupNumber(ready,'a finalizar','a finalizar'),'pending'):'')+(pending?compactBadge(groupNumber(pending,'aviso pendente','avisos pendentes'),'pending'):'')||compactBadge(scheduled.length?'Agendado':closed?'Encerrado':'Cancelado',scheduled.length?'complete':'neutral');
+    return {meta,badges,active:scheduled.length>0,ready};
+   }
+   const current=rows.filter(r=>r.kind==='course'),confirmed=current.filter(r=>r.person.status==='confirmed').length,contested=current.filter(r=>r.person.status==='contested').length,pending=current.length-confirmed-contested,old=rows.length-current.length;
+   return {meta:groupNumber(rows.length,'registro','registros'),badges:(current.length?compactBadge(confirmed+'/'+current.length+' confirmados',confirmed===current.length?'complete':'neutral'):'')+(pending?compactBadge(groupNumber(pending,'pendente','pendentes'),'pending'):'')+(contested?compactBadge(groupNumber(contested,'contestado','contestados'),'contested'):'')+(old?compactBadge(groupNumber(old,'registro anterior','registros anteriores')):'')};
+  }
+  function groupedTrainingRows(items,kind,dateField,renderItem,scope=''){
+   const grouped=new Map();
+   for(const item of items){const day=trainingDay(item[dateField]),turn=String(item.shift||''),key=kind+'|'+scope+'|'+day+'|'+turn;
+    if(!grouped.has(key))grouped.set(key,{key,day,turn,rows:[]});grouped.get(key).rows.push(item)}
+   const groups=[...grouped.values()].map(g=>({...g,info:groupMeta(kind,g.rows)}));
+   groups.sort((a,b)=>kind==='plan'?(Number(!!b.info.ready)-Number(!!a.info.ready)||Number(b.info.active)-Number(a.info.active)||(a.info.active?a.day.localeCompare(b.day):b.day.localeCompare(a.day))||a.turn.localeCompare(b.turn)):b.day.localeCompare(a.day)||a.turn.localeCompare(b.turn));
+   const groupHtml=g=>'<details class="training-date-group" data-training-group="'+esc(g.key)+'" '+(openTrainingGroups.has(g.key)||g.rows.some(r=>r.id&&r.id===openAfterSave)?'open':'')+'><summary>'+compactTitle((kind==='history'&&g.day?g.day.slice(8,10)+'/'+g.day.slice(5,7):dayLabel(g.day))+(g.turn?' · Turno '+g.turn:''),g.info.badges,g.info.meta)+'</summary><div class="training-date-body">'+g.rows.map(renderItem).join('')+'</div></details>';
+   if(kind!=='history')return groups.map(groupHtml).join('');
+   const months=new Map();for(const g of groups){const month=g.day.slice(0,7);if(!months.has(month))months.set(month,[]);months.get(month).push(g)}
+   return [...months].map(([month,days])=>'<section class="training-history-month"><h5>'+esc(month?new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',month:'long',year:'numeric'}).format(new Date(month+'-01T12:00:00Z')):'Data não informada')+'</h5>'+days.map(groupHtml).join('')+'</section>').join('');
+  }
+  function rememberTrainingExpansion(target){
+   for(const d of target.querySelectorAll('[data-training-group]')){const key=d.dataset.trainingGroup;if(d.open)openTrainingGroups.add(key);else openTrainingGroups.delete(key)}
+   for(const d of target.querySelectorAll('[data-compact-course]')){const key=d.dataset.compactCourse;if(d.open)openTrainingCourses.add(key);else openTrainingCourses.delete(key)}
+  }
+  function bindTrainingExpansion(target){
+   for(const d of target.querySelectorAll('[data-training-group],[data-compact-course]'))d.ontoggle=()=>{if(d.isConnected)rememberTrainingExpansion(target)};
+  }
+  function openCompactCourse(kind,id){const key=kind+'|'+id;return openTrainingCourses.has(key)||id===openAfterSave?'open':''}
+    function drawTrainingKpis(){const c=listLoaded?allCourses.filter(c=>inFilter(c,listMonth.value,courseFilter.value,'heldAt')):null,p=plansLoaded?planRows.filter(t=>t.status==='scheduled'&&inFilter(t,listMonth.value,courseFilter.value,'plannedAt')):null,people=c?c.flatMap(t=>t.people||[]):[];$('#mo-kpi-done').textContent=c?String(c.length):'—';$('#mo-kpi-accepted').textContent=c?(people.filter(x=>x.status==='confirmed').length+' / '+people.length):'—';$('#mo-kpi-plans').textContent=p?String(p.length):'—';}
   function drawCourses(){
    drawTrainingKpis();
    loadedCourses=allCourses.filter(c=>inFilter(c,listMonth.value,courseFilter.value,'heldAt'));printAll.disabled=!listLoaded;$('#mo-course-count').textContent=loadedCourses.length+' registro(s)';
-   courses.innerHTML=loadedCourses.map(c=>'<details class="training-course" '+(c.id===openAfterSave?'open':'')+'><summary><strong class="training-course-title">'+esc(c.title)+'</strong><span class="training-course-meta">Turno '+esc(c.shift)+' · '+esc(fmt(c.heldAt))+' · '+c.people.length+' participante(s)</span><span class="training-accept-badge '+(c.people.every(p=>p.status==='confirmed')?'complete':'pending')+'">'+c.people.filter(p=>p.status==='confirmed').length+'/'+c.people.length+' aceites</span></summary><div class="training-course-body">'+
+   rememberTrainingExpansion(courses);courses.innerHTML=groupedTrainingRows(loadedCourses,'done','heldAt',c=>'<details class="training-course compact-course" data-compact-course="done|'+esc(c.id)+'" '+openCompactCourse('done',c.id)+'><summary>'+compactTitle(c.title,compactBadge(c.people.filter(p=>p.status==='confirmed').length+'/'+c.people.length+' aceites',c.people.length&&c.people.every(p=>p.status==='confirmed')?'complete':'pending'))+'</summary><div class="training-course-body"><p class="mut">Turno '+esc(c.shift)+' · '+esc(fmt(c.heldAt))+' · '+c.people.length+' participante(s)</p>'+
     '<p>✅ Gestão: '+esc(c.leader)+' · '+esc(fmt(c.sentAt))+'</p><p><strong>Atividades:</strong> '+((c.activities||[]).map(esc).join('; ')||'Sem vínculo com checklist')+'</p><button class="b" type="button" data-course-print="'+esc(c.id)+'">Imprimir lista de presença</button>'+
     c.people.map(p=>'<article class="training-person"><strong>'+esc(p.name)+'</strong><p class="training-status">'+statusLabel(p)+(p.responseAt?'<span class="training-time">'+esc(fmt(p.responseAt))+'</span>':'')+'</p>'+receiptLine(p)+(p.note?'<p>Justificativa: '+esc(p.note)+'</p>':'')+
-     (p.status==='pending'&&p.linked?'<button type="button" class="b" data-course-resend="'+esc(c.id)+'" data-staff="'+esc(p.registration)+'">Reenviar aviso</button><p role="status" data-resend-result></p>':'')+'</article>').join('')+'</div></details>').join('')||'<p>Nenhum treinamento cadastrado no filtro selecionado.</p>';
+     (p.status==='pending'&&p.linked?'<button type="button" class="b" data-course-resend="'+esc(c.id)+'" data-staff="'+esc(p.registration)+'">Reenviar aviso</button><p role="status" data-resend-result></p>':'')+'</article>').join('')+'</div></details>')||'<p>Nenhum treinamento cadastrado no filtro selecionado.</p>';bindTrainingExpansion(courses);
    for(const b of courses.querySelectorAll('[data-course-print]'))b.onclick=()=>printAttendance(loadedCourses.filter(c=>c.id===b.dataset.coursePrint));
    for(const b of courses.querySelectorAll('[data-course-resend]'))b.onclick=async()=>{b.disabled=true;const result=b.nextElementSibling;result.textContent='Enviando…';const res=await rpc('panel_monitor_course_notice',{target:b.dataset.courseResend,staff:b.dataset.staff});if(!b.isConnected)return;b.disabled=false;result.textContent=res.error?'Não foi possível enviar.':res.data?'Aviso disponível para o colaborador.':'Sem conta vinculada ou já respondido.';};
   }
   function drawPlans(){
    drawTrainingKpis();
    const visible=planRows.filter(c=>inFilter(c,listMonth.value,courseFilter.value,'plannedAt'));
-   plans.innerHTML=visible.map(c=>{
+   rememberTrainingExpansion(plans);plans.innerHTML=groupedTrainingRows(visible,'plan','plannedAt',c=>{
     const scheduled=c.status==='scheduled',closed=c.status==='closed',ready=scheduled&&Date.parse(c.plannedAt)<=Date.now(),seen=c.people.filter(p=>p.seenAt).length;
-    return '<details class="training-course" '+(openAfterSave===c.id?'open':'')+'><summary><strong class="training-course-title">'+esc(c.title)+'</strong><span class="training-course-meta">Turno '+esc(c.shift)+' · '+esc(fmt(c.plannedAt))+' · '+(scheduled?'Programado':closed?'Realizado / encerrado':'Cancelado')+' · '+seen+'/'+c.people.length+' avisos recebidos</span></summary><div class="training-course-body">'+
+    return '<details class="training-course compact-course" data-compact-course="plan|'+esc(c.id)+'" '+openCompactCourse('plan',c.id)+'><summary>'+compactTitle(c.title,compactBadge(ready?'A finalizar':scheduled?(seen+'/'+c.people.length+' avisos'):closed?'Encerrado':'Cancelado',ready||scheduled&&seen<c.people.length?'pending':scheduled?'complete':'neutral'))+'</summary><div class="training-course-body"><p class="mut">Turno '+esc(c.shift)+' · '+esc(fmt(c.plannedAt))+' · '+(scheduled?'Programado':closed?'Realizado / encerrado':'Cancelado')+' · '+seen+'/'+c.people.length+' avisos recebidos</p>'+
     '<p><strong>Programação:</strong> '+esc(c.leader)+'<br><strong>Atividades:</strong> '+((c.activities||[]).map(esc).join('; ')||'Sem vínculo com checklist')+'</p>'+
     (ready?'<p class="mut">Marque somente os colaboradores que realmente participaram.</p>':scheduled?'<p class="mut">A presença será liberada após o horário programado.</p>':'')+
     c.people.map(p=>'<article class="training-person"><strong>'+esc(p.name)+'</strong>'+receiptLine(p)+
@@ -5866,7 +5931,7 @@ function aOperationalMonitor(){
      (scheduled?'<button type="button" class="g" data-plan-cancel="'+esc(c.id)+'">Cancelar programação</button>':'')+
      (closed&&c.people.some(p=>p.status==='absent')?'<button class="b" type="button" data-plan-rebook="'+esc(c.id)+'">Reprogramar quem não participou</button>':'')+
      '</div></details>';
-   }).join('')||'<p class="mut">Nenhum treinamento programado neste filtro.</p>';
+   })||'<p class="mut">Nenhum treinamento programado neste filtro.</p>';bindTrainingExpansion(plans);
    for(const b of plans.querySelectorAll('[data-plan-resend]'))b.onclick=async()=>{b.disabled=true;const p=b.nextElementSibling;p.textContent='Enviando…';const res=await rpc('panel_monitor_plan_notice',{target:b.dataset.planResend,staff:b.dataset.staff});if(!b.isConnected)return;b.disabled=false;p.textContent=res.error?errorMessage(res.error):res.data?'Aviso enviado ao perfil; aguarde o recebimento confirmado.':'Aviso indisponível.';};
    for(const b of plans.querySelectorAll('[data-plan-complete]'))b.onclick=async()=>{
     const id=b.dataset.planComplete,c=planRows.find(t=>t.id===id),box=b.closest('.training-course'),status=box.querySelector('[data-plan-complete-status]');
@@ -5885,7 +5950,7 @@ function aOperationalMonitor(){
    };
   }
   async function loadPlans(){
-   const version=++planTicket;plansLoaded=false;drawTrainingKpis();plans.textContent='Carregando programação…';
+   rememberTrainingExpansion(plans);const version=++planTicket;plansLoaded=false;drawTrainingKpis();plans.textContent='Carregando programação…';
    const results=await Promise.all(authorizedShifts.map(async t=>({shift:t,r:await rpc('panel_monitor_plan_list',{target_shift:t})})));
    if(!live()||version!==planTicket)return;
    if(results.some(x=>x.r.error)){plans.textContent='Não foi possível consultar toda a programação.';return;}
@@ -5893,7 +5958,7 @@ function aOperationalMonitor(){
    plansLoaded=true;drawPlans();refreshPeopleLabels();
   }
   async function loadCourses(){
-   const version=++courseTicket;courses.textContent='Carregando treinamentos…';printAll.disabled=true;listLoaded=false;plansLoaded=false;drawTrainingKpis();
+   rememberTrainingExpansion(courses);const version=++courseTicket;courses.textContent='Carregando treinamentos…';printAll.disabled=true;listLoaded=false;plansLoaded=false;drawTrainingKpis();
    const responses=await Promise.all(['A','B','C'].map(async t=>({shift:t,r:await rpc('panel_monitor_course_list',{target_shift:t})})));
    if(!live()||version!==courseTicket)return;
    const readable=responses.filter(x=>!x.r.error&&Array.isArray(x.r.data));
@@ -5940,14 +6005,16 @@ function aOperationalMonitor(){
   }
   historyShift.onchange=loadHistoryPeople;
   async function loadHistory(){
-   const staff=person.value,version=++hisTicket;history.textContent=staff?'Carregando histórico…':'';if(!staff)return;
+   rememberTrainingExpansion(history);const staff=person.value,version=++hisTicket;history.textContent=staff?'Carregando histórico…':'';if(!staff)return;
    const [r,c]=await Promise.all([rpc('panel_monitor_training_history',{target_shift:historyShift.value,target_staff:staff}),rpc('panel_monitor_course_list',{target_shift:historyShift.value})]);
    if(!live()||version!==hisTicket)return;
    if(r.error||c.error){history.textContent='Não foi possível carregar o histórico.';return;}
-   const individual=(c.data||[]).flatMap(t=>t.people.filter(p=>p.registration===staff).map(p=>({t,p})));
+   const individual=(c.data||[]).flatMap(t=>t.people.filter(p=>String(p.registration)===String(staff)).map(p=>({t,p})));
    const fmtKey=v=>new Date(v).getTime();
    const old=(r.data||[]).filter(r=>!individual.some(({t,p})=>p.status==='confirmed'&&fmtKey(p.responseAt)===fmtKey(r.completed_at)&&(t.activities||[]).includes(r.activity_label)));
-   history.innerHTML=(individual.map(({t,p})=>'<article class="training-person"><strong>'+esc(t.title)+'</strong><p>'+statusLabel(p)+' · '+esc(fmt(t.heldAt))+'</p><p>'+((t.activities||[]).map(esc).join('; ')||'Sem vínculo com checklist')+'</p>'+(p.responseAt?'<small>Resposta: '+esc(fmt(p.responseAt))+'</small>':'')+'</article>').join('')+old.map(t=>'<article class="training-person"><strong>'+esc(t.activity_label)+'</strong><p>Registro anterior · '+esc(fmt(t.completed_at))+'</p></article>').join(''))||'<p>Nenhum treinamento registrado para este colaborador.</p>';
+
+   const historyRows=[...individual.map(({t,p})=>({kind:'course',course:t,person:p,when:t.heldAt,shift:t.shift||historyShift.value})),...old.map(t=>({kind:'old',record:t,when:t.completed_at,shift:t.shift||historyShift.value}))];
+   history.innerHTML=groupedTrainingRows(historyRows,'history','when',r=>r.kind==='course'?'<article class="training-person"><strong>'+esc(r.course.title)+'</strong><p>'+statusLabel(r.person)+' · '+esc(fmt(r.course.heldAt))+'</p><p>'+((r.course.activities||[]).map(esc).join('; ')||'Sem vínculo com checklist')+'</p>'+(r.person.responseAt?'<small>Resposta: '+esc(fmt(r.person.responseAt))+'</small>':'')+'</article>':'<article class="training-person"><strong>'+esc(r.record.activity_label)+'</strong><p>Registro anterior · '+esc(fmt(r.record.completed_at))+'</p></article>',staff)||'<p>Nenhum treinamento registrado para este colaborador.</p>';bindTrainingExpansion(history);
   }
   canSave();fshift.onchange=()=>{void loadPeople();};person.onchange=loadHistory;$('#mo-train-refresh').onclick=()=>{void loadCourses();if(listTab==='history')void loadHistory();void loadCatalog();};form.addEventListener('change',()=>{canSave();saveDraft()});form.addEventListener('input',()=>{canSave();saveDraft()});
   form.onsubmit=async e=>{
