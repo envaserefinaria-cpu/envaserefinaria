@@ -1731,6 +1731,16 @@ body:has(#checklist-page[open]){overflow:hidden}
 #mo-content:has(#mo-training) #mo-training-home .training-compact-badges{max-width:none;justify-self:end;justify-content:flex-end;flex-wrap:wrap}
 #mo-content:has(#mo-training) #mo-training-home .training-group-badge{overflow-wrap:normal;white-space:nowrap}
 @media(max-width:600px){#mo-content:has(#mo-training) #mo-training-home :is(.training-date-group,.compact-course)>summary{grid-template-columns:minmax(0,1fr) minmax(0,42%) 12px;gap:7px}#mo-content:has(#mo-training) #mo-training-home .training-group-badge{white-space:normal;overflow-wrap:normal;text-align:center;max-width:100%}}
+</style><style id="training-plan-edit-css">
+#mo-training-home .plan-include-cancelled{margin:6px 0 10px;padding:5px 0;color:var(--mut);font-size:.85rem}
+#mo-training-home .plan-edit-actions:empty{display:none!important}
+#mo-training-home .plan-edit-actions .plan-edit-restriction{grid-column:1/-1;font-size:.82rem;margin:0}
+#mo-training-home .training-plan-editor{display:grid;gap:10px;margin:7px 0;padding:13px;border:1px solid var(--bd);border-radius:11px;background:var(--sf);min-width:0}
+#mo-training-home .training-plan-editor h5{margin:0;font-size:1rem;color:var(--tx)}
+#mo-training-home .training-plan-editor [data-plan-edit-roster]{max-height:18rem;overflow:auto;display:grid;gap:2px;min-width:0}
+#mo-training-home .training-plan-editor [data-plan-edit-status]{font-size:.85rem;overflow-wrap:anywhere}
+#mo-training-home .training-plan-editor [data-plan-edit-status]:empty{display:none}
+@media(max-width:620px){#mo-training-home .training-plan-editor .training-fields{grid-template-columns:minmax(0,1fr)}}
 </style></head><body class="home coamo-glass">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <symbol id="panel-icon-more" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/></symbol>
@@ -5921,7 +5931,7 @@ function aOperationalMonitor(){
    '<div id="mo-course-filters" class="training-fields"><label class="training-field">Mês <input type="month" id="mo-course-month" value="'+monitorMonthDefault()+'"></label><label class="training-field">Turno <select id="mo-course-filter"><option value="">Todos os turnos</option></select></label></div>'+
    '<div class="training-kpis" aria-label="Resumo dos treinamentos"><article><small>Realizados</small><strong id="mo-kpi-done">—</strong></article><article><small>Validações</small><strong id="mo-kpi-accepted">—</strong></article><article><small>Programados</small><strong id="mo-kpi-plans">—</strong></article></div>'+
    '<section id="mo-done-panel" class="training-list-panel"><h4>Treinamentos realizados <span id="mo-course-count" class="mut"></span></h4><div id="mo-courses" aria-live="polite">Carregando treinamentos…</div></section>'+
-   '<section id="mo-plan-panel" class="training-list-panel" hidden><h4>Treinamentos programados</h4><div id="mo-plans" aria-live="polite">Carregando programação…</div></section>'+
+   '<section id="mo-plan-panel" class="training-list-panel" hidden><h4>Treinamentos programados</h4><label class="training-choice plan-include-cancelled"><input type="checkbox" id="mo-plans-show-cancelled"><span>Mostrar também os cancelados</span></label><div id="mo-plans" aria-live="polite">Carregando programação…</div></section>'+
    '<section id="mo-catalog-panel" class="training-list-panel" hidden><h4>Catálogo de treinamentos</h4><label class="training-field training-catalog-search">Buscar treinamento<input type="search" id="mo-catalog-search" placeholder="Digite o nome do treinamento…"></label><div id="mo-template-list" aria-live="polite">Carregando catálogo…</div></section>'+
    '<section id="mo-history-panel" class="training-list-panel" hidden><h4>Histórico por colaborador</h4><div class="training-fields"><label class="training-field">Turno <select id="mo-history-shift"><option value="">Selecione</option></select></label><label class="training-field">Colaborador <select id="mo-history-person" disabled><option value="">Selecione o turno</option></select></label></div><div id="mo-history" aria-live="polite"></div><p class="mut">O histórico e a dupla confirmação continuam preservados.</p></section></div>'+
    '<form id="mo-training" class="card training-section" hidden><button type="button" class="g training-back" data-training-back>‹ Voltar para treinamentos</button><h3 id="mo-form-title">Novo treinamento</h3><p id="mo-catalog-info" class="mut" role="status"></p>'+
@@ -5941,7 +5951,7 @@ function aOperationalMonitor(){
   let turnTicket=0,hisTicket=0,courseTicket=0,people=[],saving=false,requestId=null,requestFingerprint='';
   let loadedCourses=[],authorizedShifts=[],allCourses=[],openAfterSave=null,templateRows=[],planRows=[],planTicket=0;const printAll=$('#mo-train-print'),courseFilter=$('#mo-course-filter'),template=$('#mo-template'),mode=form.elements.namedItem('mode'),plans=$('#mo-plans'),catalogInfo=$('#mo-catalog-info');
   const home=$('#mo-training-home'),printPanel=$('#mo-print-panel'),listMonth=$('#mo-course-month'),historyShift=$('#mo-history-shift'),printMonth=$('#mo-print-month'),printShift=$('#mo-print-shift'),printChoices=$('#mo-print-choices'),printSelected=new Set();
-  let listTab='done',listLoaded=false,plansLoaded=false,historyRosterTicket=0;
+  let listTab='done',listLoaded=false,plansLoaded=false,historyRosterTicket=0,planEditor=null,planEditBusy=false,planEditorControls=[];
   const formTitle=$('#mo-form-title'),titleField=form.elements.namedItem('title'),templateSave=$('#mo-template-save'),templateSend=$('#mo-template-send'),selectedActivities=()=>[...form.querySelectorAll('[name="activity"]:checked')].map(x=>x.value).sort();
   let machineContext={machines:[],templates:[],courses:[],plans:[]},machineLoaded=false,machineSelection=[];
   const machineOptionIds=()=>[...form.querySelectorAll('[name="machine"]:checked')].map(x=>x.value).sort();
@@ -5998,11 +6008,11 @@ function aOperationalMonitor(){
   const inFilter=(c,m,t,field)=>matches(c,m,t,field)&&(!m||monthOf(c[field])===m);
   const templateMatch=t=>t.title===titleField.value.trim()&&JSON.stringify([...t.activityIds].sort())===JSON.stringify(selectedActivities());
   function showScreen(which){home.hidden=which!=='home';form.hidden=which!=='form';printPanel.hidden=which!=='print';const page=which==='home'?home:which==='form'?form:printPanel;page.scrollIntoView({block:'start'});}
-  function showList(which){listTab=which;for(const b of home.querySelectorAll('[data-training-tab]')){const chosen=b.dataset.trainingTab===which;b.className=chosen?'b':'g';b.setAttribute('aria-pressed',String(chosen));}
+  function showList(which){if(planEditBusy)return;if(which!=='plan')closeTrainingPlanEditor();listTab=which;for(const b of home.querySelectorAll('[data-training-tab]')){const chosen=b.dataset.trainingTab===which;b.className=chosen?'b':'g';b.setAttribute('aria-pressed',String(chosen));}
    $('#mo-done-panel').hidden=which!=='done';$('#mo-plan-panel').hidden=which!=='plan';$('#mo-catalog-panel').hidden=which!=='catalog';$('#mo-history-panel').hidden=which!=='history';$('#mo-course-filters').hidden=which==='catalog'||which==='history';
    if(which==='history'&&person.options.length<=1)void loadHistoryPeople();
   }
-  function openForm(which,specific=null,keep=true){
+  function openForm(which,specific=null,keep=true){if(planEditBusy)return;closeTrainingPlanEditor();
    const fromMode=mode.value,hasOld=!!titleField.value||selectedActivities().length>0;
    if(!keep||(!hasOld&&fromMode!==which)){titleField.value='';for(const c of form.querySelectorAll('[name="activity"],[name="staff"]'))c.checked=false;renderMachineChoices([]);template.value='';requestId=null;requestFingerprint='';}
    mode.value=which;if(specific)setTemplate(specific);refreshTemplateSelection();
@@ -6108,7 +6118,7 @@ function aOperationalMonitor(){
    for(const input of printChoices.querySelectorAll('[data-print-select]'))input.onchange=()=>{if(input.checked)printSelected.add(input.dataset.printSelect);else printSelected.delete(input.dataset.printSelect);drawPrint();};
    all.onchange=()=>{for(const c of rows){if(all.checked)printSelected.add(c.id);else printSelected.delete(c.id);}drawPrint();};
   }
-  printAll.onclick=()=>{printSelected.clear();printMonth.value=listMonth.value;printShift.value=courseFilter.value;drawPrint();showScreen('print');};
+  printAll.onclick=()=>{if(planEditBusy)return;closeTrainingPlanEditor();printSelected.clear();printMonth.value=listMonth.value;printShift.value=courseFilter.value;drawPrint();showScreen('print');};
   printMonth.onchange=printShift.onchange=drawPrint;
   $('#mo-print-confirm').onclick=()=>{const selected=allCourses.filter(c=>printSelected.has(c.id));if(selected.length)printAttendance(selected);};
 
@@ -6164,24 +6174,95 @@ function aOperationalMonitor(){
    for(const b of courses.querySelectorAll('[data-course-print]'))b.onclick=()=>printAttendance(loadedCourses.filter(c=>c.id===b.dataset.coursePrint));
    for(const b of courses.querySelectorAll('[data-course-resend]'))b.onclick=async()=>{b.disabled=true;const result=b.nextElementSibling;result.textContent='Enviando…';const res=await rpc('panel_monitor_course_notice',{target:b.dataset.courseResend,staff:b.dataset.staff});if(!b.isConnected)return;b.disabled=false;result.textContent=res.error?'Não foi possível enviar.':res.data?'Aviso disponível para o colaborador.':'Sem conta vinculada ou já respondido.';};
   }
-  function drawPlans(){
-   drawTrainingKpis();
-   const visible=planRows.filter(c=>inFilter(c,listMonth.value,courseFilter.value,'plannedAt'));
+
+  const planAttendanceLinked=c=>!!c.actualCourseId||(c.people||[]).some(p=>p.status!=='scheduled');
+  const canEditTrainingPlan=c=>c.status==='scheduled'&&!planAttendanceLinked(c);
+  const canCancelTrainingPlan=c=>c.status==='scheduled'&&!planAttendanceLinked(c);
+  const planEditIds=c=>(c.people||[]).map(p=>String(p.registration)).sort();
+  function closeTrainingPlanEditor(){
+   if(planEditBusy)return;
+   if(planEditor){planEditor.remove();planEditor=null}
+   for(const [control,wasDisabled] of planEditorControls)if(control.isConnected)control.disabled=wasDisabled;
+   planEditorControls=[];
+  }
+  function planEditError(err){
+   const msg=String(err?.message||'');
+   if(String(err?.code)==='40001')return 'A programação mudou em outra sessão. Feche esta edição e atualize a lista.';
+   if(/participa|encerrad|iniciad/i.test(msg))return 'Esta programação foi encerrada ou possui presença vinculada. O histórico foi preservado.';
+   if(String(err?.code)==='42501')return 'Sem autorização para editar o turno original ou o turno selecionado.';
+   if(String(err?.code)==='22023')return 'Confira a nova data futura, o turno e os participantes.';
+   return errorMessage(err);
+  }
+  function openTrainingPlanEditor(c,button){
+   if(planEditBusy||!live())return;
+   if(!canEditTrainingPlan(c)){alert('A programação foi encerrada ou possui participação vinculada; o histórico não pode ser alterado.');return}
+   closeTrainingPlanEditor();
+   const box=button.closest('.training-course'),initialIds=planEditIds(c),initialLocal=localTime(new Date(c.plannedAt));
+   if(!box||!initialLocal)return;
+   const area=document.createElement('form');area.className='training-plan-editor training-fieldset';
+   area.innerHTML='<h5>Editar programação</h5><p class="mut">'+esc(c.title)+' · O título, as máquinas e as atividades vinculadas serão mantidos.</p>'+(Date.parse(c.plannedAt)<=Date.now()?'<p class="mut">O horário anterior expirou sem participação validada. Selecione uma nova data futura.</p>':'')+
+    '<div class="training-fields"><label class="training-field">Nova data e hora (Dourados)<input type="datetime-local" required name="planned" value="'+esc(initialLocal)+'" min="'+esc(localTime())+'"></label>'+
+    '<label class="training-field">Turno<select required name="shift">'+monitorOptions(authorizedShifts.map(t=>[t,'Turno '+t]),'Selecione')+'</select></label></div>'+
+    '<fieldset class="training-fieldset"><legend>Participantes</legend><div data-plan-edit-roster aria-live="polite">Carregando colaboradores…</div></fieldset>'+
+    '<div class="training-actions"><button type="submit" class="b" disabled>Salvar alteração</button><button type="button" class="g" data-close-plan-editor>Descartar edição</button></div><p data-plan-edit-status role="status" aria-live="polite"></p>';
+   button.parentElement.insertAdjacentElement('afterend',area);planEditor=area;
+   const fields=area.elements,shiftField=fields.namedItem('shift'),timeField=fields.namedItem('planned'),submit=area.querySelector('[type="submit"]'),status=area.querySelector('[data-plan-edit-status]'),roster=area.querySelector('[data-plan-edit-roster]');shiftField.value=c.shift;
+   planEditorControls=[button,listMonth,courseFilter,$('#mo-train-refresh'),$('#mo-plans-show-cancelled')].filter(Boolean).map(control=>[control,control.disabled]);
+   for(const [control] of planEditorControls)control.disabled=true;
+   const selectedByShift=new Map([[c.shift,new Set(initialIds)]]);let currentShift=c.shift,ticket=0,loaded=false;
+   const selected=()=>[...roster.querySelectorAll('input[name="plan-edit-staff"]:checked')].map(i=>i.value).sort();
+   const sync=()=>{submit.disabled=planEditBusy||!loaded||!area.checkValidity()||!selected().length;};
+   const connected=()=>live()&&planEditor===area&&area.isConnected;
+   const loadRoster=async()=>{
+    const scheduledShift=shiftField.value,seq=++ticket;loaded=false;roster.textContent='Carregando colaboradores do turno '+(scheduledShift||'—')+'…';status.textContent='';sync();
+    if(!authorizedShifts.includes(scheduledShift)){roster.textContent='Selecione um turno autorizado.';return}
+    const [r,identity]=await Promise.all([rpc('panel_monitor_roster',{target_shift:scheduledShift}),rpc('panel_team_context',{target_sector:sector})]);
+    if(!connected()||seq!==ticket)return;
+    if(r.error){roster.textContent='Não foi possível carregar o turno. ';const b=document.createElement('button');b.type='button';b.className='g';b.textContent='Tentar novamente';b.onclick=loadRoster;roster.append(b);return}
+    const self=identity.error?null:identity.data?.registration,rows=(r.data||[]).filter(p=>!self||String(p.staff_id)!==String(self)),wanted=selectedByShift.get(scheduledShift)||new Set();
+    roster.innerHTML=rows.map(p=>'<label class="training-choice"><input type="checkbox" name="plan-edit-staff" value="'+esc(p.staff_id)+'" '+(wanted.has(String(p.staff_id))?'checked':'')+'><span>'+esc(p.staff_name)+'</span></label>').join('')||'<p class="mut">Nenhum colaborador elegível neste turno.</p>';
+    if(scheduledShift===c.shift&&initialIds.some(id=>!rows.some(p=>String(p.staff_id)===id))){const p=document.createElement('p');p.className='mut';p.textContent='Alguns participantes antigos não constam mais na equipe disponível. Confira a lista antes de salvar.';roster.append(p)}
+    loaded=true;sync();
+   };
+   shiftField.onchange=()=>{if(loaded)selectedByShift.set(currentShift,new Set(selected()));currentShift=shiftField.value;void loadRoster()};
+   area.addEventListener('input',sync);area.addEventListener('change',sync);
+   area.querySelector('[data-close-plan-editor]').onclick=()=>{if(!planEditBusy)closeTrainingPlanEditor()};
+   area.onsubmit=async e=>{
+    e.preventDefault();if(!connected()||planEditBusy||submit.disabled||!area.reportValidity())return;
+    const local=timeField.value,newDate=new Date(local+'-04:00'),staff=selected(),newShift=shiftField.value;
+    if(!local||!Number.isFinite(newDate.getTime())||newDate.getTime()<=Date.now()||!authorizedShifts.includes(newShift)||!staff.length){status.textContent='Escolha uma data futura, o turno e pelo menos um colaborador.';return}
+    const stamp=local===initialLocal?new Date(c.plannedAt).toISOString():newDate.toISOString();
+    if(!window.confirm('Salvar a alteração da programação? Somente os colaboradores afetados receberão novo aviso.'))return;
+    planEditBusy=true;status.textContent='Salvando alteração…';const controls=[...area.querySelectorAll('input,select,button')].map(x=>[x,x.disabled]);for(const [control] of controls)control.disabled=true;
+    const result=await rpc('panel_monitor_plan_edit',{target:c.id,target_shift:newShift,new_planned_at:stamp,staff_ids:staff,expected_shift:c.shift,expected_planned_at:c.plannedAt,expected_staff_ids:initialIds});
+    planEditBusy=false;
+    if(!connected()){closeTrainingPlanEditor();return}
+    if(result.error||String(result.data?.id||'')!==String(c.id)){for(const [control,disabled] of controls)control.disabled=disabled;status.textContent=result.error?planEditError(result.error):'O banco não confirmou a alteração. Confira a programação antes de tentar novamente.';sync();return}
+    closeTrainingPlanEditor();openAfterSave=c.id;listMonth.value=monthOf(stamp);courseFilter.value='';
+    await loadPlans();openAfterSave=null;if(live()){$('#mo-home-status').textContent=result.data.changed?'Programação atualizada. Os colaboradores afetados foram avisados.':'Nenhuma alteração necessária.';showList('plan');showScreen('home')}
+   };
+   void loadRoster();area.scrollIntoView({block:'nearest',behavior:'smooth'});
+  }
+  $('#mo-plans-show-cancelled').onchange=()=>{if(!planEditBusy&&!planEditor)drawPlans()};
+    function drawPlans(){
+   drawTrainingKpis();if(planEditor?.isConnected)return;
+   const includeCancelled=$('#mo-plans-show-cancelled').checked;
+   const visible=planRows.filter(c=>(includeCancelled||c.status!=='cancelled')&&inFilter(c,listMonth.value,courseFilter.value,'plannedAt'));
    rememberTrainingExpansion(plans);plans.innerHTML=groupedTrainingRows(visible,'plan','plannedAt',c=>{
     const scheduled=c.status==='scheduled',closed=c.status==='closed',ready=scheduled&&Date.parse(c.plannedAt)<=Date.now(),seen=c.people.filter(p=>p.seenAt).length;
     return '<details class="training-course compact-course" data-compact-course="plan|'+esc(c.id)+'" '+openCompactCourse('plan',c.id)+'><summary>'+compactTitle(c.title,compactBadge(ready?(c.people.filter(p=>p.status==='present').length+'/'+c.people.length+' presenças validadas'):scheduled?(seen+'/'+c.people.length+' avisos'):closed?'Encerrado':'Cancelado',ready||scheduled&&seen<c.people.length?'pending':scheduled?'complete':'neutral'),machineShort('plan',c))+'</summary><div class="training-course-body"><p class="mut">Turno '+esc(c.shift)+' · '+esc(fmt(c.plannedAt))+' · '+(scheduled?'Programado':closed?'Realizado / encerrado':'Cancelado')+' · '+seen+'/'+c.people.length+' avisos recebidos</p>'+
     machineBlock('plan',c.id,c)+'<p><strong>Programação:</strong> '+esc(c.leader)+'<br><strong>Atividades:</strong> '+((c.activities||[]).map(esc).join('; ')||'Sem vínculo com checklist')+'</p>'+
     (ready?'<p class="mut">Cada colaborador confirma a própria participação pelo perfil. As presenças entram automaticamente no realizado e na capacitação.</p>':scheduled?'<p class="mut">A confirmação de presença será liberada após o horário programado.</p>':'')+
-    c.people.map(p=>'<article class="training-person"><strong>'+esc(p.name)+'</strong>'+receiptLine(p)+
+    '<div class="training-actions plan-edit-actions">'+(canEditTrainingPlan(c)?'<button type="button" class="b" data-plan-edit="'+esc(c.id)+'">Editar programação</button>':scheduled?'<p class="mut plan-edit-restriction">'+(planAttendanceLinked(c)?'Edição bloqueada: já existe participação vinculada.':'Edição bloqueada para preservar o registro.')+'</p>':'')+(canCancelTrainingPlan(c)?'<button type="button" class="g" data-plan-cancel="'+esc(c.id)+'">Cancelar programação</button>':scheduled?'<p class="mut plan-edit-restriction">Cancelamento bloqueado para preservar a participação.</p>':'')+'</div>'+c.people.map(p=>'<article class="training-person"><strong>'+esc(p.name)+'</strong>'+receiptLine(p)+
      (p.absence?'<p class="mut">Escala publicada: '+esc(p.absence)+'</p>':'')+
      '<p>'+ (p.status==='present'?'✅ Presença validada':p.status==='absent'?'Não participou / contestou':ready?'Aguardando confirmação de presença':'Aguardando horário')+'</p>'+
      (scheduled&&p.linked&&!p.seenAt?'<button class="b" type="button" data-plan-resend="'+esc(c.id)+'" data-staff="'+esc(p.registration)+'">Reenviar aviso</button><p role="status"></p>':'')+'</article>').join('')+
-     (scheduled&&!c.actualCourseId?'<button type="button" class="g" data-plan-cancel="'+esc(c.id)+'">Cancelar programação</button>':'')+
      (closed&&c.people.some(p=>p.status==='absent')?'<button class="b" type="button" data-plan-rebook="'+esc(c.id)+'">Reprogramar quem não participou</button>':'')+
      '</div></details>';
    })||'<p class="mut">Nenhum treinamento programado neste filtro.</p>';bindTrainingExpansion(plans);bindMachineEditors(plans);
    for(const b of plans.querySelectorAll('[data-plan-resend]'))b.onclick=async()=>{b.disabled=true;const p=b.nextElementSibling;p.textContent='Enviando…';const res=await rpc('panel_monitor_plan_notice',{target:b.dataset.planResend,staff:b.dataset.staff});if(!b.isConnected)return;b.disabled=false;p.textContent=res.error?errorMessage(res.error):res.data?'Aviso enviado ao perfil; aguarde o recebimento confirmado.':'Aviso indisponível.';};
-   for(const b of plans.querySelectorAll('[data-plan-cancel]'))b.onclick=async()=>{if(!window.confirm('Cancelar esta programação e avisar os participantes?'))return;b.disabled=true;const res=await rpc('panel_monitor_plan_cancel',{target:b.dataset.planCancel});if(!live())return;if(res.error||!res.data){b.disabled=false;alert(errorMessage(res.error));return;}void loadPlans();};
+   for(const b of plans.querySelectorAll('[data-plan-edit]'))b.onclick=()=>{const c=planRows.find(t=>String(t.id)===b.dataset.planEdit);if(c)openTrainingPlanEditor(c,b)};
+   for(const b of plans.querySelectorAll('[data-plan-cancel]'))b.onclick=async()=>{if(planEditor?.isConnected||planEditBusy){alert('Conclua ou descarte a edição antes de cancelar.');return}const c=planRows.find(t=>String(t.id)===b.dataset.planCancel);if(!c||!canCancelTrainingPlan(c)){alert('Programação com participação vinculada: o histórico está protegido.');return}if(!window.confirm('Cancelar esta programação e avisar os participantes? O registro continuará no histórico, sem lançar presença.'))return;b.disabled=true;const res=await rpc('panel_monitor_plan_cancel',{target:c.id});if(!live())return;if(res.error||!res.data){b.disabled=false;alert(res.error?planEditError(res.error):'Não foi possível cancelar. Atualize a lista.');return;}await loadPlans();if(live())$('#mo-home-status').textContent='Programação cancelada. Os participantes foram avisados; o histórico foi preservado.';};
    for(const b of plans.querySelectorAll('[data-plan-rebook]'))b.onclick=()=>{
     const c=planRows.find(t=>t.id===b.dataset.planRebook);if(!c)return;
     mode.value='plan';form.elements.namedItem('done').value=localTime(new Date(Date.now()+86400000));syncMode(false);setTemplate({title:c.title,activityIds:c.activityIds,machineIds:machineLink('plan',c)});fshift.value=c.shift;
@@ -6189,7 +6270,7 @@ function aOperationalMonitor(){
    };
   }
   async function loadPlans(){
-   rememberTrainingExpansion(plans);const version=++planTicket;plansLoaded=false;drawTrainingKpis();plans.textContent='Carregando programação…';
+   closeTrainingPlanEditor();rememberTrainingExpansion(plans);const version=++planTicket;plansLoaded=false;drawTrainingKpis();plans.textContent='Carregando programação…';
    const results=await Promise.all(authorizedShifts.map(async t=>({shift:t,r:await rpc('panel_monitor_plan_list',{target_shift:t})})));
    if(!live()||version!==planTicket)return;
    if(results.some(x=>x.r.error)){plans.textContent='Não foi possível consultar toda a programação.';return;}
@@ -6283,7 +6364,7 @@ function aOperationalMonitor(){
   };
   if(draft?.shift||shift.value){fshift.value=draft?.shift||shift.value;void loadPeople();}
   let attendanceRefreshing=false,attendanceMinute=Math.floor(Date.now()/60000);
-  const safeAttendanceRefresh=()=>live()&&!document.hidden&&!home.hidden&&!saving&&listLoaded&&plansLoaded&&!home.querySelector('.training-machine-editor:not([hidden])')&&!(home.contains(document.activeElement)&&document.activeElement.matches('input,select,textarea,[contenteditable]'))&&!home.querySelector('button:disabled:not([id="mo-print-confirm"])')&&['done','plan','history'].includes(listTab);
+  const safeAttendanceRefresh=()=>live()&&!document.hidden&&!home.hidden&&!saving&&!planEditBusy&&!planEditor?.isConnected&&listLoaded&&plansLoaded&&!home.querySelector('.training-machine-editor:not([hidden])')&&!(home.contains(document.activeElement)&&document.activeElement.matches('input,select,textarea,[contenteditable]'))&&!home.querySelector('button:disabled:not([id="mo-print-confirm"])')&&['done','plan','history'].includes(listTab);
   async function refreshAttendance(){
    if(!safeAttendanceRefresh()||attendanceRefreshing)return;
    attendanceRefreshing=true;const cv=courseTicket,pv=planTicket;
