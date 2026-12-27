@@ -8,7 +8,7 @@ BEGIN
  SELECT id INTO plan FROM public.panel_monitor_planned_courses WHERE actual_course_id=NEW.course_id AND status='scheduled' FOR UPDATE;
  IF plan IS NULL THEN RETURN NEW; END IF;
  UPDATE public.panel_monitor_planned_people SET status=CASE WHEN NEW.status='confirmed' THEN 'present' ELSE 'absent' END,
-  seen_at=coalesce(seen_at,NEW.response_at),seen_by=coalesce(seen_by,NEW.response_by)
+  seen_at=CASE WHEN public.panel_monitor_course_account(NEW.registration)=NEW.response_by THEN coalesce(seen_at,NEW.response_at) ELSE seen_at END,seen_by=CASE WHEN public.panel_monitor_course_account(NEW.registration)=NEW.response_by THEN coalesce(seen_by,NEW.response_by) ELSE seen_by END
  WHERE plan_id=plan AND registration=NEW.registration;
  IF NOT EXISTS(SELECT 1 FROM public.panel_monitor_planned_people WHERE plan_id=plan AND status='scheduled') THEN
   UPDATE public.panel_monitor_planned_courses SET status='closed',completed_at=clock_timestamp(),completed_by=NEW.response_by WHERE id=plan;
@@ -64,7 +64,7 @@ BEGIN
  SELECT id INTO plan FROM public.panel_ref_monitor_planned_courses WHERE actual_course_id=NEW.course_id AND status='scheduled' FOR UPDATE;
  IF plan IS NULL THEN RETURN NEW; END IF;
  UPDATE public.panel_ref_monitor_planned_people SET status=CASE WHEN NEW.status='confirmed' THEN 'present' ELSE 'absent' END,
-  seen_at=coalesce(seen_at,NEW.response_at),seen_by=coalesce(seen_by,NEW.response_by)
+  seen_at=CASE WHEN public.panel_ref_monitor_course_account(NEW.registration)=NEW.response_by THEN coalesce(seen_at,NEW.response_at) ELSE seen_at END,seen_by=CASE WHEN public.panel_ref_monitor_course_account(NEW.registration)=NEW.response_by THEN coalesce(seen_by,NEW.response_by) ELSE seen_by END
  WHERE plan_id=plan AND registration=NEW.registration;
  IF NOT EXISTS(SELECT 1 FROM public.panel_ref_monitor_planned_people WHERE plan_id=plan AND status='scheduled') THEN
   UPDATE public.panel_ref_monitor_planned_courses SET status='closed',completed_at=clock_timestamp(),completed_by=NEW.response_by WHERE id=plan;
@@ -112,24 +112,24 @@ END $$;
 REVOKE ALL ON FUNCTION public.panel_ref_monitor_plan_reply_sync(),public.panel_ref_monitor_plan_link_guard(),public.panel_ref_monitor_plan_attendance_reply(uuid,text,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.panel_ref_monitor_plan_attendance_reply(uuid,text,text,text) TO authenticated;
 
--- Catalog assignments propagate to matching older records only if no session link exists. Explicit mappings (including general) are preserved.
+-- Catalog assignments propagate to matching older records only if no session link exists. Nonempty explicit session mappings are preserved; old empty links inherit the exact catalogue mapping.
 CREATE FUNCTION public.panel_training_template_propagate() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  IF NEW.kind<>'template' OR cardinality(NEW.machines)=0 THEN RETURN NEW; END IF;
  IF NEW.sector='envase' THEN
  INSERT INTO public.panel_training_machine_links(sector,kind,record_key,machines,updated_by)
  SELECT NEW.sector,'course',c.id::text,NEW.machines,NEW.updated_by FROM public.panel_monitor_courses c
- WHERE c.title=NEW.title AND coalesce((SELECT array_agg(a.activity ORDER BY a.activity) FROM public.panel_monitor_course_activities a WHERE a.course_id=c.id),'{}')=NEW.activities
- ON CONFLICT(sector,kind,record_key) DO NOTHING;
+ WHERE public.panel_training_machine_key(c.title,coalesce((SELECT array_agg(a.activity ORDER BY a.activity) FROM public.panel_monitor_course_activities a WHERE a.course_id=c.id),'{}'))=NEW.record_key
+ ON CONFLICT(sector,kind,record_key) DO UPDATE SET machines=excluded.machines,updated_by=excluded.updated_by,updated_at=clock_timestamp() WHERE cardinality(public.panel_training_machine_links.machines)=0;
  INSERT INTO public.panel_training_machine_links(sector,kind,record_key,machines,updated_by)
- SELECT NEW.sector,'plan',c.id::text,NEW.machines,NEW.updated_by FROM public.panel_monitor_planned_courses c WHERE c.title=NEW.title AND c.activities=NEW.activities ON CONFLICT(sector,kind,record_key) DO NOTHING;
+ SELECT NEW.sector,'plan',c.id::text,NEW.machines,NEW.updated_by FROM public.panel_monitor_planned_courses c WHERE public.panel_training_machine_key(c.title,c.activities)=NEW.record_key ON CONFLICT(sector,kind,record_key) DO UPDATE SET machines=excluded.machines,updated_by=excluded.updated_by,updated_at=clock_timestamp() WHERE cardinality(public.panel_training_machine_links.machines)=0;
  ELSE
  INSERT INTO public.panel_training_machine_links(sector,kind,record_key,machines,updated_by)
  SELECT NEW.sector,'course',c.id::text,NEW.machines,NEW.updated_by FROM public.panel_ref_monitor_courses c
- WHERE c.title=NEW.title AND coalesce((SELECT array_agg(a.activity ORDER BY a.activity) FROM public.panel_ref_monitor_course_activities a WHERE a.course_id=c.id),'{}')=NEW.activities
- ON CONFLICT(sector,kind,record_key) DO NOTHING;
+ WHERE public.panel_training_machine_key(c.title,coalesce((SELECT array_agg(a.activity ORDER BY a.activity) FROM public.panel_ref_monitor_course_activities a WHERE a.course_id=c.id),'{}'))=NEW.record_key
+ ON CONFLICT(sector,kind,record_key) DO UPDATE SET machines=excluded.machines,updated_by=excluded.updated_by,updated_at=clock_timestamp() WHERE cardinality(public.panel_training_machine_links.machines)=0;
  INSERT INTO public.panel_training_machine_links(sector,kind,record_key,machines,updated_by)
- SELECT NEW.sector,'plan',c.id::text,NEW.machines,NEW.updated_by FROM public.panel_ref_monitor_planned_courses c WHERE c.title=NEW.title AND c.activities=NEW.activities ON CONFLICT(sector,kind,record_key) DO NOTHING;
+ SELECT NEW.sector,'plan',c.id::text,NEW.machines,NEW.updated_by FROM public.panel_ref_monitor_planned_courses c WHERE public.panel_training_machine_key(c.title,c.activities)=NEW.record_key ON CONFLICT(sector,kind,record_key) DO UPDATE SET machines=excluded.machines,updated_by=excluded.updated_by,updated_at=clock_timestamp() WHERE cardinality(public.panel_training_machine_links.machines)=0;
  END IF;
  RETURN NEW;
 END $$;
