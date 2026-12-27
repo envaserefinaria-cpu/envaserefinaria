@@ -1391,6 +1391,91 @@ body:has(#checklist-page[open]){overflow:hidden}
  #dashboard .env-kpi-card .kpi-trend{height:26px}
 }
 @media print{#dashboard .ope-kpi,#dashboard .env-kpi-card{break-inside:avoid;box-shadow:none}#dashboard .env-kpi-card.is-primary{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+/* Capacitação técnica, estilos isolados do restante do portal. */
+#mo-content .capacity{display:grid;gap:14px;color:var(--tx);min-width:0;overflow-wrap:anywhere}
+#mo-content .capacity *{box-sizing:border-box}
+#mo-content .capacity h3,#mo-content .capacity h4,#mo-content .capacity p{margin:0}
+#mo-content .capacity .mut{color:var(--mut);font-size:.85rem}
+.capacity .cap-heading{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.capacity .cap-heading h3{font-size:clamp(1.05rem,2.5vw,1.4rem);font-weight:800}
+.capacity .cap-heading p{margin-top:3px!important}
+.capacity .cap-panel{padding:clamp(12px,2vw,18px);border:1px solid var(--bd);border-radius:14px;background:var(--sf);min-width:0;display:grid;gap:12px}
+.capacity [hidden]{display:none!important}
+.capacity .cap-filters{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.capacity label{display:grid;gap:5px;font-size:.84rem;font-weight:650;min-width:0}
+.capacity :is(select,input[type=date],textarea){display:block;width:100%;min-width:0;max-width:100%;min-height:44px;font-size:16px;color:var(--tx);background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:9px;font-weight:400}
+.capacity textarea{resize:vertical;min-height:88px}
+.capacity .cap-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-width:0}
+.capacity .cap-kpi{border:1px solid var(--bd);border-radius:14px;background:var(--sf);display:grid;align-content:start;gap:6px;padding:14px;min-width:0}
+.capacity .cap-kpi.cap-primary{color:#fff;background:linear-gradient(135deg,#104a39,#12684e);border-color:#104a39}
+.capacity .cap-kpi span{font-size:.82rem;font-weight:700}
+.capacity .cap-kpi strong{font-size:clamp(1.3rem,3vw,2.1rem);font-variant-numeric:tabular-nums;line-height:1.15;letter-spacing:-.03em}
+.capacity .cap-kpi small{color:var(--mut);font-size:.75rem;line-height:1.4}
+.capacity .cap-kpi.cap-primary small{color:#d6ede4}
+.capacity .cap-table-wrap{width:100%;max-width:100%;overflow:auto;border:1px solid var(--bd);border-radius:9px}
+.capacity .cap-table{border-collapse:collapse;width:100%;table-layout:auto;min-width:600px}
+.capacity .cap-table th,.capacity .cap-table td{font-size:.79rem;padding:8px 9px;vertical-align:middle;border-bottom:1px solid var(--bd);text-align:center;white-space:normal}
+.capacity .cap-table thead th{min-width:106px;background:var(--hd);color:var(--mut);font-weight:700;line-height:1.3}
+.capacity .cap-table tr>*:first-child{position:sticky;left:0;text-align:left;background:var(--sf);min-width:180px;max-width:260px;z-index:1}
+.capacity .cap-table thead th:first-child{background:var(--hd);z-index:2}
+.capacity .cap-table tbody tr.cap-current td,.capacity .cap-table tbody tr.cap-current th{background:color-mix(in srgb,var(--ok) 8%,var(--sf))}
+.capacity .cap-table th small{display:block;color:var(--mut);font-size:.74rem;font-weight:400}
+.capacity button.cap-person-name,.capacity button.cap-cell{background:none;border:0;color:inherit;padding:0;font:inherit;text-align:inherit;min-height:42px;cursor:pointer}
+.capacity button.cap-person-name{font-weight:750;min-height:30px}
+.capacity button.cap-cell{min-width:72px}
+.capacity button.cap-cell:focus-visible,.capacity button.cap-person-name:focus-visible{outline:2px solid var(--pri);outline-offset:3px}
+.capacity .cap-badge{display:inline-flex;align-items:center;justify-content:center;padding:5px 10px;border-radius:8px;min-width:52px;font-size:.76rem;font-weight:750;white-space:nowrap}
+.capacity .cap-n4{color:#fff;background:#0d6a4e}.capacity .cap-n3{color:#0f6543;background:#d9f0e4}.capacity .cap-n2{color:#765707;background:#fbefcd}.capacity .cap-n1{color:#854a10;background:#f7e5d1}.capacity .cap-n0{color:#475b58;background:#e7edeb}
+.capacity .cap-not-expected{display:inline-block;color:var(--mut);padding:4px 12px}
+.capacity .cap-mobile-roster{display:none}
+.capacity .cap-profile-grid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(180px,1fr);gap:12px;align-items:start}
+.capacity .cap-pill{border-radius:999px;padding:5px 10px;background:#d9f0e4;color:#0f6543;font-size:.75rem;font-weight:700}
+.capacity .cap-progress{display:grid;gap:7px;min-width:0}
+.capacity .cap-progress>div:first-child{display:flex;justify-content:space-between;gap:10px;color:var(--mut);font-size:.85rem;font-weight:700}
+.capacity .cap-progress strong{color:var(--tx);white-space:nowrap}
+.capacity .cap-track{height:9px;border-radius:9px;overflow:hidden;background:var(--bd)}
+.capacity .cap-track i{display:block;background:#117652;height:100%;border-radius:9px}
+.capacity .cap-track i.secondary{background:#569478}
+.capacity .cap-legend{align-content:start}
+.capacity .cap-legend>div{display:flex;align-items:center;gap:8px;font-size:.82rem}
+.capacity .cap-next{padding:10px 12px;border-radius:8px;background:var(--hd);font-size:.85rem}
+.capacity .cap-skill-list{display:grid;gap:8px}
+.capacity .cap-skill{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(70px,.65fr) minmax(0,1fr);gap:8px 10px;align-items:center;background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:12px;min-width:0}
+.capacity .cap-skill small{display:block;font-size:.73rem;color:var(--mut);margin-top:2px}
+.capacity .cap-skill-training{min-width:0}
+.capacity .cap-training{display:inline-block;border-radius:6px;padding:3px 7px;background:var(--hd);color:var(--mut);font-size:.73rem;line-height:1.3;font-weight:650}
+.capacity .cap-training-confirmed{background:#d9f0e4;color:#0f6543}.capacity .cap-training-pending{background:#fbefcd;color:#765707}.capacity .cap-training-contested{background:#fbe0e0;color:#892525}
+.capacity .cap-skill .cap-evidence{grid-column:1/-1;font-size:.8rem;color:var(--mut);line-height:1.5}
+.capacity .cap-skill-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.capacity .cap-skill-actions button{flex:1;min-height:40px}
+.capacity .cap-editor{scroll-margin-top:100px}
+.capacity .cap-editor form{display:grid;gap:12px;min-width:0}
+.capacity .cap-editor-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.capacity .cap-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.capacity :is(button.b,button.g){min-width:0;max-width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+.capacity .cap-history{scroll-margin-top:100px}
+.capacity .cap-history-event{padding:10px 0;border-bottom:1px solid var(--bd);display:grid;gap:4px;font-size:.85rem}
+.capacity .cap-history-event p{color:var(--mut)}
+.capacity .cap-empty{padding:14px;color:var(--mut);border:1px dashed var(--bd);border-radius:10px}
+.capacity .cap-foot{padding-bottom:4px;line-height:1.4}
+@media(max-width:950px){.capacity .cap-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.capacity .cap-profile-grid{grid-template-columns:minmax(0,1fr)}.capacity .cap-legend{grid-template-columns:repeat(2,minmax(0,1fr))}.capacity .cap-legend h4{grid-column:1/-1}}
+@media(max-width:739px){
+ .capacity .cap-table-wrap{display:none}
+ .capacity .cap-mobile-roster{display:grid;gap:6px}
+ .capacity .cap-mobile-roster button{display:flex;justify-content:space-between;gap:8px;text-align:left;background:var(--hd);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:10px;min-height:54px;font:inherit}
+ .capacity .cap-mobile-roster button[aria-pressed=true]{border-color:#16805c;background:color-mix(in srgb,var(--ok) 10%,var(--sf))}
+ .capacity .cap-mobile-roster button span:last-child{flex:none;font-weight:700;align-self:center;color:var(--ok)}
+ .capacity .cap-mobile-roster small{display:block;color:var(--mut);font-size:.72rem;margin-top:2px}
+ .capacity .cap-kpis{gap:7px}
+ .capacity .cap-kpi{padding:9px;gap:5px;border-radius:10px}
+ .capacity .cap-kpi span{font-size:.72rem;line-height:1.3}
+ .capacity .cap-kpi strong{font-size:clamp(1.1rem,5vw,1.45rem)}
+ .capacity .cap-kpi small{font-size:.66rem}
+ .capacity .cap-skill{grid-template-columns:minmax(0,1fr) minmax(86px,auto)}
+ .capacity .cap-skill-training{grid-column:1/-1}
+ .capacity .cap-editor-fields,.capacity .cap-actions{grid-template-columns:minmax(0,1fr)}
+}
+
 </style><link rel="stylesheet" href="./painel-glass.css?v=a5fe9a49eaee">
 </head><body class="home coamo-glass">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -5184,28 +5269,169 @@ async function loadMyPerformance(){
 
 function vOperationalMonitor(){
  return '<section class="card"><h2>Monitoramento Operacional</h2><p id="mo-intro" class="mut">Só entram checklists finalizados e recebidos. Folga, banco de horas aprovado e férias da escala publicada não contam na nota.</p>'+
- '<div class="bar" role="group" aria-label="Seções do monitoramento" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch"><button type="button" id="mo-results" class="b" aria-pressed="true">Notas e checklists</button><button type="button" id="mo-trainings" class="b" aria-pressed="false">Treinamentos</button><button type="button" id="mo-stages" class="b" aria-pressed="false">Relatórios por etapa</button><button type="button" id="mo-hour-review" class="b" aria-pressed="false">Revisar desvios por hora</button></div>'+
+ '<div class="bar" role="group" aria-label="Seções do monitoramento" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch"><button type="button" id="mo-results" class="b" aria-pressed="true">Notas e checklists</button><button type="button" id="mo-trainings" class="b" aria-pressed="false">Treinamentos</button><button type="button" id="mo-capacity" class="b" aria-pressed="false">Capacitação</button><button type="button" id="mo-stages" class="b" aria-pressed="false">Relatórios por etapa</button><button type="button" id="mo-hour-review" class="b" aria-pressed="false">Revisar desvios por hora</button></div>'+
  '<div id="mo-filters" class="bar"><label>Mês <input type="month" id="mo-month" value="'+monitorMonthDefault()+'"></label>'+
  '<label>Turno <select id="mo-shift">'+monitorOptions([["A","A"],["B","B"],["C","C"]],"Todos os turnos")+'</select></label>'+
  '<label>Gestor <select id="mo-leader"><option value="">Todos os gestores</option></select></label></div>'+
  '<p id="mo-status" role="status"></p><div id="mo-content"></div></section>';
 }
+/* Capacitação técnica — não participa da avaliação mensal nem altera registros de treinamento. */
+function drawOperationalCapacity(root,status,active){
+ const q=s=>root.querySelector(s), qa=s=>[...root.querySelectorAll(s)];
+ const levels={1:'Conhece',2:'Com apoio',3:'Autônomo',4:'Multiplicador'};
+ const areas={limpa:'Área limpa',seca:'Área seca',utilidades:'Utilidades',geral:'Treinamento geral'};
+ const trainingNames={confirmed:'Confirmado',pending:'Aguardando confirmação',contested:'Contestado',legacy:'Registro anterior',none:'Sem registro'};
+ const fmtDate=v=>v?String(v).slice(0,10).split('-').reverse().join('/'):'—';
+ const fmtTime=v=>v?new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Campo_Grande',dateStyle:'short',timeStyle:'short'}).format(new Date(v)):'—';
+ const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Campo_Grande',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const field=(value,label)=>'<option value="'+esc(value)+'">'+esc(label)+'</option>';
+ const badge=(n)=>'<span class="cap-badge cap-n'+(levels[n]?n:'0')+'">'+(levels[n]?'N'+n:'A avaliar')+'</span>';
+ const figures=rows=>({total:rows.length,autonomous:rows.filter(r=>r.level>=3).length,confirmed:rows.filter(r=>r.training==='confirmed').length,pending:rows.filter(r=>r.level==null).length});
+ const ratio=(n,d)=>d?n+' de '+d:'—';
+ const score=(n,d)=>d?Math.round(n*100/d):0;
+ const bar=(title,n,d,tone='')=>'<div class="cap-progress"><div><span>'+title+'</span><strong>'+ratio(n,d)+'</strong></div><div class="cap-track" aria-hidden="true"><i class="'+tone+'" style="width:'+score(n,d)+'%"></i></div></div>';
+ const state={shift:'',manager:'',person:'',area:'',sel:'',editing:false,historyKey:'',historyStaff:'',historyToken:0};
+ let data=null,loading=false,saveBusy=false,requestId=null,fingerprint='';
+ const rpc=async(name,args)=>{try{return await supabaseClient.rpc(name,args);}catch{return {error:{code:'NETWORK'}}}};
+ const getPeople=()=>data.people.filter(p=>(!state.shift||p.shift===state.shift)&&(!state.manager||p.manager===state.manager)&&(!state.person||p.registration===state.person));
+ const getRows=()=>{const roster=new Set(getPeople().map(p=>p.registration));return data.expected.filter(e=>roster.has(e.registration)&&(!state.area||e.area===state.area));};
+ const getCatalog=()=>[...new Map([...data.expected.map(e=>({key:e.key,label:e.label,area:e.area})),...data.catalog].map(c=>[c.key,c])).values()].sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'));
+ const trainingDetail=e=>'<span class="cap-training cap-training-'+esc(e.training||'none')+'">'+esc(trainingNames[e.training]||trainingNames.none)+'</span>'+(e.trainingDate?' <small>'+esc(fmtTime(e.trainingDate))+'</small>':'');
+ function syncValue(id,value){const node=q(id);if(node&&[...node.options].some(o=>o.value===value))node.value=value;else if(node)node.value='';return node?.value||'';}
+ function changeFilter(name,value){
+  if(saveBusy)return;
+  if(state.editing&&!window.confirm('Descartar o preenchimento desta avaliação?')){syncValue('#cap-'+name,state[name]);return}
+  state.editing=false; state.historyToken++;state[name]=value;
+  if(name==='shift'){state.manager='';state.person='';}
+  if(name==='manager')state.person='';
+  draw();
+ }
+ function draw(){
+  if(!active()||!data)return;
+  const shiftPeople=data.people.filter(p=>!state.shift||p.shift===state.shift);
+  const managers=[...new Set(shiftPeople.map(p=>p.manager))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  if(state.manager&&!managers.includes(state.manager))state.manager='';
+  const filteredPeople=shiftPeople.filter(p=>!state.manager||p.manager===state.manager);
+  if(state.person&&!filteredPeople.some(p=>p.registration===state.person))state.person='';
+  const people=getPeople(), rows=getRows(), totals=figures(rows);
+  if(!people.some(p=>p.registration===state.sel))state.sel=people[0]?.registration||'';
+  const selected=people.find(p=>p.registration===state.sel);
+  const cards=[
+   ['Autonomia validada',totals.total?totals.autonomous+' / '+totals.total:'—',totals.total?score(totals.autonomous,totals.total)+'% das competências esperadas':'Defina as competências esperadas'],
+   ['Cobertura de treinamento',totals.total?totals.confirmed+' / '+totals.total:'—','Treinamento com confirmação individual'],
+   ['A avaliar',totals.pending.toString(),'Competências ainda não verificadas']
+  ].map(([label,value,note],i)=>'<article class="cap-kpi'+(!i?' cap-primary':'')+'"><span>'+label+'</span><strong>'+value+'</strong><small>'+note+'</small></article>').join('');
+  const columns=[...new Map(rows.map(e=>[e.key,{key:e.key,label:e.label,area:e.area}])).values()].sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'));
+  const rowMap=new Map(rows.map(e=>[e.registration+'\u001f'+e.key,e]));
+  const matrix=columns.length?'<div class="cap-table-wrap" tabindex="0" role="region" aria-label="Matriz de competência, role horizontalmente quando necessário"><table class="cap-table" data-responsive-table="true"><thead><tr><th scope="col">Colaborador</th>'+columns.map(c=>'<th scope="col" title="'+esc(c.label)+'">'+esc(c.label)+'</th>').join('')+'<th scope="col">Autonomia</th></tr></thead><tbody>'+people.map(p=>{
+   const f=figures(rows.filter(e=>e.registration===p.registration));
+   return '<tr class="'+(state.sel===p.registration?'cap-current':'')+'"><th scope="row"><button class="cap-person-name" type="button" data-cap-person="'+esc(p.registration)+'">'+esc(p.name)+'</button><small>'+esc(p.position||'Colaborador')+' · '+esc(p.shift)+'</small></th>'+columns.map(c=>{
+    const e=rowMap.get(p.registration+'\u001f'+c.key);return '<td>'+(e?'<button class="cap-cell" type="button" data-cap-edit="'+esc(c.key)+'" data-staff="'+esc(p.registration)+'" aria-label="'+esc(p.name+' · '+c.label+' · '+(levels[e.level]||'A avaliar'))+'">'+badge(e.level)+'</button>':'<span class="cap-not-expected" title="Não prevista para este colaborador">—</span>')+'</td>';
+   }).join('')+'<td><b>'+ratio(f.autonomous,f.total)+'</b></td></tr>';
+  }).join('')+'</tbody></table></div>':'<p class="cap-empty">Nenhuma competência esperada para este filtro. Use “Definir ou avaliar” e adicione as competências relevantes, colaborador por colaborador.</p>';
+  const mobile=people.length?'<div class="cap-mobile-roster">'+people.map(p=>{const f=figures(rows.filter(e=>e.registration===p.registration));return '<button type="button" data-cap-person="'+esc(p.registration)+'" aria-pressed="'+String(state.sel===p.registration)+'"><span><b>'+esc(p.name)+'</b><small>'+esc(p.position||'Colaborador')+' · Turno '+esc(p.shift)+'</small></span><span>'+ratio(f.autonomous,f.total)+' ›</span></button>';}).join('')+'</div>':'';
+  const legend='<aside class="cap-panel cap-legend"><h4>Legenda de domínio</h4>'+[4,3,2,1,0].map(n=>'<div>'+badge(n)+' <span>'+esc(levels[n]||'Ainda não verificado')+'</span></div>').join('')+'<div><span class="cap-not-expected">—</span> <span>Não prevista</span></div></aside>';
+  const profile=selected?(()=>{
+   const list=rows.filter(e=>e.registration===selected.registration),f=figures(list),next=list.filter(e=>e.level==null||e.level<3);
+   return '<section class="cap-panel cap-profile" aria-label="Perfil individual"><div class="cap-heading"><div><h3>'+esc(selected.name)+'</h3><p class="mut">'+esc(selected.position||'Colaborador')+' · Turno '+esc(selected.shift)+' · '+esc(selected.manager)+'</p></div><span class="cap-pill">Perfil individual</span></div>'+
+    bar('Autonomia validada',f.autonomous,f.total)+bar('Treinamentos confirmados',f.confirmed,f.total,'secondary')+
+    (next.length?'<p class="cap-next"><strong>Prioridades:</strong> '+esc(next.slice(0,3).map(x=>(x.level==null?'avaliar ':'desenvolver ')+x.label).join('; '))+(next.length>3?' · +'+(next.length-3)+' competência(s)':'')+'</p>':'<p class="cap-next">'+(f.total?'Todas as competências previstas têm autonomia validada.':'Defina as competências esperadas para este colaborador.')+'</p>')+
+    (list.length?'<div class="cap-skill-list">'+list.map(e=>'<article class="cap-skill"><div><strong>'+esc(e.label)+'</strong><small>'+esc(areas[e.area]||e.area)+'</small></div><div>'+badge(e.level)+'<small>'+esc(levels[e.level]||'A avaliar')+'</small></div><div class="cap-skill-training"><small>Treinamento</small>'+trainingDetail(e)+'</div><p class="cap-evidence">'+(e.level==null?'Aguardando observação prática.':'Validado em '+esc(fmtDate(e.assessmentDay))+' por '+esc(e.assessor||'Gestão')+'. '+esc(e.evidence||''))+'</p><div class="cap-skill-actions"><button class="g" type="button" data-cap-edit="'+esc(e.key)+'" data-staff="'+esc(e.registration)+'">Avaliar</button><button class="g" type="button" data-cap-history="'+esc(e.key)+'" data-staff="'+esc(e.registration)+'">Histórico</button></div></article>').join('')+'</div>':'')+'</section>';
+  })():'<section class="cap-panel cap-empty">Nenhum colaborador disponível para estes filtros.</section>';
+  root.innerHTML='<div class="capacity"><div class="cap-heading"><div><h3>Capacitação técnica</h3><p class="mut">Conhecimentos, prática validada e prioridades de desenvolvimento.</p></div><button class="b" type="button" id="cap-new" '+(!people.length?'disabled':'')+'>+ Definir ou avaliar</button></div>'+
+   '<section class="cap-filters cap-panel"><label>Turno<select id="cap-shift">'+field('','Todos os turnos')+data.shifts.map(t=>field(t,'Turno '+t)).join('')+'</select></label><label>Gestor<select id="cap-manager">'+field('','Todos os gestores')+managers.map(n=>field(n,n)).join('')+'</select></label><label>Colaborador<select id="cap-person">'+field('','Todos os colaboradores')+filteredPeople.map(p=>field(p.registration,p.name)).join('')+'</select></label><label>Área<select id="cap-area">'+field('','Todas as áreas')+Object.entries(areas).map(([x,n])=>field(x,n)).join('')+'</select></label></section>'+
+   '<div class="cap-kpis">'+cards+'</div><section class="cap-panel cap-editor" id="cap-editor" hidden></section>'+
+   '<section class="cap-panel cap-matrix"><h3>Matriz de conhecimento</h3><p class="mut">Selecione um colaborador para abrir o perfil. Clique no nível para avaliar.</p>'+matrix+mobile+'</section><div class="cap-profile-grid">'+profile+legend+'</div>'+
+   '<section class="cap-panel cap-history" id="cap-history" hidden></section><p class="mut cap-foot">Níveis validados pela liderança após observação prática. Treinamento registrado não comprova domínio. As competências ainda não avaliadas não são nota negativa e esta matriz não altera a avaliação mensal.</p></div>';
+  for(const key of ['shift','manager','person','area']){syncValue('#cap-'+key,state[key]);q('#cap-'+key).onchange=e=>changeFilter(key,e.target.value)}
+  q('#cap-new').onclick=()=>openEditor(state.sel,'');
+  for(const btn of qa('[data-cap-person]'))btn.onclick=()=>{if(saveBusy)return;if(state.editing&&!window.confirm('Descartar o preenchimento desta avaliação?'))return;state.editing=false;state.sel=btn.dataset.capPerson;state.historyToken++;draw();if(window.innerWidth<740)q('.cap-profile')?.scrollIntoView?.({block:'start'})};
+  for(const btn of qa('[data-cap-edit]'))btn.onclick=()=>openEditor(btn.dataset.staff,btn.dataset.capEdit);
+  for(const btn of qa('[data-cap-history]'))btn.onclick=()=>void showHistory(btn.dataset.staff,btn.dataset.capHistory);
+ }
+ async function refresh(){
+  if(!active()||loading)return;loading=true;status.textContent='Carregando competências e treinamentos…';
+  const res=await rpc('panel_monitor_capacity_data');
+  loading=false;if(!active())return false;
+  if(res.error||!res.data||!Array.isArray(res.data.people)||!Array.isArray(res.data.expected)){
+   status.textContent='Não foi possível carregar a capacitação. Confira a conexão e as permissões.';
+   if(!data){root.innerHTML='<button class="g" id="cap-retry" type="button">Tentar novamente</button>';q('#cap-retry').onclick=()=>void refresh();}
+   return false;
+  }
+  data=res.data;data.catalog=Array.isArray(data.catalog)?data.catalog:[];data.shifts=Array.isArray(data.shifts)?data.shifts:[];
+  status.textContent='';draw();return true;
+ }
+ function openEditor(staff,key){
+  if(!active()||saveBusy)return;
+  if(state.editing&&!window.confirm('Descartar o preenchimento desta avaliação?'))return;
+  const people=getPeople(),catalog=getCatalog(),editor=q('#cap-editor');
+  if(!people.length||!editor)return;
+  state.editing=true;state.historyToken++;requestId=null;fingerprint='';editor.hidden=false;
+  editor.innerHTML='<div class="cap-heading"><h3>Definir ou avaliar competência</h3><button class="g" type="button" id="cap-editor-close">Fechar</button></div>'+
+   '<p class="mut">Escolha somente as competências necessárias ao colaborador. Registre o nível depois de verificar a execução na prática.</p><form id="cap-form">'+
+   '<div class="cap-editor-fields"><label>Colaborador<select required id="cap-e-staff">'+people.map(p=>field(p.registration,p.name+' · '+p.shift)).join('')+'</select></label><label>Competência<select required id="cap-e-key">'+field('','Selecione')+catalog.map(c=>field(c.key,c.label+' · '+(areas[c.area]||c.area))).join('')+'</select></label></div>'+
+   '<p id="cap-e-current" class="cap-next"></p><div class="cap-editor-fields"><label>Nível validado<select id="cap-e-level">'+field('','A avaliar')+[1,2,3,4].map(n=>field(n,'N'+n+' · '+levels[n])).join('')+'</select></label><label>Data da avaliação<input type="date" max="'+today()+'" value="'+today()+'" id="cap-e-date"></label></div>'+
+   '<label>Evidência / observação<textarea id="cap-e-evidence" rows="3" maxlength="1000" placeholder="Descreva a prática observada e o que precisa melhorar."></textarea></label><p class="mut">Para salvar um nível, informe a data e uma evidência. Adicionar sem avaliação não gera pontuação.</p>'+
+   '<div class="cap-actions"><button class="b" type="submit" id="cap-save">Salvar avaliação</button><button class="g" type="button" id="cap-assign">Adicionar à matriz sem avaliar</button><button class="g" type="button" id="cap-remove">Retirar da matriz (manter histórico)</button><button class="g" type="button" id="cap-editor-history">Ver histórico</button></div><p id="cap-e-feedback" role="status"></p></form>';
+  const f=q('#cap-form');syncValue('#cap-e-staff',staff||people[0].registration);syncValue('#cap-e-key',key);
+  function current(){
+   const person=q('#cap-e-staff').value,competence=q('#cap-e-key').value,e=data.expected.find(x=>x.registration===person&&x.key===competence);
+   q('#cap-e-current').textContent=e?'Nível atual: '+(levels[e.level]?'N'+e.level+' · '+levels[e.level]:'A avaliar')+' | Treinamento '+(trainingNames[e.training]||trainingNames.none).toLowerCase():'Competência não prevista para este colaborador.';
+   q('#cap-assign').disabled=!competence||!!e;q('#cap-remove').disabled=!e;q('#cap-save').disabled=!competence;q('#cap-editor-history').disabled=!competence;
+   q('#cap-e-level').value='';q('#cap-e-date').value=today();q('#cap-e-evidence').value='';q('#cap-e-feedback').textContent='';
+  }
+  q('#cap-e-staff').onchange=q('#cap-e-key').onchange=current;current();
+  q('#cap-editor-close').onclick=()=>{if(!saveBusy){state.editing=false;editor.hidden=true}};
+  q('#cap-editor-history').onclick=()=>void showHistory(q('#cap-e-staff').value,q('#cap-e-key').value);
+  async function save(action){
+   if(saveBusy||!active())return;
+   const staff=q('#cap-e-staff').value,key=q('#cap-e-key').value,level=action==='assess'?Number(q('#cap-e-level').value):null,day=action==='assess'?q('#cap-e-date').value:null,evidence=action==='assess'?q('#cap-e-evidence').value.trim():null,feedback=q('#cap-e-feedback');
+   if(!staff||!key){feedback.textContent='Selecione colaborador e competência.';return;}
+   if(action==='assess'&&(!levels[level]||!day||day>today()||!evidence)){feedback.textContent='Informe nível, data válida e evidência da avaliação.';return;}
+   if(action==='remove'&&!window.confirm('Retirar a competência da matriz esperada? O histórico continuará disponível.'))return;
+   const args={target_staff:staff,target_key:key,save_action:action,level_value:level,assessment_day:day,evidence_text:evidence};
+   const fp=JSON.stringify(args);if(fp!==fingerprint||!requestId){requestId=crypto.randomUUID();fingerprint=fp;}
+   saveBusy=true;const controls=[...f.querySelectorAll('input,select,textarea,button')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);feedback.textContent='Salvando…';
+   const res=await rpc('panel_monitor_capacity_write',{request_id:requestId,...args});saveBusy=false;if(!active()||!feedback.isConnected)return;
+   if(res.error||String(res.data||'').toLowerCase()!==requestId.toLowerCase()){
+    controls.forEach(x=>x.disabled=false);feedback.textContent=String(res.error?.code)==='42501'?'Sem autorização para avaliar este turno.':'Não foi possível confirmar a gravação. Os dados permanecem preenchidos. Tente novamente.';return;
+   }
+   state.editing=false;state.sel=staff;state.historyToken++;const updated=await refresh();if(active()&&!updated){feedback.textContent='Registro salvo no banco. Não foi possível atualizar a lista; reabra a aba para conferir.';return;}if(active()&&updated)status.textContent=action==='assess'?'Avaliação salva. Histórico preservado.':action==='assign'?'Competência adicionada como A avaliar.':'Competência retirada da matriz. Histórico preservado.';
+  }
+  f.onsubmit=e=>{e.preventDefault();void save('assess')};q('#cap-assign').onclick=()=>void save('assign');q('#cap-remove').onclick=()=>void save('remove');
+  editor.scrollIntoView?.({block:'start'});
+ }
+ async function showHistory(staff,key){
+  if(!active()||!staff||!key)return;
+  const history=q('#cap-history'),token=++state.historyToken,person=data.people.find(p=>p.registration===staff),competence=getCatalog().find(c=>c.key===key);
+  if(!history)return;
+  history.hidden=false;history.innerHTML='<div class="cap-heading"><h3>Histórico · '+esc(person?.name||'Colaborador')+'</h3><button class="g" type="button" id="cap-history-close">Fechar</button></div><p>'+esc(competence?.label||'Competência')+'</p><div id="cap-history-items" role="status">Carregando…</div>';
+  q('#cap-history-close').onclick=()=>{state.historyToken++;history.hidden=true;};
+  history.scrollIntoView?.({block:'start'});
+  const r=await rpc('panel_monitor_capacity_history',{target_staff:staff,target_key:key});
+  if(!active()||token!==state.historyToken||!history.isConnected)return;
+  const items=q('#cap-history-items');if(r.error||!Array.isArray(r.data)){items.textContent='Não foi possível carregar o histórico.';return;}
+  items.innerHTML=r.data.map(e=>'<article class="cap-history-event"><strong>'+esc(e.kind==='assess'?'N'+e.level+' · '+levels[e.level]:e.kind==='assign'?'Adicionada à matriz':'Retirada da matriz')+'</strong><p>'+esc(e.assessor)+' · Registro '+esc(fmtTime(e.recordedAt))+'</p>'+(e.assessmentDay?'<p>Observação em '+esc(fmtDate(e.assessmentDay))+'</p>':'')+(e.evidence?'<p>'+esc(e.evidence)+'</p>':'')+'</article>').join('')||'<p>Nenhum registro anterior.</p>';
+ }
+ void refresh();
+}
+
 function aOperationalMonitor(){
  const root=$('#mo-content'),month=$('#mo-month'),shift=$('#mo-shift'),leader=$('#mo-leader'),status=$('#mo-status');
  let data, stageData=[], hourDeviations=[], ticket=0, tab='notas';
  const calendarSelection={etapas:'',revisao:''};
  const results=$('#mo-results'), trainings=$('#mo-trainings'), stages=$('#mo-stages'), filters=$('#mo-filters');
- const hourReview=$('#mo-hour-review');
+ const hourReview=$('#mo-hour-review'),capacity=$('#mo-capacity');
  const openTab=next=>{
   if(!active()||next===tab)return;
-  tab=next;++ticket;$('#mo-intro').hidden=tab!=='notas';filters.hidden=tab==='treinamentos';filters.style.display=filters.hidden?'none':'';
+  tab=next;++ticket;$('#mo-intro').hidden=tab!=='notas';filters.hidden=tab==='treinamentos'||tab==='capacitacao';filters.style.display=filters.hidden?'none':'';
   results.setAttribute('aria-pressed',String(tab==='notas'));trainings.setAttribute('aria-pressed',String(tab==='treinamentos'));stages.setAttribute('aria-pressed',String(tab==='etapas'));
   for(const [button,selected] of [[results,tab==='notas'],[trainings,tab==='treinamentos'],[stages,tab==='etapas']])button.style.opacity=selected?'1':'.65';
-  hourReview.setAttribute('aria-pressed',String(tab==='revisao'));hourReview.style.opacity=tab==='revisao'?'1':'.65';
+  hourReview.setAttribute('aria-pressed',String(tab==='revisao'));hourReview.style.opacity=tab==='revisao'?'1':'.65';capacity.setAttribute('aria-pressed',String(tab==='capacitacao'));capacity.style.opacity=tab==='capacitacao'?'1':'.65';
   root.replaceChildren();status.textContent='';
-  if(tab==='revisao')void pullHourReview();else if(tab==='etapas')void pullStages();else if(tab==='notas'||!data)void pull();else drawTraining();
+  if(tab==='capacitacao'){const capToken=ticket;drawOperationalCapacity(root,status,()=>active()&&tab==='capacitacao'&&ticket===capToken);}else if(tab==='revisao')void pullHourReview();else if(tab==='etapas')void pullStages();else if(tab==='notas'||!data)void pull();else drawTraining();
  };
- trainings.style.opacity='.65';stages.style.opacity='.65';
+ trainings.style.opacity='.65';stages.style.opacity='.65';capacity.style.opacity='.65';capacity.onclick=()=>openTab('capacitacao');
  results.onclick=()=>openTab('notas');trainings.onclick=()=>openTab('treinamentos');stages.onclick=()=>openTab('etapas');hourReview.style.opacity='.65';hourReview.onclick=()=>openTab('revisao');
  const failure=()=>status.textContent='Não foi possível concluir. Confira a conexão e as permissões e tente novamente.';
  const active=()=>root.isConnected&&AREA==='envase'&&M==='monitor-operacional'&&canOpenLeadership();
@@ -5630,7 +5856,7 @@ function aOperationalMonitor(){
   root.innerHTML='<div class="mo-calendar-view"><h3>Relatórios por etapa</h3><p class="mut">Escolha um dia para consultar os relatórios recebidos por turno.</p><div class="mo-calendar-layout">'+monitorCalendarMonth(month.value,filter,selected,'etapas')+detail+'</div></div>';
   bindCalendarDay('etapas',drawStages);
  }
- month.onchange=()=>{calendarSelection.etapas=calendarSelection.revisao='';return tab==='revisao'?pullHourReview():tab==='etapas'?pullStages():pull();};shift.onchange=()=>tab==='revisao'?drawHourReview():tab==='etapas'?drawStages():draw();leader.onchange=shift.onchange;void pull();
+ month.onchange=()=>{if(tab==='capacitacao')return;calendarSelection.etapas=calendarSelection.revisao='';return tab==='revisao'?pullHourReview():tab==='etapas'?pullStages():pull();};shift.onchange=()=>tab==='capacitacao'?undefined:tab==='revisao'?drawHourReview():tab==='etapas'?drawStages():draw();leader.onchange=shift.onchange;void pull();
 }
 function bindOperationalChecklistBridge(){
  window.addEventListener('message',async event=>{
