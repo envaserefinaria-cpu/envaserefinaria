@@ -167,8 +167,8 @@ BEGIN
  FROM public.panel_staff s LEFT JOIN public.panel_roster_slots r ON r.sector=target_sector AND r.slot=s.shift LEFT JOIN public.panel_staff l ON l.registration=r.registration
  WHERE s.sector=target_sector AND public.panel_training_machine_lead(target_sector,s.shift)
  ),participation AS (
- SELECT p.registration,c.id,c.title,c.held_at,p.status,p.response_at FROM public.panel_monitor_courses c JOIN public.panel_monitor_course_people p ON p.course_id=c.id JOIN roster r ON r.registration=p.registration WHERE target_sector='envase' AND c.held_at<cutoff
- UNION ALL SELECT p.registration,c.id,c.title,c.held_at,p.status,p.response_at FROM public.panel_ref_monitor_courses c JOIN public.panel_ref_monitor_course_people p ON p.course_id=c.id JOIN roster r ON r.registration=p.registration WHERE target_sector='refinaria' AND c.held_at<cutoff
+ SELECT p.registration,c.id,c.title,c.held_at,p.status,p.response_at,p.response_note FROM public.panel_monitor_courses c JOIN public.panel_monitor_course_people p ON p.course_id=c.id JOIN roster r ON r.registration=p.registration WHERE target_sector='envase' AND c.held_at<cutoff
+ UNION ALL SELECT p.registration,c.id,c.title,c.held_at,p.status,p.response_at,p.response_note FROM public.panel_ref_monitor_courses c JOIN public.panel_ref_monitor_course_people p ON p.course_id=c.id JOIN roster r ON r.registration=p.registration WHERE target_sector='refinaria' AND c.held_at<cutoff
  ),actual AS (
  SELECT p.*,CASE WHEN p.response_at IS NOT NULL AND p.response_at<cutoff THEN p.status ELSE 'pending' END final_status,
  coalesce(l.machines,'{}'::text[]) machine_ids FROM participation p LEFT JOIN public.panel_training_machine_links l ON l.sector=target_sector AND l.kind='course' AND l.record_key=p.id::text
@@ -176,7 +176,7 @@ BEGIN
  SELECT jsonb_build_object(
  'people',coalesce((SELECT jsonb_agg(jsonb_build_object('registration',registration,'name',full_name,'shift',shift,'position',position,'manager',manager) ORDER BY full_name,registration) FROM roster),'[]'),
  'machines',coalesce((SELECT jsonb_agg(jsonb_build_object('id',m.id,'name',m.name) ORDER BY m.name,m.id) FROM public.panel_training_machines m WHERE m.sector=target_sector),'[]'),
- 'records',coalesce((SELECT jsonb_agg(jsonb_build_object('registration',registration,'id',id,'title',title,'heldAt',held_at,'status',final_status,'responseAt',CASE WHEN response_at<cutoff THEN response_at END,'machineIds',machine_ids) ORDER BY held_at DESC,id) FROM actual),'[]')
+ 'records',coalesce((SELECT jsonb_agg(jsonb_build_object('registration',registration,'id',id,'title',title,'heldAt',held_at,'status',final_status,'validation',CASE WHEN final_status='confirmed' THEN CASE WHEN response_note LIKE 'Validado pela Gestão (%' THEN 'management' ELSE 'individual' END END,'responseAt',CASE WHEN response_at<cutoff THEN response_at END,'machineIds',machine_ids) ORDER BY held_at DESC,id) FROM actual),'[]')
  ));
 END $$;
 REVOKE ALL ON FUNCTION public.panel_training_machine_lead(text,text),public.panel_training_machine_manage(text),public.panel_training_machine_key(text,text[]),public.panel_training_machine_canonical(text,text[]),public.panel_training_machine_put(text,text,text,text,text[],text[],boolean) FROM PUBLIC,anon,authenticated;
