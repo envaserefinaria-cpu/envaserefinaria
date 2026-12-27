@@ -1734,6 +1734,65 @@ body:has(#checklist-page[open]){overflow:hidden}
 @container(max-width:820px){#settings-view .cfg-account-layout{grid-template-columns:minmax(0,1fr)}#settings-view .cfg-main-tabs button{flex:1 1 130px}}
 @container(max-width:480px){#settings-view .cfg-main-tabs button:first-child{flex:1 0 100%}#settings-view .cfg-main-tabs button{font-size:12px;padding:8px;flex:1 1 0}#settings-view .cfg-access-tabs button{flex:1 1 0;padding:8px}#settings-view .cfg-access-metrics>div,#settings-view .cfg-access-metrics>div:last-child{display:grid;justify-items:start;align-content:start;padding:10px 8px;gap:4px}#settings-view .cfg-access-metrics small{font-size:11px}#settings-view .cfg-access-metrics small:last-child{font-size:10px}#settings-view .cfg-account-row{padding-inline:4px}#settings-view .cfg-account-row .cfg-account-role{padding-left:0}#settings-view .cfg-account-row .cfg-state{margin-left:0}#settings-view .cfg-account-row>button[data-cfg-row]{padding-inline:9px;font-size:12px}#settings-view input:not([type=checkbox]),#settings-view select{font-size:16px}}
 
+/* Portal COAMO | reestilização geral aprovada — escopo de operação/análises. */
+@media screen{
+ body.coamo-glass:has(#dashboard.coamo-general:not([hidden])){background:#edf3ef}
+ body.coamo-glass:has(#dashboard.coamo-general:not([hidden])) .side{--side-glass:#104a39;background:#104a39;border:0;box-shadow:none;backdrop-filter:none}
+ body.coamo-glass:has(#dashboard.coamo-general:not([hidden])) .side .nav button.on{background:#28654f;box-shadow:none}
+ #dashboard.coamo-general{background:#f1f6f3;--pri:#0d6a4e;--bd:#d6e4dc;--tx:#17352c;--mut:#536f64;--sf:#fff;--hd:#eaf2ed;--sh:none;min-width:0}
+ #dashboard.coamo-general :is(.card,.hero,.kpi,.filters){background:#fff;border-color:#d6e4dc;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:14px;min-width:0}
+ #dashboard.coamo-general .top h1{font-size:clamp(23px,2.6vw,32px);letter-spacing:-.035em;color:#17352c}
+ #dashboard.coamo-general .top p{color:#536f64}
+ #dashboard.coamo-general :is(.card,.kpi){padding:clamp(12px,1.7vw,20px)}
+ #dashboard.coamo-general .card :is(h2,h3){font-size:clamp(15px,1.5vw,19px);font-weight:750;line-height:1.35;margin-bottom:12px;letter-spacing:-.018em}
+ #dashboard.coamo-general :is(.kpihead,.env-kpi-label){font-size:12px;font-weight:650;line-height:1.35}
+ #dashboard.coamo-general .kpi strong{font-size:clamp(19px,2.6vw,28px);white-space:normal;overflow:visible;text-overflow:unset;overflow-wrap:break-word;line-height:1.15;font-variant-numeric:tabular-nums}
+ #dashboard.coamo-general .kpi small{line-height:1.35;display:block}
+ #dashboard.coamo-general .performance-lead .kpi:first-child,#dashboard.coamo-general #v>.grid:first-child>.kpi:first-child{background:#104a39;border-color:#104a39;color:white;--mut:#d1e6d9}
+ #dashboard.coamo-general .performance-lead .kpi:first-child strong,#dashboard.coamo-general #v>.grid:first-child>.kpi:first-child strong{color:white}
+ #dashboard.coamo-general .btn:not(.primary,[data-open-inbox]){border-color:#d6e4dc;background:#fff;box-shadow:none}
+ #dashboard.coamo-general .btn.primary,#dashboard.coamo-general button.b{background:#0d6a4e;border-color:#0d6a4e;color:white;box-shadow:none}
+ #dashboard.coamo-general .tabs{flex-wrap:wrap;overflow:visible;gap:7px}
+ #dashboard.coamo-general .tabs button{white-space:normal;min-height:42px;border-radius:9px}
+ #dashboard.coamo-general .cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:12px;min-width:0}
+ #dashboard.coamo-general th{background:#eaf2ed;text-transform:none;letter-spacing:0;color:#536f64;font-weight:700}
+ #dashboard.coamo-general :is(.table-scroll,.table-wrap,.table-region){border-radius:10px;min-width:0}
+ #dashboard.coamo-general tr:nth-child(even) td{background:#f8fbf9}
+ #dashboard.coamo-general .grid{gap:10px}
+ #dashboard.coamo-general :is(.bar,.actions,.filters) :is(button,select,input:not([type=checkbox]):not([type=radio])){min-height:42px}
+ #dashboard.coamo-general .envase-period-scroll:has(.coamo-chart-scroll){overflow:visible;max-width:100%;min-width:0}
+ #dashboard.coamo-general .coamo-chart-scroll{width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;outline-offset:-2px;padding-bottom:3px}
+ #dashboard.coamo-general .coamo-chart-surface{min-width:var(--coamo-chart-min,100%);width:100%;max-width:none!important;height:var(--coamo-chart-height,300px)!important;position:relative}
+ #dashboard.coamo-general .coamo-chart-surface canvas{max-width:none!important}
+ #dashboard.coamo-general .coamo-chart-hint{font-size:11px;margin:6px 0 3px}
+ #dashboard.coamo-general .coamo-chart-pages{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;margin:8px 0}
+ #dashboard.coamo-general .coamo-chart-pages span{font-size:12px;color:var(--mut)}
+ #dashboard.coamo-general .coamo-chart-annotations{display:flex;flex-wrap:wrap;gap:7px 14px;border-top:1px solid var(--bd);margin:10px 0 0;padding:9px 0;font-size:12px;font-weight:650}
+ #dashboard.coamo-general .coamo-label-values{border-top:1px solid var(--bd);margin-top:9px;max-width:100%;overflow:auto}
+ #dashboard.coamo-general .coamo-label-values summary{font-size:12px;min-height:36px;padding:9px 0;color:var(--mut);font-weight:650;cursor:pointer}
+ #dashboard.coamo-general .coamo-label-table :is(th,td){padding:7px 9px;white-space:nowrap}
+}
+@media screen and (max-width:720px){
+ #dashboard.coamo-general #v>.grid,#dashboard.coamo-general .performance-lead{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #dashboard.coamo-general .kpi{padding:12px}
+ #dashboard.coamo-general .tabs button{flex:1 1 120px;line-height:1.25}
+ #dashboard.coamo-general .cols{grid-template-columns:minmax(0,1fr)}
+ #dashboard.coamo-general .coamo-chart-surface{height:var(--coamo-chart-height,300px)!important}
+ #dashboard.coamo-general :is(.card,.grid,.performance,.cols,.overview){max-width:100%;min-width:0}
+}
+@media print{
+ .coamo-chart-scroll{overflow:visible!important;width:100%!important;max-width:100%!important;padding:0!important}
+ .coamo-chart-surface{min-width:0!important;max-width:100%!important;width:100%!important;height:var(--print-chart-height,300px)!important}
+ .coamo-label-values{display:none!important;overflow:visible!important}
+ .coamo-label-values.coamo-print-values{display:block!important}
+ .coamo-label-values summary{display:none!important}
+ .coamo-label-values table{display:table!important}
+ .coamo-label-values table tr{break-inside:avoid}
+ .coamo-chart-annotations{display:flex;flex-wrap:wrap;gap:8px;font-size:10px;margin:3px 0}
+ .coamo-label-values{break-inside:auto}
+ .card:has(.coamo-label-values),.rsec:has(.coamo-label-values){break-inside:auto!important;page-break-inside:auto!important}
+}
+
 </style><link rel="stylesheet" href="./painel-glass.css?v=a5fe9a49eaee">
 <style>.mo-final-card summary{display:grid;gap:5px;cursor:pointer;overflow-wrap:anywhere}.mo-final-card .mo-final-counts{font-size:.82rem;color:var(--mut);font-weight:650}.mo-final-card .card{min-width:0}.mo-final-card details{padding:8px 0}.mo-final-card h4{margin:8px 0}.mo-final-card ul{padding-inline-start:20px}</style><style>#mo-training-home .training-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}#mo-training-home .training-kpis article{display:grid;gap:5px;padding:14px;border-radius:13px;border:1px solid var(--bd);background:var(--sf);min-width:0}#mo-training-home .training-kpis article:first-child{color:white;background:#104a39;border-color:#104a39}#mo-training-home .training-kpis small{font-weight:650;font-size:.79rem}#mo-training-home .training-kpis strong{font-size:clamp(1.25rem,4vw,1.75rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}@media(max-width:650px){#mo-training-home .training-kpis{gap:6px}#mo-training-home .training-kpis article{padding:9px}#mo-training-home .training-kpis small{font-size:.72rem}}</style>
 <style id="training-compact-list-css">
@@ -3364,10 +3423,161 @@ const chartObserver=typeof IntersectionObserver==='function'?new IntersectionObs
 },{threshold:0.05}):null;
 function clearCharts(){
  chartObserver?.disconnect();
- CH.forEach(chart=>chart.destroy());
+ CH.forEach(chart=>{chart.canvas?.parentElement?.$coamoChartObserver?.disconnect();chart.destroy()});
  CH=[];
 }
 let suppressChartMotion=false;
+/* Valores inline comuns aos gráficos Envase/Refinaria. Nenhuma série ou fórmula é alterada. */
+function coamoLabelText(data,settings,dataset,index){
+ const v=data.datasets[dataset]?.data[index];if(v==null||typeof v!=='number'||!Number.isFinite(v))return null;
+ if(dataset===0&&settings.custom?.[index]!=null)return String(settings.custom[index]);
+ const ds=data.datasets[dataset],unit=settings.units?.[dataset]??settings.units?.[0]??'';
+ const percent=unit==='%'||(!unit&&/%/.test(ds.label||''));
+ const digits=settings.dec==null?(unit==='t'?3:3):Math.max(settings.dec,Math.min(3,(String(v).split('.')[1]||'').length));
+ if(unit==='R$')return 'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const suffix=unit?(unit==='%'?'%':' '+unit):percent?'%':settings.suffix||'';
+ const n=v.toLocaleString('pt-BR',{maximumFractionDigits:digits});
+ return n+suffix;
+}
+function coamoGraphLabels(data,opt={},extra={}){
+ const old=opt.plugins||{},v=old.vl||{},r=old.refineryValues||{},a=old.ac||{},p=old.projectionEnds||{};
+ const type=extra.type,radial=['doughnut','pie','polarArea'].includes(type);
+ const s={enabled:true,units:old.coamoLabelUnit?.units||r.units||[],dec:v.dec??a.dec,custom:old.el?.t,suffix:v.suf||a.suffix||p.unit||'',total:Boolean(v.stack&&v.total||old.envaseReadableLabels?.mode==='extremes'),order:extra.orders||[],delay:a.on?a:null,ends:p.on?p:null,share:!!r.share,radial};
+ return s;
+}
+function coamoGraphOptions(data,opt,settings){
+ const options={...opt,plugins:{...opt.plugins}};
+ // Old annotations are unified below. Retain existing tooltip, legend, callbacks and axes.
+ for(const id of ['el','vl','ac','projectionEnds','refineryValues','envasePeriodValues','envaseReadableLabels'])options.plugins[id]=false;
+ options.plugins.coamoAllLabels=settings;delete options.plugins.coamoLabelUnit;
+ options.layout={...options.layout,padding:{...(typeof options.layout?.padding==='object'?options.layout.padding:{}),top:Math.max(Number(options.layout?.padding?.top)||0,20),right:Math.max(Number(options.layout?.padding?.right)||0,12),left:Math.max(Number(options.layout?.padding?.left)||0,8)}};
+ if(settings.radial){
+  const old=options.plugins.legend||{};
+  const total=data.datasets[0].data.filter(Number.isFinite).reduce((a,b)=>a+b,0);
+  options.plugins.legend={...old,display:true,position:'bottom',labels:{...old.labels,generateLabels(chart){
+   const base=Chart.overrides[chart.config.type]?.plugins?.legend?.labels?.generateLabels||Chart.defaults.plugins.legend.labels.generateLabels;
+   return base(chart).map(item=>{const i=item.index,raw=data.datasets[0].data[i];if(!Number.isFinite(raw))return item;const label=coamoLabelText(data,settings,0,i);return {...item,text:item.text+' · '+label+(settings.share&&total>0?' ('+(100*raw/total).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%)':'')};});
+  }}};
+ }
+ return options;
+}
+function coamoGraphSpace(canvas,data,options,settings,type){
+ if(settings.radial){const wrap=canvas.parentElement;wrap.style.height=Math.max(wrap.clientHeight||255,250+Math.ceil(data.labels.length/3)*24)+'px';return {wrap,settings};}
+ const host=canvas.parentElement, horizontal=options.indexAxis==='y', count=data.labels.length, series=Math.max(1,data.datasets.length+(settings.total?1:0)+(settings.order.length?1:0));
+ const ctx=canvas.getContext('2d');ctx.save();ctx.font='700 12px system-ui,sans-serif';
+ let longest=42;
+ for(let d=0;d<data.datasets.length;d++)for(let i=0;i<count;i++){const t=coamoLabelText(data,settings,d,i);if(t!=null)longest=Math.max(longest,ctx.measureText(t).width+12);}
+ if(settings.order.length)longest=Math.max(longest,...settings.order.filter(Number.isFinite).map(x=>ctx.measureText('Ordem '+x.toLocaleString('pt-BR')).width+12));
+ ctx.restore();
+ const slot=Math.ceil(longest*2+15), pageSize=Math.max(1,Math.floor(7800/slot));
+ const width=Math.min(8000,Math.max(horizontal?Math.max(520,longest+360):0,(horizontal?0:Math.min(count,pageSize)*slot)+150));
+ const height=horizontal?Math.max(host.clientHeight||260,count*Math.max(42,series*18+16)+90):Math.max(host.clientHeight||250,270+Math.max(0,series-3)*19);
+ const wrap=document.createElement('div');wrap.className='coamo-chart-scroll';wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Gráfico com todos os rótulos; deslize horizontalmente quando necessário');
+ host.before(wrap);wrap.append(host);host.classList.add('coamo-chart-surface');host.style.setProperty('--coamo-chart-min',width+'px');host.style.setProperty('--coamo-chart-height',height+'px');
+ const hint=document.createElement('p');hint.className='coamo-chart-hint mut noprint';hint.textContent='Deslize o gráfico para conferir todos os valores.';wrap.after(hint);
+ const sync=()=>{hint.hidden=wrap.scrollWidth<=wrap.clientWidth+2};
+ if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(sync);observer.observe(wrap);host.$coamoChartObserver=observer}
+ requestAnimationFrame(sync);
+ // Keep every category accessible when the range would exceed safe canvas dimensions.
+ let pages=null;if(!horizontal&&count>pageSize){
+  const controls=document.createElement('div');controls.className='coamo-chart-pages noprint';const prev=document.createElement('button'),next=document.createElement('button'),status=document.createElement('span');
+  prev.className=next.className='btn';prev.type=next.type='button';prev.textContent='‹ Anteriores';next.textContent='Próximos ›';status.setAttribute('role','status');controls.append(prev,status,next);hint.after(controls);
+  const axis=options.scales?.x||{};options.scales={...options.scales,x:{...axis,min:0,max:pageSize-1}};
+  let start=0;const set=(chart,n)=>{start=Math.max(0,Math.min(count-1,n));chart.options.scales.x.min=start;chart.options.scales.x.max=Math.min(count-1,start+pageSize-1);prev.disabled=start===0;next.disabled=start+pageSize>=count;status.textContent=(start+1)+'–'+Math.min(count,start+pageSize)+' de '+count;chart.update('none');wrap.scrollLeft=0};
+  pages=chart=>{prev.addEventListener('click',()=>set(chart,Math.max(0,start-pageSize)));next.addEventListener('click',()=>set(chart,start+pageSize));prev.disabled=true;status.textContent='1–'+pageSize+' de '+count;chart.$coamoPage={show:index=>{if(index<start||index>=start+pageSize)set(chart,Math.floor(index/pageSize)*pageSize)},restore:()=>set(chart,start)};};
+ }
+ // Ensure pixels do not exceed safe common mobile canvas limits.
+ options.devicePixelRatio=Math.min(window.devicePixelRatio||1,Math.max(1,Math.floor(12000/Math.max(width,height))));
+ return {wrap,host,pages,settings};
+}
+function coamoChartLabelsAfterDraw(chart,args,s){
+ if(!s?.enabled)return;
+ const area=chart.chartArea,g=chart.ctx;if(!area||!g)return;
+ const placed=[],missing=[];chart.$coamoLabels={placed,missing};
+ g.save();g.font='700 11px system-ui,sans-serif';g.textBaseline='middle';g.textAlign='center';g.lineWidth=3;g.lineJoin='round';
+ const data=chart.data,horizontal=chart.options.indexAxis==='y',x=chart.scales.x,y=chart.scales.y;
+ const tx='#183b30',sf='#fff';
+ const rendered=(t,cx,cy,color,kind,d,i,anchor)=>{
+  const w=g.measureText(t).width+7,box={l:cx-w/2,r:cx+w/2,t:cy-7,b:cy+7,kind,d,i,text:t,x:cx,y:cy};
+  if(placed.some(b=>box.l<b.r+2&&box.r>b.l-2&&box.t<b.b+2&&box.b>b.t-2))return false;
+  if(cx-w/2<3||cx+w/2>chart.width-3||cy<8||cy>chart.height-8)return false;
+  if(anchor&&Math.hypot(anchor.x-cx,anchor.y-cy)>18){g.save();g.strokeStyle=color||tx;g.globalAlpha=.48;g.lineWidth=.75;g.beginPath();g.moveTo(anchor.x,anchor.y);g.lineTo(cx,cy+(anchor.y>cy?7:-7));g.stroke();g.restore();}
+  g.fillStyle=sf;g.fillRect(box.l,box.t,w,14);g.fillStyle=color||tx;g.fillText(t,cx,cy);
+  placed.push(box);return true;
+ };
+ function colorFor(index,i){const ds=data.datasets[index],raw=ds.borderColor||ds.backgroundColor;const c=Array.isArray(raw)?raw[i]:raw;return typeof c==='string'&&/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)?c:tx;}
+ const onScreen=(cat,i)=>!cat||!Number.isFinite(cat.min)||i>=Math.ceil(cat.min)&&i<=Math.floor(cat.max);
+ if(s.radial){
+  for(const [di,ds] of data.datasets.entries())if(chart.isDatasetVisible(di)){
+   const meta=chart.getDatasetMeta(di);meta.data.forEach((p,i)=>{
+    const t=coamoLabelText(data,s,di,i);if(t==null||!chart.getDataVisibility(i)||!p)return;
+    const pt=p.tooltipPosition(),w=g.measureText(t).width+9;
+    // Tiny/zero segments are represented by the always-visible numeric legend.
+    const angle=Math.abs(p.endAngle-p.startAngle),rad=(p.innerRadius+p.outerRadius)/2;
+    if(angle*rad<w||!rendered(t,pt.x,pt.y,tx,'slice',di,i))missing.push({d:di,i,text:t,legend:true});
+   });
+  }g.restore();return;
+ }
+ if(!x||!y){g.restore();return}
+ const cat=horizontal?y:x;
+ function candidate(t,px,py,color,kind,d,i,anchor){
+  const half=(g.measureText(t).width+7)/2, center=cat.getPixelForValue(i);
+  const prev=i>0?cat.getPixelForValue(i-1):center-(cat.getPixelForValue(i+1)-center||area.width);
+  const next=i<data.labels.length-1?cat.getPixelForValue(i+1):center+(center-prev||area.width);
+  const band=data.labels.length===1?(horizontal?area.height:area.width):Math.max(18,Math.min(Math.abs(center-prev)||99999,Math.abs(next-center)||99999));
+  let minX=area.left+half,maxX=area.right-half,minY=area.top-11,maxY=area.bottom-7;
+  if(horizontal){minY=Math.max(minY,center-band/2+8);maxY=Math.min(maxY,center+band/2-8);maxX=Math.min(chart.width-half-3,area.right+Math.max(0,chart.width-area.right-half-5));}
+  else{minX=Math.max(minX,center-band/2+half+2);maxX=Math.min(maxX,center+band/2-half-2);}
+  if(minX>maxX||minY>maxY)return false;
+  const bound=(v,a,b)=>Math.max(a,Math.min(b,v)),X=bound(px,minX,maxX),Y=bound(py,minY,maxY);
+  const yOffsets=[0];for(let dY=16;dY<maxY-minY+16;dY+=16)yOffsets.push(-dY,dY);
+  const xOffsets=horizontal?[0,-half-6,half+6,-2*half-12,2*half+12]:[0];
+  for(const dy of yOffsets){const cy=bound(Y+dy,minY,maxY);for(const dx of xOffsets){const cx=bound(X+dx,minX,maxX);if(rendered(t,cx,cy,tx,kind,d,i,anchor))return true;}}
+  return false;
+ }
+ for(let i=0;i<data.labels.length;i++){
+  if(!onScreen(cat,i))continue;
+  const stack=[];
+  for(let di=0;di<data.datasets.length;di++){
+   if(!chart.isDatasetVisible(di))continue;
+   const meta=chart.getDatasetMeta(di),p=meta.data[i],t=coamoLabelText(data,s,di,i);if(t==null||!p||p.skip||!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
+   const bar=meta.type==='bar',raw=data.datasets[di].data[i],anchor={x:p.x,y:p.y},color=colorFor(di,i);
+   if(bar)stack.push({raw,p,di});
+   const px=horizontal?(bar?Math.max(p.x,p.base)+(g.measureText(t).width+7)/2+5:p.x):p.x;
+   const py=horizontal?p.y:bar&&s.total&&Math.abs(p.base-p.y)>19?(p.base+p.y)/2:p.y-10;
+   if(!candidate(t,px,py,bar?tx:color,bar?'bar':'point',di,i,anchor))missing.push({d:di,i,text:t});
+  }
+  if(s.total&&stack.length){const total=stack.reduce((a,b)=>a+b.raw,0);const t=total.toLocaleString('pt-BR',{maximumFractionDigits:s.dec??3});const edge=stack[stack.length-1].p;const px=horizontal?Math.max(...stack.map(o=>Math.max(o.p.x,o.p.base)))+(g.measureText(t).width+7)/2+4:edge.x;const py=horizontal?edge.y:Math.min(...stack.map(o=>o.p.y))-15;if(!candidate(t,px,py,tx,'total',-1,i,{x:px,y:py}))missing.push({d:-1,i,text:t});}
+  if(Number.isFinite(s.order?.[i])){const val=s.order[i],t='Ordem '+val.toLocaleString('pt-BR'),px=x.getPixelForValue(i),py=y.getPixelForValue(val)-9;if(!candidate(t,px,py,css('--er'),'order',-2,i,{x:px,y:py+9}))missing.push({d:-2,i,text:t});}
+ }
+ g.restore();
+}
+const coamoAllLabels={id:'coamoAllLabels',descriptors:{_scriptable:false,_indexable:false},afterDraw:coamoChartLabelsAfterDraw};
+window.Chart?.register(coamoAllLabels);
+function coamoGraphAttach(chart,space,settings){
+ const canvas=chart.canvas, target=space.wrap, data=chart.data;
+ if(!chart.$coamoAttached)space.pages?.(chart);chart.$coamoAttached=true;
+ chart.$coamoDetail?.remove();chart.$coamoNote?.remove();chart.$coamoNote=null;
+ chart.$coamoRefresh=(updated=settings)=>coamoGraphAttach(chart,space,updated);
+ const note=document.createElement('div');note.className='coamo-chart-annotations';
+ const annotations=[];
+ if(settings.delay){
+  const a=settings.delay,actual=data.datasets[0]?.data,order=data.datasets[a.orderIndex??1]?.data;let biggest=0,idx=-1;
+  if(actual&&order)actual.forEach((v,i)=>{if(v==null||order[i]==null||(a.closed&&!a.closed[i]))return;let diff=order[i]-v;if(diff>biggest){biggest=diff;idx=i}});
+  if(idx>=0)annotations.push('Maior atraso: −'+biggest.toLocaleString('pt-BR',{maximumFractionDigits:a.dec??2})+(a.suffix||'')+' ('+data.labels[idx]+')');
+  if(!a.onlyDelay&&actual&&order){const i=data.labels.length-1;if(Number.isFinite(actual[i])&&Number.isFinite(order[i])){const diff=actual[i]-order[i];annotations.push('Desvio final: '+(diff>0?'+':'')+diff.toLocaleString('pt-BR',{maximumFractionDigits:a.dec??2})+(a.suffix||''));}}
+ }
+ if(settings.ends){const i=data.labels.length-1;for(const [idx,label] of [[1,'Projeção final'],[2,'Meta mensal']]){const t=coamoLabelText(data,settings,idx,i);if(t!=null)annotations.push(label+': '+t)}}
+ if(settings.total){const totals=data.labels.map((_,i)=>{const l=data.datasets.map(d=>d.data[i]).filter(Number.isFinite);return l.length?l.reduce((a,b)=>a+b,0):null});let min=Infinity,max=-Infinity,lo=-1,hi=-1;totals.forEach((v,i)=>{if(v==null)return;if(v<min){min=v;lo=i}if(v>max){max=v;hi=i}});if(lo>=0)annotations.push('Menor: '+min.toLocaleString('pt-BR')+' ('+data.labels[lo]+')');if(hi>=0)annotations.push('Maior: '+max.toLocaleString('pt-BR')+' ('+data.labels[hi]+')');}
+ annotations.forEach(t=>{const span=document.createElement('span');span.textContent=t;note.append(span)});if(note.childElementCount){target.after(note);chart.$coamoNote=note;}
+ // Complete values accessible on screen and in print, even exceptionally dense or tiny slices.
+ const details=document.createElement('details');details.className='coamo-label-values';const sum=document.createElement('summary');sum.textContent='Todos os valores do gráfico';const table=document.createElement('table');table.className='coamo-label-table';const head=document.createElement('thead'),row=document.createElement('tr');
+ ['Período / categoria',...data.datasets.map((d,i)=>d.label||'Valor '+(i+1)),...(settings.total?['Total']:[]),...(settings.order.length?['Ordem']:[])].forEach(t=>{const cell=document.createElement('th');cell.textContent=t;row.append(cell)});head.append(row);table.append(head);const tbody=document.createElement('tbody');
+ data.labels.forEach((label,i)=>{const r=document.createElement('tr');let values=data.datasets.map((_,d)=>coamoLabelText(data,settings,d,i)??'—');if(settings.total){const vs=data.datasets.map(d=>d.data[i]).filter(Number.isFinite);values.push(vs.length?vs.reduce((a,b)=>a+b,0).toLocaleString('pt-BR',{maximumFractionDigits:settings.dec??3}):'—')}if(settings.order.length)values.push(Number.isFinite(settings.order[i])?settings.order[i].toLocaleString('pt-BR'):'—');[Array.isArray(label)?label.join(' '):label,...values].forEach(t=>{const cell=document.createElement('td');cell.textContent=t;r.append(cell)});tbody.append(r)});table.append(tbody);details.append(sum,table);(note.childElementCount?note:target).after(details);
+ chart.$coamoDetail=details;
+ if(chart.$coamoLabels?.missing?.some(x=>!x.legend)){details.open=true;sum.textContent='Valores adicionais e detalhamento do gráfico';}
+}
+
 const ch=(id,type,data,opt)=>{
  const canvas=document.getElementById(id);
  if(!canvas||!window.Chart)return;
@@ -3383,15 +3593,16 @@ const ch=(id,type,data,opt)=>{
  if(AREA==='refinaria'&&!labels.vl?.on&&!labels.ac?.on&&!labels.projectionEnds?.on&&!labels.el?.t){
   options.plugins={refineryValues:{enabled:true},...labels};
  }
- const chart=new Chart(canvas,{type,data,options});
- CH.push(chart);
- if(options.plugins?.refineryValues?.details)showChartValues(canvas,data,options.plugins.refineryValues);
+ const settings=coamoGraphLabels(data,options,{type});
+ const formatted=coamoGraphOptions(data,options,settings),space=coamoGraphSpace(canvas,data,formatted,settings,type);
+ const chart=new Chart(canvas,{type,data,options:formatted});
+ CH.push(chart);coamoGraphAttach(chart,space,settings);
  if(suppressChartMotion||animation===false||!canAnimatePanel())return;
  if(chartObserver)chartObserver.observe(canvas);else revealChart(canvas);
 };
 const cv=(id,h)=>`<div class="cv"${h?` style="height:${h}px"`:''}><canvas id="${id}"></canvas></div>`;
 const wrap=(s,n=22)=>{const out=[];let l='';String(s).split(' ').forEach(x=>{if(l&&(l+' '+x).length>n){out.push(l);l=x}else l=(l?l+' ':'')+x});if(l)out.push(l);return out.length?out:['']};
-const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const css=v=>getComputedStyle(document.getElementById('dashboard')?.classList.contains('coamo-general')?document.getElementById('dashboard'):document.documentElement).getPropertyValue(v).trim();
 const TC=()=>({1:css('--pri'),2:css('--turn-b'),3:css('--bl')});
 
 /* ---------- IUA / OPE / OEE: critérios por tempo aprovados ---------- */
@@ -3763,12 +3974,12 @@ function prodCharts(){
  const actual=S.dias.reduce((n,d)=>n+S.pd[d].sum,0), order=hasOrder?S.dias.reduce((n,d)=>n+(DB.ordem[d]||0),0):null;
  return `<div class="prod-charts">
  <section class="card performance-chart"><h2>Produção diária por turno</h2>
- <p class="mut">Maior e menor total dos turnos visíveis. Toque numa barra para ver o dia.${hasOrder?' O traço indica a ordem do dia.':''}</p>
+ <p class="mut">Valores de todos os turnos e total diário. Toque numa barra para ver o dia.${hasOrder?' O traço indica a ordem do dia.':''}</p>
  <div class="cv prod-cv"><canvas id="c1" role="img" aria-label="Barras de produção diária por turno"></canvas></div>
  <div class="prod-chart-control"><label for="prod-chart-day">Data</label><select id="prod-chart-day" aria-controls="prod-chart-detail">${S.dias.map(d=>`<option value="${esc(d)}">${esc(fd(d))}</option>`).join('')}</select>${metricWindowControls('prod-diaria',S.dias)}</div>
  <div id="prod-chart-detail" role="status" aria-atomic="true"></div></section>
  <section class="card performance-chart"><h2>Evolução acumulada</h2>${prodValues(actual,order).replace('<dt>Diferença</dt>','<dt>Desvio final</dt>')}
- <p class="mut">Em caixas. Desvio = realizado menos ordem; o gráfico destaca o último dia exibido.</p>
+ <p class="mut">Em caixas. Desvio = realizado menos ordem; todos os pontos do período têm rótulos.</p>
  <div class="cv prod-cv prod-accum-cv"><canvas id="c2" role="img" aria-label="Evolução acumulada da produção em caixas"></canvas></div>${metricDay('acumulado',S.dias)}</section></div>`;
 }
 function aProd(){
@@ -3797,12 +4008,15 @@ function aProd(){
  }};
  const c1=$('#c1');
  if(window.Chart&&c1){
-  const chart=new Chart(c1,{type:'bar',data:{labels:days.map(fd),datasets:[1,2,3].map(t=>({label:'Turno '+TN[t],data:days.map(d=>S.pd[d][t]),backgroundColor:T[t],maxBarThickness:46}))},plugins:[orderMarkers],options:{
+  const prodData={labels:days.map(fd),datasets:[1,2,3].map(t=>({label:'Turno '+TN[t],data:days.map(d=>S.pd[d][t]),backgroundColor:T[t],maxBarThickness:46}))};
+  const prodOptions={
    responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},
    onClick:(event,hits,instance)=>{const index=hits[0]?.index??Math.round(instance.scales.x.getValueForPixel(event.x));if(days[index])selectDay(days[index]);},
    locale:'pt-BR',layout:{padding:{top:18}},scales:{x:{...axes.x,stacked:true},y:{...axes.y,stacked:true,grace:'8%',suggestedMax:orders.reduce((m,n)=>Math.max(m,n??0),0)}},
    plugins:{legend:{position:'bottom',labels:{boxWidth:10}},tooltip:{enabled:false},envaseReadableLabels:{input:'prod-chart-day',mode:'extremes'}}
-  }});CH.push(chart);
+  };const settings=coamoGraphLabels(prodData,prodOptions,{type:'bar',orders});
+  const formatted=coamoGraphOptions(prodData,prodOptions,settings),space=coamoGraphSpace(c1,prodData,formatted,settings,'bar');
+  const chart=new Chart(c1,{type:'bar',data:prodData,plugins:[orderMarkers],options:formatted});CH.push(chart);coamoGraphAttach(chart,space,settings);
  }
  let a=0,b=0;
  const totals=days.map(d=>a+=S.pd[d].sum), planned=orders.map(o=>b+=o??0), indices=new Map(days.map((d,i)=>[d,i]));
@@ -3932,10 +4146,11 @@ function metricWindow(id,chartId,days,el){
    axis.min=start;axis.max=Math.min(days.length-1,start+6);
    if(range)range.textContent=fd(days[axis.min])+' a '+fd(days[axis.max])+' · escolha uma data para mudar a janela.';
   }else{
-   delete axis.min;delete axis.max;
+   if(chart.$coamoPage){chart.$coamoPage.restore();chart.$coamoPage.show(el.selectedIndex);}else{delete axis.min;delete axis.max;}
    if(range)range.textContent='';
   }
   chart.update('none');
+  const scroll=chart.canvas.closest('.coamo-chart-scroll');if(scroll&&scroll.scrollWidth>scroll.clientWidth){const pixel=chart.scales.x?.getPixelForValue(el.selectedIndex);if(Number.isFinite(pixel))scroll.scrollLeft=Math.max(0,pixel-scroll.clientWidth/2);}
  }
  toggle?.addEventListener('click',()=>{compact=!compact;toggle.setAttribute('aria-pressed',String(compact));toggle.textContent=compact?'Ver período completo':'Ver 7 registros';refresh();});
  return refresh;
@@ -4871,7 +5086,7 @@ function costAnnualData(month=COST_MONTH){
 function bindCostAnnual(items){
  const {labels,history,actual,planned,kwh}=costAnnualData();
  const options=unit=>({scales:{y:{beginAtZero:true,ticks:{callback:value=>unit==='R$'?brl(value):nf(value)}}},
-  plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+' · '+(unit==='R$'?brl(ctx.raw):nf(ctx.raw,2)+' '+unit)}}}});
+  plugins:{coamoLabelUnit:{units:[unit]},legend:{position:'bottom'},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+' · '+(unit==='R$'?brl(ctx.raw):nf(ctx.raw,2)+' '+unit)}}}});
  const series=(label,data,color)=>({label,data,borderColor:color,backgroundColor:color,borderRadius:4,tension:.2});
  ch('cost-year-budget','bar',{labels,datasets:[
   series('Realizado',actual,'#155a46'),
@@ -4896,7 +5111,7 @@ function bindCostAnnual(items){
     const display=options(unit);
     existing.options.scales.y.ticks.callback=display.scales.y.ticks.callback;
     existing.options.plugins.tooltip.callbacks.label=display.plugins.tooltip.callbacks.label;
-    existing.update('none');
+    existing.options.plugins.coamoAllLabels.units=[unit];existing.update('none');existing.$coamoRefresh?.({...existing.config.options.plugins.coamoAllLabels,units:[unit]});
    }
    else ch(id,'bar',{labels,datasets:[series(label,data,color)]},options(unit));
   }
@@ -6586,6 +6801,7 @@ function managementWriteControl(button){if(!button||button.closest('#account-con
  function applyScopedReadOnlyView(){const root=$('#v');scopedReadObserver?.disconnect();scopedReadObserver=null;const ro=sectorReadOnly(AREA);$('#dashboard').classList.toggle('sector-readonly',ro);if(!ro)return;const banner=document.createElement('p');banner.className='scoped-readonly-banner noprint';banner.textContent='Somente leitura • '+AREAS[AREA].name+'. Sua permissão de edição pertence ao outro setor.';root.prepend(banner);decorateManagementReadOnly(root);scopedReadObserver=new MutationObserver(()=>decorateManagementReadOnly(root));scopedReadObserver.observe(root,{childList:true,subtree:true});}
  function render(quiet=false){if(!canOpenSector(AREA))return;pendingDashboardFields.clear();if((['cfg','custos-gestao'].includes(M)&&!isManagement())||(M==='gestao'&&!canOpenLeadership())||(['monitor-operacional','avaliacao-desempenho'].includes(M)&&!canOpenLeadership()))M='visao';
  $('#dashboard').classList.toggle('management-view',['gestao','custos-gestao'].includes(M));
+ $('#dashboard').classList.toggle('coamo-general',['visao','prod','turnos','ins','fal','ord','proj','qual','custos','custos-gestao','imp','rel'].includes(M));
  $('#shift-picker').hidden=!isShiftView();
  $('#shift-selection').value=selectedShift;
  $('#dashboard').classList.toggle('shift-mobile',AREA==='envase'&&isShiftView());
@@ -6654,10 +6870,11 @@ function preparePrint(){
  if(printCharts.length||!AREA)return;
  const portrait=M==='rel'&&REPON&&REPSEL.orient==='portrait';
  const pageWidth=(portrait?190:277)*96/25.4;
+ document.querySelectorAll('.coamo-label-values').forEach(details=>{details.dataset.coamoWasOpen=String(details.open)});
  CH.forEach(chart=>{
   const wrapper=chart.canvas.parentElement;
   const width=Math.floor(pageWidth-(wrapper.closest('.card')?22:0));
-  const preferred=parseFloat(wrapper.style.height)||300;
+  const preferred=Math.min(540,parseFloat(wrapper.style.getPropertyValue('--coamo-chart-height'))||parseFloat(wrapper.style.height)||300);
   const height=Math.max(250,Math.min(preferred,portrait?620:540));
   const canvas=document.createElement('canvas');
   canvas.className='print-canvas';
@@ -6667,6 +6884,7 @@ function preparePrint(){
    options:{...Chart.helpers.clone(options),responsive:false,animation:false,devicePixelRatio:2},plugins});
   chart.data.datasets.forEach((_,i)=>copy.setDatasetVisibility(i,chart.isDatasetVisible(i)));
   copy.update('none');
+  if(chart.$coamoDetail&&(chart.$coamoPage||copy.$coamoLabels?.missing?.some(x=>!x.legend))){chart.$coamoDetail.classList.add('coamo-print-values');chart.$coamoDetail.open=true;}
   wrapper.style.setProperty('--print-chart-height',height+'px');
   wrapper.appendChild(canvas);wrapper.classList.add('has-print-chart');
   printCharts.push({copy,canvas,wrapper});
@@ -6679,6 +6897,7 @@ addEventListener('afterprint',()=>{
   wrapper.style.removeProperty('--print-chart-height');wrapper.classList.remove('has-print-chart');
  });
  printCharts=[];
+ document.querySelectorAll('.coamo-label-values[data-coamo-was-open]').forEach(details=>{details.open=details.dataset.coamoWasOpen==='true';details.classList.remove('coamo-print-values');delete details.dataset.coamoWasOpen});
 });
 async function openArea(key,module='visao'){
  if(syncBusy||!canOpenSector(key))return;
