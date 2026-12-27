@@ -5880,6 +5880,16 @@ function injectTrainingProposal(html,kind,sector){
  (function(){
   const targetSector=${JSON.stringify(sector)},kind=${JSON.stringify(kind)};
   const exportButton=document.getElementById('pdf');if(!exportButton)return;
+  // Keep the four actions in normal document flow, under the approval fields.
+  const actionGroup=exportButton.parentElement;
+  const actionSection=exportButton.closest('.export')||actionGroup;
+  for(const element of new Set([actionSection,actionGroup])){
+   element.style.setProperty('position','static','important');
+   element.style.setProperty('bottom','auto','important');
+   element.style.setProperty('top','auto','important');
+   element.style.setProperty('z-index','auto','important');
+  }
+  actionSection.style.setProperty('box-shadow','none','important');
   // Keep legacy elements in the DOM because upstream attaches handlers to their IDs.
   const hideControl=control=>{if(control){control.hidden=true;control.setAttribute('aria-hidden','true');control.style.setProperty('display','none','important');}};
   hideControl(document.getElementById('preview'));
