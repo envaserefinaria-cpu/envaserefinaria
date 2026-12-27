@@ -3262,7 +3262,7 @@ function vVisao(){
    return `<div class="day ${st(rate)}" title="${closed?'Dia fechado':'Dia parcial'}">${fd(day)}<b>${nf(S.pd[day].sum)}</b><span>${rate==null?(closed?'Sem meta':'Parcial'):nf(rate,0)+'%'}</span></div>`;
   }).join('')}</div>
  </section>
- ${days?`<section class="card overview-section"><h3>Produção × ordem por dia</h3>${cv('c1',285)}<p class="mut">Barra mais escura: maior produção. Barra mais clara: menor produção (só dias fechados).</p></section>`:''}
+
  </div>`;
 }
 const EL={id:'el',afterDatasetsDraw(c,a,o){if(!o||!o.t)return;const m=c.getDatasetMeta(0),g=c.ctx;g.save();g.font='600 11px Inter,system-ui,sans-serif';g.fillStyle=css('--tx');g.textBaseline='middle';m.data.forEach((b,i)=>{if(o.t[i]!=null)g.fillText(o.t[i],b.x+6,b.y)});g.restore()}};
@@ -3410,7 +3410,7 @@ window.Chart?.register(EL,VL,AC,PE,refineryValues,envasePeriodValues);
 const shade=(c,p)=>{const m=/^#([0-9a-f]{6})$/i.exec((c||'').trim());if(!m)return c;const n=parseInt(m[1],16),t=p<0?0:255,k=Math.abs(p),h=x=>Math.round(x+(t-x)*k).toString(16).padStart(2,'0');return '#'+h(n>>16)+h(n>>8&255)+h(n&255)};
 const hl=(vals,ok,base)=>{let mx=-1,mn=-1;vals.forEach((v,i)=>{if(v==null||!(v>0)||!ok(i))return;if(mx<0||v>vals[mx])mx=i;if(mn<0||v<vals[mn])mn=i});return vals.map((v,i)=>mx!==mn&&i===mx?shade(base,-.35):mx!==mn&&i===mn?shade(base,.5):base)};
 const pkv=(r,re)=>{for(const k in r){if(re.test(String(k).trim().toUpperCase()))return r[k]}};
-function aVisao(){opeBind();const T=TC();ch('c1','bar',{labels:S.dias.map(fd),datasets:[{label:'Produção',data:S.dias.map(d=>S.pd[d].sum),backgroundColor:hl(S.dias.map(d=>S.pd[d].sum),i=>S.fech.includes(S.dias[i]),T[1])},{type:'line',label:'Ordem',data:S.dias.map(d=>DB.ordem[d]),borderColor:css('--er'),pointRadius:2}]},{layout:{padding:{top:38}},scales:{y:{grace:'6%'}},plugins:{legend:{position:'bottom'},vl:{on:1,ds:[0]}}});
+function aVisao(){opeBind();
 const chartColors=['--overview-a','--overview-b','--overview-c'].map(css);
  ch('c2','bar',{labels:['Turno A','Turno B','Turno C'],datasets:[{
   label:'Caixas',data:[S.tt[1],S.tt[2],S.tt[3]],backgroundColor:chartColors,borderRadius:6,maxBarThickness:102
