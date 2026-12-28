@@ -18,12 +18,54 @@ const localNow=()=>new Date(),fmtDate=d=>d.split('-').reverse().join('/'),fmtTim
 function slotLabel(slot){const n=slot-24,h=Math.floor(n/2),p=x=>String(x).padStart(2,'0');return n%2?p(h)+'h30–'+p((h+1)%24)+'h':p(h)+'h–'+p(h)+'h30'}
 function stageLabel(s){return s.stage==='h'?slotLabel(s.slot):stageNames[s.stage]}
 function status(msg,error=false){$('status').textContent=msg;$('status').className=error?'error':'mut'}
-let access,state,day,shift,groups=[],selected='',loading=0,saving=false,editing=false,draftItems=[],dirtyEditor=false,answers={},crew={};
+let access,state,day,shift,groups=[],selected='',loading=0,saving=false,editing=false,draftItems=[],dirtyEditor=false,answers={},crew={},crewManual={};
 function busy(v){saving=v;for(const id of ['send','finish','publish','discard','open-legacy','edit-toggle','day','shift'])$(id).disabled=v;}
 function scope(){return {target_day:day,target_shift:shift}}
 function draftKey(){return 'checkcfg:'+access.actor+':'+sector+':'+day+':'+shift+':'+(state?.version||'none')+':'+selected}
-function readDraft(){answers={};crew={};try{let d=JSON.parse(localStorage.getItem(draftKey())||'{}');answers=d.answers||{};crew=d.crew||{}}catch{}}
-function saveDraft(){if(!selected||!state)return;try{localStorage.setItem(draftKey(),JSON.stringify({answers,crew}))}catch{}}
+function readDraft(){
+ answers={};crew={};crewManual={};
+ try{
+  const d=JSON.parse(localStorage.getItem(draftKey())||'{}');answers=d.answers&&typeof d.answers==='object'?d.answers:{};crew=d.crew&&typeof d.crew==='object'?d.crew:{};
+  // Older drafts contained only explicitly chosen crews. Preserve any selection already made.
+  crewManual=d.crewManual&&typeof d.crewManual==='object'?d.crewManual:Object.fromEntries(Object.entries(crew).filter(([a,ids])=>Array.isArray(ids)&&ids.some(Boolean)).map(([a])=>[a,true]));
+ }catch{}
+}
+function saveDraft(){
+ if(!selected||!state||state.finalizedAt||groups.some(g=>g.key===selected&&receipt(g)))return;
+ try{localStorage.setItem(draftKey(),JSON.stringify({answers,crew,crewManual}))}catch{}
+}
+function validCrewIds(ids,keepSlots=false){
+ const eligible=new Set((state?.roster||[]).map(p=>p.id)),seen=new Set();
+ const list=(Array.isArray(ids)?ids:[]).slice(0,3).map(id=>{if(!eligible.has(id)||seen.has(id))return '';seen.add(id);return id});
+ return keepSlots?list:list.filter(Boolean);
+}
+// Inherit only from a previous submitted stage of this exact date, shift,
+// sector and version. Do not use future stages or rewrite any sent record.
+// Search each area independently: some periodic slots contain only one area.
+function inheritCrew(active,areas){
+ const earlier=groups.slice(0,groups.findIndex(g=>g.key===active.key)).reverse();
+ let inherited=false;
+ for(const area of areas){
+  if(crewManual[area]===true)crew[area]=validCrewIds(crew[area],true);
+  else{
+   let source=null;
+   for(const stage of earlier){
+    const previous=receipt(stage);
+    const row=previous?.rows?.find(r=>r.area===area&&Array.isArray(r.crew));
+    if(row){source=row.crew;break}
+   }
+   crew[area]=validCrewIds((source||[]).map(p=>p?.id));
+   if(crew[area].length)inherited=true;
+  }
+  // Keep notes/answers; if an inherited crew changed, ask for the correct
+  // person on any unsent deviation rather than wrongly attributing it.
+  for(const row of active.rows.filter(r=>r.item.area===area)){
+   const a=answers[row.key];
+   if(a?.responsibleId&&a.responsibleId!=='__a_identificar__'&&!crew[area].includes(a.responsibleId))delete a.responsibleId;
+  }
+ }
+ return inherited;
+}
 function changeDiscard(){if(editing&&dirtyEditor&&!confirm('Descartar alterações de configuração não publicadas?'))return false;return true}
 const keyOf=s=>s.stage+':'+s.slot;
 function stageGroups(expected){const m=new Map();for(const row of expected){const k=row.item.stage+':'+row.slot;if(!m.has(k))m.set(k,{key:k,stage:row.item.stage,slot:Number(row.slot),rows:[]});m.get(k).rows.push(row)}
@@ -44,8 +86,9 @@ function render(){const editor=editing&&state?.editor;$('editor').hidden=!editor
  $('stage-receipt').textContent=rec?'Enviado · '+rec.by+' · '+fmtTime(rec.sentAt):'Pendente';$('stage-receipt').className=rec?'badge':'mut';
  if(rec){answers=Object.fromEntries(rec.rows.map(r=>[r.key,r]));crew=Object.fromEntries(rec.rows.map(r=>[r.area,(r.crew||[]).map(p=>p.id)]))}
  const areas=[...new Set(active.rows.map(r=>r.item.area))].filter(a=>a!=='utilidades');
- $('crew').innerHTML=areas.map(a=>'<fieldset><legend>'+esc(areaNames[a]||a)+'</legend>'+[0,1,2].map(i=>locked?'<p>'+esc(state.roster.find(x=>x.id===crew[a]?.[i])?.name||rec?.rows.find(r=>r.area===a)?.crew?.[i]?.name|| (i?'':'Sem responsável'))+'</p>':'<label>Colaborador '+(i+1)+(i?' (opcional)':'')+'<select data-crew="'+a+'" data-n="'+i+'"><option value="">Selecione</option>'+state.roster.filter(p=>!(crew[a]||[]).some((v,j)=>v===p.id&&j!==i)).map(p=>'<option value="'+esc(p.id)+'" '+(crew[a]?.[i]===p.id?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>').join('')+'</fieldset>').join('');
- for(const select of $('crew').querySelectorAll('select'))select.onchange=()=>{const a=select.dataset.crew,n=Number(select.dataset.n);(crew[a]??=[])[n]=select.value;for(const r of active.rows.filter(x=>x.item.area===a)){const v=answers[r.key];if(v&&v.responsibleId&&v.responsibleId!=='__a_identificar__'&&!crew[a].includes(v.responsibleId))delete v.responsibleId;}saveDraft();render()};
+ const inherited=!locked&&inheritCrew(active,areas);
+ $('crew').innerHTML=areas.map(a=>'<fieldset><legend>'+esc(areaNames[a]||a)+'</legend>'+[0,1,2].map(i=>locked?'<p>'+esc(state.roster.find(x=>x.id===crew[a]?.[i])?.name||rec?.rows.find(r=>r.area===a)?.crew?.[i]?.name|| (i?'':'Sem responsável'))+'</p>':'<label>Colaborador '+(i+1)+(i?' (opcional)':'')+'<select data-crew="'+a+'" data-n="'+i+'"><option value="">Selecione</option>'+state.roster.filter(p=>!(crew[a]||[]).some((v,j)=>v===p.id&&j!==i)).map(p=>'<option value="'+esc(p.id)+'" '+(crew[a]?.[i]===p.id?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>').join('')+'</fieldset>').join('')+(inherited?'<p class="mut" style="grid-column:1/-1">Equipe da última etapa enviada mantida. Altere se necessário.</p>':'');
+ for(const select of $('crew').querySelectorAll('select'))select.onchange=()=>{const a=select.dataset.crew,n=Number(select.dataset.n);(crew[a]??=[])[n]=select.value;crewManual[a]=true;for(const r of active.rows.filter(x=>x.item.area===a)){const v=answers[r.key];if(v&&v.responsibleId&&v.responsibleId!=='__a_identificar__'&&!crew[a].includes(v.responsibleId))delete v.responsibleId;}saveDraft();render()};
  const map=new Map();for(const r of active.rows){if(!map.has(r.item.group))map.set(r.item.group,[]);map.get(r.item.group).push(r)}
  $('questions').innerHTML=[...map].map(([group,rows])=>'<details class="stage-group" open><summary>'+esc(group)+' · '+rows.filter(r=>answers[r.key]?.status).length+'/'+rows.length+'</summary>'+rows.map(r=>question(r,locked)).join('')+'</details>').join('');
  for(const b of $('questions').querySelectorAll('[data-choice]'))b.onclick=()=>{const key=b.dataset.key,prior=answers[key]||{};answers[key]={...prior,status:b.dataset.choice,inspectionAt:new Date().toISOString()};if(good(answers[key].status)){delete answers[key].note;delete answers[key].responsibleId}saveDraft();render()};
@@ -59,7 +102,7 @@ function question(r,locked){const def=r.item,x=answers[r.key]||{},key=esc(r.key)
  (def.kind==='binary'?'<div class="answer-controls">'+['OK','Não OK'].map(s=>'<button class="choice '+(bad(s)?'no':'')+'" data-key="'+key+'" data-choice="'+s+'" aria-pressed="'+(x.status===s)+'" '+(locked?'disabled':'')+'>'+s+'</button>').join('')+'</div>':'<label>Quantidade · Meta '+esc(def.goal)+'<input type="number" inputmode="numeric" min="0" max="999999999999999" step="1" data-qty="'+key+'" value="'+esc(x.value??'')+'" '+(locked?'disabled':'')+'></label>')+
  '<div class="reason" '+(!bad(x.status)?'hidden':'')+'><label>Justificativa obrigatória<textarea data-note="'+key+'" maxlength="1000" rows="2" '+(locked?'disabled':'')+'>'+esc(x.note||'')+'</textarea></label>'+responsible+'</div></div>'
 }
-function complete(active){return active.rows.every(r=>{const a=answers[r.key],ids=(crew[r.item.area]||[]).filter(Boolean);return (r.item.area==='utilidades'||ids.length>=1)&&a?.status&&a.inspectionAt&&(good(a.status)||(bad(a.status)&&String(a.note||'').trim()&&(r.item.area==='utilidades'||a.responsibleId)))})}
+function complete(active){return active.rows.every(r=>{const a=answers[r.key],ids=(crew[r.item.area]||[]).filter(Boolean),valid=validCrewIds(ids);return (r.item.area==='utilidades'||(ids.length>=1&&ids.length===valid.length))&&a?.status&&a.inspectionAt&&(good(a.status)||(bad(a.status)&&String(a.note||'').trim()&&(r.item.area==='utilidades'||a.responsibleId==='__a_identificar__'||valid.includes(a.responsibleId))))})}
 function updateActions(g,locked){let done=groups.every(receipt);$('send').hidden=locked;$('send').disabled=saving||!complete(g);$('finish').hidden=!done||!!state.finalizedAt;$('finish').disabled=saving;$('print').hidden=!state.finalizedAt;$('stage-status').textContent=state.finalizedAt?'Turno finalizado em '+fmtTime(state.finalizedAt):locked?'Etapa recebida no Portal.':complete(g)?'Etapa completa. Envie ao Portal.':'Preencha equipe, respostas e justificativas.'}
 async function sendStage(g){if(saving||!complete(g)||receipt(g))return;busy(true);status('Enviando etapa…');
  const rows=g.rows.map(r=>({key:r.key,...answers[r.key],crew:(crew[r.item.area]||[]).filter(Boolean)}));

@@ -3720,7 +3720,7 @@ function coamoGraphLabels(data,opt={},extra={}){
  const old=opt.plugins||{},v=old.vl||{},r=old.refineryValues||{},a=old.ac||{},p=old.projectionEnds||{};
  const type=extra.type,radial=['doughnut','pie','polarArea'].includes(type);
  const s={enabled:true,units:old.coamoLabelUnit?.units||r.units||[],dec:v.dec??a.dec,custom:old.el?.t,suffix:v.suf||a.suffix||p.unit||'',total:Boolean(v.stack&&v.total||old.envaseReadableLabels?.mode==='extremes'),order:extra.orders||[],delay:a.on?a:null,ends:p.on?p:null,share:!!r.share,radial,input:old.envaseReadableLabels?.input||''};
- s.endOnly=type==='line'&&(old.envaseReadableLabels?.mode==='ending'||(!p.on&&a.on&&data.datasets.some(d=>/acumulad/i.test(d.label||''))));
+ s.endOnly=type==='line'&&(p.on||old.envaseReadableLabels?.mode==='ending'||(a.on&&data.datasets.some(d=>/acumulad/i.test(d.label||''))));
  const types=data.datasets.map(d=>d.type||type);s.totalLane=!radial&&opt.indexAxis!=='y'&&(s.total||types.filter(t=>t==='bar').length===1);s.mixedLane=types.includes('line')&&types.includes('bar');
  return s;
 }
@@ -3750,7 +3750,7 @@ function coamoLaneMetrics(ctx,data,settings,width){
   const t=settings.total?vals.length?vals.reduce((a,b)=>a+b,0).toLocaleString('pt-BR',{maximumFractionDigits:settings.dec??3}):'':coamoLabelText(data,settings,0,i)||'';
   longest=Math.max(longest,ctx.measureText(t).width+6);
  }
- if(settings.endOnly){const mobile=width<650;ctx.restore();return {top:mobile?50:20,right:mobile?12:140,height:mobile?30:0,endOnly:true,mobile};}
+ if(settings.endOnly){const mobile=width<650;ctx.restore();return {top:mobile?(settings.ends?72:50):20,right:mobile?12:140,height:mobile?(settings.ends?52:30):0,endOnly:true,mobile};}
  ctx.restore();const usable=Math.max(40,width-98),step=usable/Math.max(1,data.labels.length);
  const horizontalTiers=Math.max(1,Math.ceil((longest+6)/Math.max(3,step)));
  const rotated=width<650&&horizontalTiers>2;
@@ -3834,7 +3834,7 @@ function coamoChartLabelsAfterDraw(chart,args,s){
  const bound=(v,a,b)=>Math.max(a,Math.min(b,v));
  const lane=s.labelLane||coamoLaneMetrics(g,data,s,chart.width);
  if(s.endOnly){
-  const ends=data.datasets.flatMap((ds,di)=>{if(!chart.isDatasetVisible(di))return [];let i=ds.data.length-1;while(i>=0&&!Number.isFinite(ds.data[i]))i--;if(i<0)return [];const p=chart.getDatasetMeta(di).data[i],v=coamoLabelText(data,s,di,i);if(!p||v==null)return [];const name=/ordem|meta/i.test(ds.label||'')?'Ordem':'Realizado';return [{di,i,t:name+' '+v,p,color:colorFor(di,i)}]});
+  const ends=data.datasets.flatMap((ds,di)=>{if(!chart.isDatasetVisible(di))return [];let i=ds.data.length-1;while(i>=0&&!Number.isFinite(ds.data[i]))i--;if(i<0)return [];const p=chart.getDatasetMeta(di).data[i],v=coamoLabelText(data,s,di,i);if(!p||v==null)return [];const name=s.ends&&/projeção/i.test(ds.label||'')?'Projeção':s.ends&&/meta/i.test(ds.label||'')?'Meta':/ordem|meta/i.test(ds.label||'')?'Ordem':'Realizado';return [{di,i,t:name+' '+v,p,color:colorFor(di,i)}]});
   ends.sort((a,b)=>a.p.y-b.p.y);
   const right=chart.width>=650&&chart.width-area.right>=100;
   let prevY=area.top-20;
@@ -3929,12 +3929,12 @@ function coamoGraphAttach(chart,space,settings){
  const annotations=[];
  if(settings.delay){
   const a=settings.delay,actual=data.datasets[0]?.data,order=data.datasets[a.orderIndex??1]?.data;let biggest=0,idx=-1;
-  if(actual&&order)actual.forEach((v,i)=>{if(v==null||order[i]==null||(a.closed&&!a.closed[i]))return;let diff=order[i]-v;if(diff>biggest){biggest=diff;idx=i}});
-  if(idx>=0)annotations.push('Maior atraso: −'+biggest.toLocaleString('pt-BR',{maximumFractionDigits:a.dec??2})+(a.suffix||'')+' ('+data.labels[idx]+')');
+  if(actual&&order)actual.forEach((v,i)=>{if(!Number.isFinite(v)||!Number.isFinite(order[i])||(a.closed&&!a.closed[i]))return;let diff=order[i]-v;if(settings.ends?Math.abs(diff)>Math.abs(biggest):diff>biggest){biggest=diff;idx=i}});
+  if(idx>=0)annotations.push((biggest>0?'Maior atraso: −':'Maior avanço: +')+Math.abs(biggest).toLocaleString('pt-BR',{maximumFractionDigits:a.dec??2})+(a.suffix||'')+' ('+data.labels[idx]+')');
   if(!a.onlyDelay&&actual&&order){const i=data.labels.length-1;if(Number.isFinite(actual[i])&&Number.isFinite(order[i])){const diff=actual[i]-order[i];annotations.push('Desvio final: '+(diff>0?'+':'')+diff.toLocaleString('pt-BR',{maximumFractionDigits:a.dec??2})+(a.suffix||''));}}
  }
  if(settings.order?.length){const nums=settings.order.filter(Number.isFinite);if(nums.length){const lo=Math.min(...nums),hi=Math.max(...nums);annotations.push(lo===hi?'Ordem diária: '+lo.toLocaleString('pt-BR'):'Ordens diárias: '+lo.toLocaleString('pt-BR')+' a '+hi.toLocaleString('pt-BR'));}}
- if(settings.ends){const i=data.labels.length-1;for(const [idx,label] of [[1,'Projeção final'],[2,'Meta mensal']]){const t=coamoLabelText(data,settings,idx,i);if(t!=null)annotations.push(label+': '+t)}}
+ if(settings.ends){for(const [idx,label] of [[0,'Produção acumulada'],[1,'Projeção final'],[2,'Meta mensal']]){const ds=data.datasets[idx];if(!ds)continue;let i=ds.data.length-1;while(i>=0&&!Number.isFinite(ds.data[i]))i--;const t=coamoLabelText(data,settings,idx,i);if(t!=null)annotations.push(label+': '+t)}}
  if(settings.total){const totals=data.labels.map((_,i)=>{const l=data.datasets.map(d=>d.data[i]).filter(Number.isFinite);return l.length?l.reduce((a,b)=>a+b,0):null});let min=Infinity,max=-Infinity,lo=-1,hi=-1;totals.forEach((v,i)=>{if(v==null)return;if(v<min){min=v;lo=i}if(v>max){max=v;hi=i}});if(lo>=0)annotations.push('Menor: '+min.toLocaleString('pt-BR')+' ('+data.labels[lo]+')');if(hi>=0)annotations.push('Maior: '+max.toLocaleString('pt-BR')+' ('+data.labels[hi]+')');}
  annotations.forEach(t=>{const span=document.createElement('span');span.textContent=t;note.append(span)});if(note.childElementCount){target.after(note);chart.$coamoNote=note;}
  // Complete values accessible on screen and in print, even exceptionally dense or tiny slices.
@@ -7196,7 +7196,7 @@ let catalogDocs=[],catalogDocsAvailable=false;const catalogDocRequests=new Map()
 }
 
 const checklistAccessCache=new Map();
-function cfgChecklistUrl(extra=''){return './checklist-configuravel.html?v=20261227-direct2&sector='+encodeURIComponent(AREA)+extra}
+function cfgChecklistUrl(extra=''){return './checklist-configuravel.html?v=20261228-crew1&sector='+encodeURIComponent(AREA)+extra}
 function setChecklistLegacyFrame(extra=''){
  if(AREA!=='envase')return;
  $('#checklist-select-version').hidden=true;
