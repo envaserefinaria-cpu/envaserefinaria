@@ -2085,6 +2085,39 @@ body:has(#checklist-page[open]){overflow:hidden}
  #dashboard #mo-monitor.cap-active .cap-mobile-v3 .cap-unlinked{order:8}
  #dashboard #mo-monitor.cap-active .cap-mobile-v3 .cap-foot{order:9;font-size:10px!important;line-height:1.4!important;padding:0 0 4px!important;margin:0!important}
 }
+</style><style id="cap-knowledge-levels">
+/* Knowledge matrix: manager assessment and training evidence remain distinct. */
+#mo-content .cap-knowledge-v4 .cap-level-badge{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;border-radius:8px;min-width:64px;max-width:100%;min-height:26px;font-size:13px;font-weight:800;line-height:1.2;padding:4px 8px;white-space:normal;text-align:center}
+#mo-content .cap-knowledge-v4 .cap-level-0{background:#edf0ef;color:#63786f}
+#mo-content .cap-knowledge-v4 .cap-level-1{background:#f8ead8;color:#94510b}
+#mo-content .cap-knowledge-v4 .cap-level-2{background:#fff1cc;color:#80600b}
+#mo-content .cap-knowledge-v4 .cap-level-3{background:#d9eee4;color:#0b6247}
+#mo-content .cap-knowledge-v4 .cap-level-4{background:#0b6b50;color:#fff}
+#mo-content .cap-knowledge-v4 .cap-cell-flag{display:block;font-size:9px;font-weight:600;line-height:1.1;margin:2px 0 0;color:var(--mut)}
+#mo-content .cap-knowledge-v4 .cap-training-ok{color:#0b6b50}
+#dashboard #mo-monitor.cap-active .cap-knowledge-v4 .cap-evaluate{display:inline-flex!important;align-items:center;justify-content:center;white-space:normal;min-width:0;min-height:36px;max-width:100%;box-sizing:border-box;padding:8px 13px!important;background:#106b50!important;color:#fff!important;border:1px solid #106b50!important;border-radius:8px!important;font-size:12px!important;font-weight:750!important;line-height:1.2!important;box-shadow:none!important}
+#mo-content .cap-knowledge-v4 .cap-detail-level{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--mut);min-width:0}
+#mo-content .cap-knowledge-v4 .cap-detail-level .cap-level-badge{min-width:104px}
+#mo-content .cap-knowledge-v4 .cap-detail-level>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+#mo-content .cap-knowledge-v4 .cap-assessment-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:var(--hd);padding:12px;border:1px solid var(--bd);border-radius:10px;min-width:0}
+#mo-content .cap-knowledge-v4 .cap-assessment-form>:is(h5,p,.cap-assess-actions),#mo-content .cap-knowledge-v4 .cap-assessment-form label:has(textarea){grid-column:1/-1;margin:0}
+#mo-content .cap-knowledge-v4 .cap-assessment-form label{display:grid;gap:4px;min-width:0;font-size:12px;font-weight:650}
+#dashboard #mo-monitor.cap-active .cap-knowledge-v4 .cap-assessment-form :is(input,select,textarea){display:block;box-sizing:border-box;width:100%!important;max-width:100%!important;min-width:0!important;min-height:42px!important;font-size:16px!important;border:1px solid var(--bd);border-radius:8px;background:var(--sf);color:var(--tx);padding:8px;margin:0}
+#mo-content .cap-knowledge-v4 .cap-assess-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0}
+#mo-content .cap-knowledge-v4 .cap-assess-actions>button{min-height:42px;flex:0 1 auto}
+#mo-content .cap-knowledge-v4 .cap-history-event{border:1px solid var(--bd);border-radius:9px;padding:9px;background:var(--sf);min-width:0;overflow-wrap:anywhere}
+#mo-content .cap-knowledge-v4 .cap-history-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--mut)}
+#mo-content .cap-knowledge-v4 .cap-history-event p{font-size:12px;line-height:1.45;margin:6px 0}
+#mo-content .cap-knowledge-v4 .cap-history-event small{color:var(--mut);font-size:11px}
+@media screen and (max-width:739px){
+ #dashboard #mo-monitor.cap-active .cap-knowledge-v4 .cap-preview-mobile-list>.cap-section-head{display:grid!important;grid-template-columns:minmax(0,1fr) max-content!important;align-items:center!important;gap:6px!important;min-width:0}
+ #dashboard #mo-monitor.cap-active .cap-knowledge-v4 .cap-preview-mobile-list>.cap-section-head h3{font-size:16px!important;min-width:0;line-height:1.18!important;margin:0!important}
+ #dashboard #mo-monitor.cap-active .cap-knowledge-v4 .cap-preview-mobile-list>.cap-section-head .cap-evaluate{min-height:34px;padding:6px 12px!important;width:auto!important}
+ #dashboard #mo-monitor.cap-active .cap-knowledge-v4 .cap-machine-row .cap-level-badge{width:clamp(106px,33vw,145px)!important;min-width:0!important;max-width:none!important;min-height:25px!important;padding:5px 5px!important;line-height:1.1!important;font-size:11px!important;font-weight:750!important;border-radius:999px!important;white-space:normal!important}
+ #dashboard #mo-monitor.cap-active .cap-knowledge-v4 .cap-machine-row-main small{font-size:10px!important}
+ #dashboard #mo-monitor.cap-active .cap-knowledge-v4 .cap-machine-detail .cap-assessment-form{grid-template-columns:minmax(0,1fr)!important;padding:10px!important}
+ #dashboard #mo-monitor.cap-active .cap-knowledge-v4 .cap-machine-detail .cap-assess-actions>button{flex:1}
+}
 </style></head><body class="home coamo-glass">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <symbol id="panel-icon-more" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/></symbol>
@@ -6309,7 +6342,7 @@ async function loadMyPerformance(){
 }
 
 function vOperationalMonitor(){
- return '<section class="card" id="mo-monitor"><h2 class="mo-monitor-title">Monitoramento Operacional</h2><div class="cap-mobile-title"><h2>Capacitação técnica</h2><p>Treinamentos confirmados por máquina</p></div><p id="mo-intro" class="mut">Só entram checklists finalizados e recebidos. Folga, banco de horas aprovado e férias da escala publicada não contam na nota.</p>'+
+ return '<section class="card" id="mo-monitor"><h2 class="mo-monitor-title">Monitoramento Operacional</h2><div class="cap-mobile-title"><h2>Capacitação técnica</h2><p>Avaliação prática e treinamentos por máquina</p></div><p id="mo-intro" class="mut">Só entram checklists finalizados e recebidos. Folga, banco de horas aprovado e férias da escala publicada não contam na nota.</p>'+
  '<div class="bar" role="group" aria-label="Seções do monitoramento" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch"><button type="button" id="mo-results" class="b" aria-pressed="true">Notas e checklists</button><button type="button" id="mo-trainings" class="b" aria-pressed="false">Treinamentos</button><button type="button" id="mo-capacity" class="b" aria-pressed="false">Capacitação</button></div>'+
  '<div id="mo-filters" class="bar"><label>Mês <input type="month" id="mo-month" value="'+monitorMonthDefault()+'"></label>'+
  '<label>Turno <select id="mo-shift">'+monitorOptions([["A","A"],["B","B"],["C","C"]],"Todos os turnos")+'</select></label>'+
@@ -6323,8 +6356,14 @@ function drawOperationalCapacity(root,status,active){
  const sector=AREA,q=s=>root.querySelector(s),qa=s=>[...root.querySelectorAll(s)];
  const field=(v,l)=>'<option value="'+esc(v)+'">'+esc(l)+'</option>',dateFmt=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Campo_Grande',dateStyle:'short'});
  const fmt=v=>v&&Number.isFinite(Date.parse(v))?dateFmt.format(new Date(v)):'—';
- const current=monitorMonthDefault(),state={month:current,shift:'',manager:'',person:'',machine:'',selected:'',detail:'',extraFilters:false};
- let data=null,ticket=0,index=new Map();
+ const current=monitorMonthDefault(),state={month:current,shift:'',manager:'',person:'',machine:'',selected:'',detail:'',extraFilters:false,assess:false};
+ let data=null,ticket=0,index=new Map(),knowledge=new Map();
+ const levels=['Não avaliado','Conhece','Com apoio','Autônomo','Multiplicador'];
+ const dayNow=()=>{const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Campo_Grande',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const v=t=>parts.find(p=>p.type===t).value;return v('year')+'-'+v('month')+'-'+v('day')};
+ const historyFor=(staff,machine)=>knowledge.get(staff)?.get(machine)||[];
+ const levelFor=(staff,machine)=>Number(historyFor(staff,machine)[0]?.level)||0;
+ const canEvaluate=()=>data?.canWrite===true&&state.month===current;
+ const autonomous=(staff,machines)=>machines.filter(m=>levelFor(staff,m.id)>=3&&accepted(matching(staff,m.id)).length).length;
  const normalize=x=>String(x||'').trim().toLocaleLowerCase('pt-BR');
  const titleCount=rows=>new Set(rows.map(r=>normalize(r.title))).size;
  const statuses={confirmed:'Validado',pending:'Aguardando confirmação',contested:'Contestado'};
@@ -6338,7 +6377,8 @@ function drawOperationalCapacity(root,status,active){
  function scopedMachines(){return data.machines.filter(m=>!state.machine||m.id===state.machine)}
  function matching(staff,machine){return index.get(staff)?.get(machine)||[]}
  function buildIndex(){
-  index=new Map();
+  index=new Map();knowledge=new Map();
+  for(const a of data.assessments||[]){if(!knowledge.has(a.registration))knowledge.set(a.registration,new Map());const m=knowledge.get(a.registration);if(!m.has(a.machineId))m.set(a.machineId,[]);m.get(a.machineId).push(a)}
   for(const r of data.records){if(!index.has(r.registration))index.set(r.registration,new Map());const m=index.get(r.registration);for(const id of new Set(linked(r))){if(!m.has(id))m.set(id,[]);m.get(id).push(r)}}
  }
  function covered(staff,machines){return machines.filter(m=>accepted(matching(staff,m.id)).length).length}
@@ -6348,13 +6388,20 @@ function drawOperationalCapacity(root,status,active){
   const paths={machines:'<path d="M4 19V9l4-2v5l5-3v4l7-4v10z"/><path d="M8 16h2m3 0h2m3 0h1"/><path d="M4 9V4h4v3"/>',confirmed:'<rect x="5" y="4" width="14" height="16" rx="3"/><path d="m8 12 3 3 5-6"/><path d="M9 4h6"/>',pending:'<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',person:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>'};
   return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+paths[kind]+'</svg>';
  };
- function countCell(rows){
+ function trainingShort(rows){
   const n=titleCount(accepted(rows)),p=pendingCount(rows),c=contestedCount(rows);
-  const tone=n?'validated':c?'contested':p?'pending':'none',label=n?n+' val.':c?'Cont.':p?'Pend.':'—';
-  return '<span class="cap-cell-number '+tone+'">'+label+'</span>'+((n&&(p||c))||(!n&&p&&c)?'<small class="cap-cell-flag">'+(p?p+' pend. ':'')+(c?c+' cont.':'')+'</small>':'');
+  return (n?n+' título'+(n===1?'':'s')+' confirmado'+(n===1?'':'s'):'Sem treinamento confirmado')+(p?' · '+p+' pendente(s)':'')+(c?' · '+c+' contestado(s)':'');
+ }
+ function levelBadge(level,full=false){
+  return '<span class="cap-level-badge cap-level-'+level+'">'+(full?'M'+level+' · '+levels[level]:'M'+level)+'</span>';
+ }
+ function countCell(rows,level){
+  const n=titleCount(accepted(rows)),p=pendingCount(rows),c=contestedCount(rows);
+  const label=n?'✓ '+n+' treino'+(n===1?'':'s'):p?'Treino pend.':c?'Contestado':'Sem treino';
+  return levelBadge(level)+'<small class="cap-cell-flag '+(n?'cap-training-ok':'')+'">'+label+'</small>';
  }
  function legend(){
-  return '<aside class="cap-panel cap-preview-legend"><h3>Legenda de treinamento</h3><div><i class="cap-cell-number validated">2 val.</i><span>2 títulos confirmados</span></div><div><i class="cap-cell-number pending">Pend.</i><span>Aguardando confirmação</span></div><div><i class="cap-cell-number contested">Cont.</i><span>Treinamento contestado</span></div><div><i class="cap-cell-number none">—</i><span>Sem registro</span></div><p class="mut">Confirmação de participação, não domínio autônomo.</p></aside>';
+  return '<aside class="cap-panel cap-preview-legend"><h3>Legenda de domínio</h3>'+[4,3,2,1,0].map(l=>'<div>'+levelBadge(l)+'<span>'+levels[l]+'</span></div>').join('')+'<p class="mut">Nível avaliado pela Gestão. Autonomia validada exige nível M3/M4 e treinamento confirmado.</p></aside>';
  }
  function track(n,total,label,extra=''){
   if(!total)return '';
@@ -6372,64 +6419,74 @@ function drawOperationalCapacity(root,status,active){
   const machineCount=new Set(done.flatMap(r=>linked(r).filter(id=>mids.has(id)))).size;
   const distinctTitles=new Set(done.map(r=>r.registration+'|'+normalize(r.title))).size;
   const pending=new Set(rows.filter(r=>r.status==='pending').map(r=>r.registration+'|'+r.id)).size;
-  if(!people.some(x=>x.registration===state.selected))state.selected=people[0]?.registration||'';
-  if(state.detail&&!machines.some(x=>x.id===state.detail))state.detail='';
+  if(!people.some(x=>x.registration===state.selected)){state.selected=people[0]?.registration||'';state.assess=false}
+  if(state.detail&&!machines.some(x=>x.id===state.detail)){state.detail='';state.assess=false}
   const person=people.find(x=>x.registration===state.selected),detailMachine=machines.find(x=>x.id===state.detail);
   const matrixAvailable=machines.length&&people.length;
+  const possible=people.length*machines.length,autoCount=people.reduce((n,p)=>n+autonomous(p.registration,machines),0),trainingCoverage=people.reduce((n,p)=>n+covered(p.registration,machines),0),toAssess=people.reduce((n,p)=>n+machines.filter(m=>!levelFor(p.registration,m.id)).length,0);
   const kpis=[
-   {key:'machines',title:'Máquinas com validação',value:machineCount,den:machines.length,sub:'Máquinas com algum título confirmado',kind:'machines'},
-   {key:'confirmed',title:'Treinamentos validados',value:distinctTitles,sub:'Títulos distintos por colaborador',kind:'confirmed'},
-   {key:'pending',title:'Pendências de confirmação',value:pending,sub:'Solicitações em aberto',kind:'pending'}
+   {key:'machines',title:'Autonomia validada',value:autoCount,den:possible,sub:'M3/M4 com treinamento confirmado',kind:'machines'},
+   {key:'confirmed',title:'Cobertura de treinamento',value:trainingCoverage,den:possible,sub:'Máquinas com treinamento confirmado',kind:'confirmed'},
+   {key:'pending',title:'A avaliar',value:toAssess,sub:'Níveis M0 sem avaliação prática',kind:'pending'}
   ].map((k,i)=>'<article class="cap-kpi '+(!i?'cap-primary':'')+(i===2&&pending?' cap-kpi-attention':'')+'" data-cap-kpi="'+k.key+'"><div class="cap-kpi-top"><span>'+k.title+'</span><span class="cap-kpi-icon">'+icon(k.kind)+'</span></div><strong>'+k.value+(k.den?'<small class="cap-kpi-den"> / '+k.den+'</small>':'')+'</strong><small>'+k.sub+'</small>'+(k.den?track(k.value,k.den,k.title):'')+'</article>').join('');
-  const table=matrixAvailable?'<div class="cap-table-wrap" tabindex="0" role="region" aria-label="Matriz por máquina"><p class="cap-matrix-scroll-note">Deslize a tabela para consultar todas as máquinas.</p><table class="cap-table" data-responsive-table="true" style="--cap-matrix-min:'+(185+machines.length*95+105)+'px"><colgroup><col class="cap-person-col">'+machines.map(()=>'<col class="cap-machine-col">').join('')+'<col class="cap-coverage-col"></colgroup><thead><tr><th scope="col">Colaborador</th>'+machines.map(m=>'<th scope="col" title="'+esc(m.name)+'">'+esc(m.name)+'</th>').join('')+'<th scope="col" class="cap-coverage-head">Validação</th></tr></thead><tbody>'+
+  const table=matrixAvailable?'<div class="cap-table-wrap" tabindex="0" role="region" aria-label="Matriz por máquina"><p class="cap-matrix-scroll-note">Deslize a tabela para consultar todas as máquinas.</p><table class="cap-table" data-responsive-table="true" style="--cap-matrix-min:'+(185+machines.length*95+105)+'px"><colgroup><col class="cap-person-col">'+machines.map(()=>'<col class="cap-machine-col">').join('')+'<col class="cap-coverage-col"></colgroup><thead><tr><th scope="col">Colaborador</th>'+machines.map(m=>'<th scope="col" title="'+esc(m.name)+'">'+esc(m.name)+'</th>').join('')+'<th scope="col" class="cap-coverage-head">Autonomia</th></tr></thead><tbody>'+
    people.map(p=>'<tr class="'+(state.selected===p.registration?'cap-current':'')+'"><th scope="row"><button class="cap-person-name" type="button" data-machine-person="'+esc(p.registration)+'" aria-pressed="'+String(state.selected===p.registration)+'">'+esc(p.name)+'</button><small>'+esc(p.position||'Colaborador')+' · Turno '+esc(p.shift)+'</small></th>'+
-    machines.map(m=>{const rs=matching(p.registration,m.id),n=titleCount(accepted(rs)),pend=pendingCount(rs),con=contestedCount(rs);return '<td><button class="cap-cell cap-machine-cell" type="button" data-machine-person="'+esc(p.registration)+'" data-machine-detail="'+esc(m.id)+'" aria-pressed="'+String(state.selected===p.registration&&state.detail===m.id)+'" aria-label="'+esc(p.name+' · '+m.name+' · '+n+' título(s) validado(s)'+(pend?' · '+pend+' pendente(s)':'')+(con?' · '+con+' contestado(s)':''))+'">'+countCell(rs)+'</button></td>'}).join('')+
-    '<td class="cap-matrix-coverage"><strong>'+ratio(covered(p.registration,machines),machines.length)+'</strong>'+track(covered(p.registration,machines),machines.length,'Máquinas com validação de '+p.name)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="cap-empty">'+(!machines.length?'Nenhuma máquina cadastrada neste setor. Registre as máquinas em Treinamentos.':'Nenhum colaborador disponível para este filtro.')+'</p>';
+    machines.map(m=>{const rs=matching(p.registration,m.id),n=titleCount(accepted(rs)),pend=pendingCount(rs),con=contestedCount(rs),l=levelFor(p.registration,m.id);return '<td><button class="cap-cell cap-machine-cell" type="button" data-machine-person="'+esc(p.registration)+'" data-machine-detail="'+esc(m.id)+'" aria-pressed="'+String(state.selected===p.registration&&state.detail===m.id)+'" aria-label="'+esc(p.name+' · '+m.name+' · M'+l+' '+levels[l]+' · '+trainingShort(rs))+'">'+countCell(rs,l)+'</button></td>'}).join('')+
+    '<td class="cap-matrix-coverage"><strong>'+ratio(autonomous(p.registration,machines),machines.length)+'</strong>'+track(autonomous(p.registration,machines),machines.length,'Autonomia validada de '+p.name)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="cap-empty">'+(!machines.length?'Nenhuma máquina cadastrada neste setor. Registre as máquinas em Treinamentos.':'Nenhum colaborador disponível para este filtro.')+'</p>';
   const mobile=people.length?'<div class="cap-mobile-roster"><label>Perfil individual<select id="cap-mobile-person" aria-label="Escolher colaborador para o perfil">'+people.map(p=>field(p.registration,p.name)).join('')+'</select></label></div>':'';
   const rowList=items=>items.length?items.map(r=>'<article class="cap-machine-record"><div><strong>'+esc(r.title)+'</strong><small>'+esc(fmt(r.heldAt))+(r.responseAt?' · resposta em '+esc(fmt(r.responseAt)):'')+'</small></div><span class="cap-machine-badge '+(r.status==='confirmed'?'validated':r.status==='pending'?'pending':r.status==='contested'?'contested':'none')+'">'+esc(r.status==='confirmed'&&r.validation==='management'?'Validado pela Gestão':statuses[r.status]||'Sem confirmação')+'</span></article>').join(''):'<p class="cap-quiet">Nenhum registro.</p>';
   const detail=person?(()=>{
-   const personal=attendance.filter(r=>r.registration===person.registration),personalRows=personal.filter(r=>linked(r).some(id=>mids.has(id))),personalTitles=titleCount(accepted(personalRows)),personalPending=new Set(personalRows.filter(r=>r.status==='pending').map(r=>r.id)).size,nMachines=covered(person.registration,machines);
+   const personal=attendance.filter(r=>r.registration===person.registration),personalRows=personal.filter(r=>linked(r).some(id=>mids.has(id))),personalTitles=titleCount(accepted(personalRows)),personalPending=new Set(personalRows.filter(r=>r.status==='pending').map(r=>r.id)).size,nMachines=covered(person.registration,machines),nAuto=autonomous(person.registration,machines);
    const noMachine=personal.filter(r=>!linked(r).length);
    const confirmedRequests=new Set(personalRows.filter(r=>r.status==='confirmed').map(r=>r.id)).size,totalRequests=new Set(personalRows.map(r=>r.id)).size;
    const pendingMachines=machines.filter(m=>pendingCount(matching(person.registration,m.id))).map(m=>m.name);
    const contestedMachines=machines.filter(m=>contestedCount(matching(person.registration,m.id))).map(m=>m.name);
    const emptyMachines=machines.filter(m=>!matching(person.registration,m.id).length).map(m=>m.name);
-   const nextSteps=[pendingMachines.length?'Acompanhar confirmações: '+pendingMachines.join(', ')+'.':'',contestedMachines.length?'Revisar contestações: '+contestedMachines.join(', ')+'.':'',emptyMachines.length?'Programar treinamento: '+emptyMachines.join(', ')+'.':''].filter(Boolean);
+   const unassessed=machines.filter(m=>!levelFor(person.registration,m.id)).map(m=>m.name),develop=machines.filter(m=>{const l=levelFor(person.registration,m.id);return l>0&&l<3;}).map(m=>m.name),untrained=machines.filter(m=>!accepted(matching(person.registration,m.id)).length&&!pendingCount(matching(person.registration,m.id))).map(m=>m.name);
+   const nextSteps=[unassessed.length?'Avaliar conhecimento: '+unassessed.join(', ')+'.':'',develop.length?'Desenvolver prática: '+develop.join(', ')+'.':'',pendingMachines.length?'Acompanhar confirmações: '+pendingMachines.join(', ')+'.':'',contestedMachines.length?'Revisar contestações: '+contestedMachines.join(', ')+'.':'',untrained.length?'Programar treinamento: '+untrained.join(', ')+'.':''].filter(Boolean);
    if(!nextSteps.length)nextSteps.push(machines.length?'Não há pendências de treinamento neste filtro.':'Cadastre máquinas para acompanhar treinamentos.');
    const initials=String(person.name||'Colaborador').trim().split(/\s+/).filter(Boolean).map(x=>x[0]).filter((_,i,a)=>i===0||i===a.length-1).join('').toLocaleUpperCase('pt-BR').slice(0,2);
-   const machineList=machines.map(m=>{const rs=matching(person.registration,m.id),n=titleCount(accepted(rs)),p=pendingCount(rs),c=contestedCount(rs);
-    return '<button class="cap-machine-row" type="button" data-machine-person="'+esc(person.registration)+'" data-machine-detail="'+esc(m.id)+'" aria-pressed="'+String(state.detail===m.id)+'"><span class="cap-machine-row-main"><strong>'+esc(m.name)+'</strong><small>'+(!n&&!p&&!c?'Sem treinamento validado':(n?n+' título'+(n===1?'':'s')+' confirmado'+(n===1?'':'s'):'Sem validação')+(p?' · '+p+' pendente(s)':'')+(c?' · '+c+' contestado(s)':''))+'</small></span><span class="cap-machine-row-end"><span class="cap-machine-state '+(n?'validated':c?'contested':p?'pending':'none')+'">'+(n?n+' confirmado'+(n===1?'':'s'):c?'Contestado':p?'Pendente':'Sem registro')+'</span><span class="cap-chevron" aria-hidden="true">›</span></span></button>';
+   const machineList=machines.map(m=>{const rs=matching(person.registration,m.id),l=levelFor(person.registration,m.id);
+    return '<button class="cap-machine-row" type="button" data-machine-person="'+esc(person.registration)+'" data-machine-detail="'+esc(m.id)+'" aria-pressed="'+String(state.detail===m.id)+'"><span class="cap-machine-row-main"><strong>'+esc(m.name)+'</strong><small>'+esc(trainingShort(rs))+'</small></span><span class="cap-machine-row-end">'+levelBadge(l,true)+'<span class="cap-chevron" aria-hidden="true">›</span></span></button>';
    }).join('');
    const records=detailMachine?matching(person.registration,detailMachine.id):[];
-   const selectedDetail=detailMachine?'<section class="cap-machine-detail cap-detail-card" aria-label="Detalhes de '+esc(detailMachine.name)+'"><div class="cap-detail-heading"><div><small>Treinamentos da máquina</small><h4>'+esc(detailMachine.name)+'</h4></div><button class="cap-detail-close" type="button" id="cap-machine-close" aria-label="Fechar detalhes da máquina">×</button></div><h5>Validados <span class="cap-detail-number validated">'+titleCount(accepted(records))+'</span></h5><div class="cap-record-list">'+rowList(accepted(records))+'</div><h5>Pendentes e contestações <span class="cap-detail-number pending">'+records.filter(r=>r.status!=='confirmed').length+'</span></h5><div class="cap-record-list">'+rowList(records.filter(r=>r.status!=='confirmed'))+'</div></section>':
-    '<aside class="cap-detail-card cap-detail-placeholder"><span class="cap-placeholder-icon">'+icon('confirmed')+'</span><h4>Detalhes por máquina</h4><p class="mut">Selecione uma máquina na matriz ou no perfil para conferir títulos, datas e confirmações.</p></aside>';
+   const history=detailMachine?historyFor(person.registration,detailMachine.id):[];
+   const latestLevel=detailMachine?levelFor(person.registration,detailMachine.id):0;
+   const evaluate=canEvaluate()&&person&&machines.length;
+   const assessButton=evaluate?'<button class="cap-evaluate" type="button" data-cap-assess>+ Avaliar</button>':'';
+   const evaluationForm=evaluate&&state.assess&&detailMachine?'<form id="cap-assessment-form" class="cap-assessment-form"><h5>Nova avaliação prática</h5><p class="mut">Registre o conhecimento observado. Os treinamentos continuam como evidência separada.</p><label>Data da avaliação<input type="date" id="cap-assessment-date" required max="'+esc(dayNow())+'" value="'+esc(dayNow())+'"></label><label>Nível operacional<select id="cap-assessment-level" required><option value="">Selecione o nível</option>'+[1,2,3,4].map(l=>'<option value="'+l+'"'+(latestLevel===l?' selected':'')+'>M'+l+' — '+levels[l]+'</option>').join('')+'</select></label><label>Evidência / observação<textarea id="cap-assessment-note" rows="3" maxlength="1000" required placeholder="Descreva a prática observada e os pontos a desenvolver."></textarea></label><div class="cap-assess-actions"><button type="button" id="cap-assess-cancel">Cancelar</button><button type="submit" class="cap-evaluate">Salvar avaliação</button></div><p id="cap-assess-status" role="status"></p></form>':'';
+   const historyRows=history.length?history.map(a=>'<article class="cap-history-event"><div class="cap-history-top">'+levelBadge(Number(a.level),true)+'<span>'+esc(String(a.assessmentDay||'').split('-').reverse().join('/'))+'</span></div><p>'+esc(a.evidence||'')+'</p><small>Avaliador: '+esc(a.assessor||'Gestão')+'</small></article>').join(''):'<p class="cap-quiet">Nenhuma avaliação prática registrada (M0).</p>';
+   const selectedDetail=detailMachine?'<section class="cap-machine-detail cap-detail-card" aria-label="Detalhes de '+esc(detailMachine.name)+'"><div class="cap-detail-heading"><div><small>Conhecimento e treinamentos</small><h4>'+esc(detailMachine.name)+'</h4></div><button class="cap-detail-close" type="button" id="cap-machine-close" aria-label="Fechar detalhes da máquina">×</button></div><div class="cap-detail-level">'+levelBadge(latestLevel,true)+'<span>'+esc(trainingShort(records))+'</span>'+(!state.assess?assessButton:'')+'</div>'+evaluationForm+'<h5>Histórico de avaliações práticas</h5><div class="cap-record-list">'+historyRows+'</div><h5>Treinamentos confirmados <span class="cap-detail-number validated">'+titleCount(accepted(records))+'</span></h5><div class="cap-record-list">'+rowList(accepted(records))+'</div><h5>Pendentes e contestações <span class="cap-detail-number pending">'+records.filter(r=>r.status!=='confirmed').length+'</span></h5><div class="cap-record-list">'+rowList(records.filter(r=>r.status!=='confirmed'))+'</div></section>':'';
    return '<div class="cap-preview-bottom"><section class="cap-panel cap-profile"><div class="cap-preview-person"><div><h3>'+esc(person.name)+'</h3><p class="mut">'+esc(person.position||'Colaborador')+' · Turno '+esc(person.shift)+'</p></div><span class="cap-pill cap-profile-label">Perfil individual</span><span class="cap-pill cap-profile-shift">Turno '+esc(person.shift)+'</span></div>'+
-    '<div class="cap-preview-bars"><div class="cap-preview-bar cap-preview-primary-bar"><div class="cap-preview-bar-label"><span>Máquinas com validação</span><strong>'+nMachines+' de '+machines.length+'</strong></div><div class="cap-preview-mobile-value"><strong>'+nMachines+' de '+machines.length+'</strong><span>máquinas com treinamento validado</span></div>'+track(nMachines,machines.length,'Máquinas com validação de '+person.name)+'</div><div class="cap-preview-bar"><div class="cap-preview-bar-label"><span>Treinamentos confirmados</span><strong>'+confirmedRequests+' de '+totalRequests+'</strong></div>'+(track(confirmedRequests,totalRequests,'Treinamentos confirmados de '+person.name,'cap-preview-second-track')||'<span class="cap-v2-track cap-preview-second-track" aria-hidden="true"><i style="width:0%"></i></span>')+'</div></div>'+
+    '<div class="cap-preview-bars"><div class="cap-preview-bar cap-preview-primary-bar"><div class="cap-preview-bar-label"><span>Autonomia validada</span><strong>'+nAuto+' de '+machines.length+'</strong></div><div class="cap-preview-mobile-value"><strong>'+nAuto+' de '+machines.length+'</strong><span>máquinas com autonomia validada</span></div>'+track(nAuto,machines.length,'Autonomia validada de '+person.name)+'</div><div class="cap-preview-bar"><div class="cap-preview-bar-label"><span>Máquinas com treinamento confirmado</span><strong>'+nMachines+' de '+machines.length+'</strong></div>'+(track(nMachines,machines.length,'Cobertura de treinamento de '+person.name,'cap-preview-second-track')||'<span class="cap-v2-track cap-preview-second-track" aria-hidden="true"><i style="width:0%"></i></span>')+'</div></div>'+
     '<div class="cap-preview-next-desktop">'+nextSteps.map(step=>'<p>'+esc(step)+'</p>').join('')+'</div></section>'+legend()+'</div>'+
-    '<section class="cap-preview-mobile-list"><div class="cap-section-head"><h3>Treinamento por máquina</h3></div><div class="cap-panel cap-machine-rows">'+(machineList||'<p class="cap-quiet">Nenhuma máquina cadastrada.</p>')+'</div></section>'+
+    '<section class="cap-preview-mobile-list"><div class="cap-section-head"><h3>Conhecimento por máquina</h3>'+assessButton+'</div><div class="cap-panel cap-machine-rows">'+(machineList||'<p class="cap-quiet">Nenhuma máquina cadastrada.</p>')+'</div></section>'+
     (detailMachine?selectedDetail:'')+
     '<section class="cap-preview-next-mobile"><h4>Próximos passos</h4>'+nextSteps.map(step=>'<p>'+esc(step)+'</p>').join('')+'</section>'+
     (noMachine.length?'<details class="cap-panel cap-unlinked"><summary>Sem máquina vinculada · '+noMachine.length+' registro(s)</summary><p class="mut">Registros preservados e fora dos indicadores por máquina. Para associar, edite o curso em Treinamentos.</p>'+rowList(noMachine)+'</details>':'');
    })():'';
   const monthLabel=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(state.month+'-01T00:00:00Z'));
-  root.innerHTML='<div class="capacity cap-machines-v2 cap-preview-restored cap-mobile-v3'+(state.extraFilters?' cap-filters-expanded':'')+'"><header class="cap-heading cap-header"><div><h3>Capacitação técnica</h3><p class="mut">Histórico de treinamentos confirmados até '+esc(monthLabel)+'.</p></div><span class="cap-header-icon" aria-hidden="true">'+icon('machines')+'</span></header>'+
+  root.innerHTML='<div class="capacity cap-machines-v2 cap-preview-restored cap-mobile-v3 cap-knowledge-v4'+(state.extraFilters?' cap-filters-expanded':'')+'"><header class="cap-heading cap-header"><div><h3>Capacitação técnica</h3><p class="mut">Avaliações práticas e treinamentos até '+esc(monthLabel)+'.</p></div>'+(canEvaluate()&&person&&machines.length?'<button type="button" class="cap-evaluate" data-cap-assess>+ Avaliar conhecimento</button>':'')+'</header>'+
    '<section class="cap-filters cap-panel"><label class="cap-filter-month cap-filter-extra">Mês<input type="month" id="cap-machine-month" max="'+esc(current)+'" value="'+esc(state.month)+'"></label><label class="cap-filter-shift"><span>Turno</span><select aria-label="Turno" id="cap-machine-shift">'+field('','Todos os turnos')+[...new Set(data.people.map(x=>x.shift))].sort().map(t=>field(t,'Turno '+t)).join('')+'</select></label><label class="cap-filter-manager"><span>Gestor</span><select aria-label="Gestor" id="cap-machine-manager">'+field('','Todos os gestores')+managers.map(v=>field(v,v)).join('')+'</select></label><label class="cap-filter-person">Colaborador<select id="cap-machine-person">'+field('','Todos os colaboradores')+selectable.map(x=>field(x.registration,x.name)).join('')+'</select></label><label class="cap-filter-machine cap-filter-extra">Máquina<select id="cap-machine-machine">'+field('','Todas as máquinas')+data.machines.map(m=>field(m.id,m.name)).join('')+'</select></label><button type="button" class="cap-more-filters" id="cap-more-filters" aria-expanded="'+String(state.extraFilters)+'" aria-controls="cap-machine-month cap-machine-machine">Mês e máquina <span aria-hidden="true">'+(state.extraFilters?'▴':'▾')+'</span></button></section><div class="cap-kpis">'+kpis+'</div>'+
    (unlinked.length?'<details class="cap-global-unlinked"><summary>'+unlinked.length+' confirmação(ões) sem máquina vinculada <span>›</span></summary><p class="mut">Registros preservados e fora da matriz. Edite o vínculo em Treinamentos.</p></details>':'')+
-   '<section class="cap-panel cap-matrix"><div class="cap-section-head"><div><h3>Matriz de treinamento</h3><p class="mut">'+(sector==='envase'?'Validação restrita às seis máquinas do Envase.':'Títulos distintos validados por colaborador e máquina.')+'</p></div><span class="cap-pill">'+people.length+' colaborador(es)</span></div>'+table+mobile+'</section>'+detail+
-   '<p class="cap-foot">Treinamento validado representa confirmação de participação, não comprova domínio autônomo nem altera a nota do colaborador.</p></div>';
-  for(const key of ['shift','manager','person','machine']){setValue('#cap-machine-'+key,state[key]);q('#cap-machine-'+key).onchange=e=>{state[key]=e.target.value;if(key==='shift'){state.manager='';state.person=''}if(key==='manager')state.person='';if(key==='machine')state.detail=state.machine;draw()}}
+   '<section class="cap-panel cap-matrix"><div class="cap-section-head"><div><h3>Matriz de conhecimento</h3><p class="mut">'+(sector==='envase'?'Nível prático e treinamento nas seis máquinas do Envase.':'Níveis práticos e treinamentos por colaborador e máquina.')+'</p></div><span class="cap-pill">'+people.length+' colaborador(es)</span></div>'+table+mobile+'</section>'+detail+
+   '<p class="cap-foot">M0–M4: avaliação prática da Gestão; autonomia validada = M3/M4 com treinamento confirmado. Não altera a nota mensal.</p></div>';
+  for(const key of ['shift','manager','person','machine']){setValue('#cap-machine-'+key,state[key]);q('#cap-machine-'+key).onchange=e=>{state[key]=e.target.value;state.assess=false;if(key==='shift'){state.manager='';state.person=''}if(key==='manager')state.person='';if(key==='machine')state.detail=state.machine;draw()}}
   q('#cap-machine-month').onchange=e=>{if(e.target.value&&e.target.value<=current){state.month=e.target.value;void refresh()}else e.target.value=state.month};
   q('#cap-more-filters').onclick=()=>{state.extraFilters=!state.extraFilters;q('.cap-mobile-v3').classList.toggle('cap-filters-expanded',state.extraFilters);q('#cap-more-filters').setAttribute('aria-expanded',String(state.extraFilters));q('#cap-more-filters span').textContent=state.extraFilters?'▴':'▾';};
   // Preserve the original matrix and individual drill-down navigation. The
   // additional mobile picker selects the profile only, without changing filters.
-  const mobileSelect=q('#cap-mobile-person');if(mobileSelect){setValue('#cap-mobile-person',state.selected);mobileSelect.onchange=e=>{state.selected=e.target.value;state.detail='';draw();q('.cap-profile')?.scrollIntoView?.({block:'start'})}}
-  for(const b of qa('[data-machine-person]'))b.onclick=()=>{state.selected=b.dataset.machinePerson;state.detail=b.dataset.machineDetail||'';draw();if(state.detail)q('.cap-machine-detail')?.scrollIntoView?.({block:'nearest'});else q('.cap-profile')?.scrollIntoView?.({block:'nearest'})};
-  const close=q('#cap-machine-close');if(close)close.onclick=()=>{state.detail='';draw()};
+  const mobileSelect=q('#cap-mobile-person');if(mobileSelect){setValue('#cap-mobile-person',state.selected);mobileSelect.onchange=e=>{state.selected=e.target.value;state.detail='';state.assess=false;draw();q('.cap-profile')?.scrollIntoView?.({block:'start'})}}
+  for(const b of qa('[data-machine-person]'))b.onclick=()=>{state.selected=b.dataset.machinePerson;state.detail=b.dataset.machineDetail||'';state.assess=false;draw();if(state.detail)q('.cap-machine-detail')?.scrollIntoView?.({block:'nearest'});else q('.cap-profile')?.scrollIntoView?.({block:'nearest'})};
+  const close=q('#cap-machine-close');if(close)close.onclick=()=>{state.detail='';state.assess=false;draw()};
+  for(const b of qa('[data-cap-assess]'))b.onclick=()=>{if(!canEvaluate()||!person||!machines.length)return;state.detail=state.detail||machines.find(m=>!levelFor(person.registration,m.id))?.id||machines[0].id;state.assess=true;draw();q('#cap-assessment-form')?.scrollIntoView?.({block:'nearest'})};
+  const form=q('#cap-assessment-form'),cancel=q('#cap-assess-cancel');if(cancel)cancel.onclick=()=>{state.assess=false;draw()};
+  if(form){let request=null,previous='';form.onsubmit=async e=>{e.preventDefault();if(!canEvaluate()||!active()||!person||!detailMachine)return;const note=q('#cap-assessment-note').value.trim(),day=q('#cap-assessment-date').value,l=Number(q('#cap-assessment-level').value),msg=q('#cap-assess-status');if(!note||!day||day>dayNow()||l<1||l>4){msg.textContent='Preencha o nível, a data e a evidência.';return}const payload={target_sector:sector,target_staff:person.registration,target_machine:detailMachine.id,level_value:l,assessment_day:day,evidence_text:note};const key=JSON.stringify(payload);if(key!==previous||!request){request=crypto.randomUUID();previous=key}const submit=form.querySelector('button[type=submit]');submit.disabled=true;cancel.disabled=true;msg.textContent='Salvando…';try{const res=await supabaseClient.rpc('panel_machine_knowledge_save',{request_id:request,...payload});if(res?.error||res.data!==request)throw Error('Não foi possível confirmar o registro. Confira as permissões e tente novamente.');if(!active()||!root.contains(form))return;state.assess=false;await refresh();}catch(err){if(root.contains(form))msg.textContent=err.message||'Falha no envio. Tente novamente.';}finally{if(root.contains(form)){submit.disabled=false;cancel.disabled=false;}}};}
  }
  async function refresh(){
-  if(!active())return;const token=++ticket;status.textContent='Carregando treinamentos validados…';root.replaceChildren();let res;try{res=await supabaseClient.rpc('panel_training_machine_matrix',{target_sector:sector,target_month:state.month+'-01'})}catch{res={error:true}}
+  if(!active())return;const token=++ticket;status.textContent='Carregando treinamentos validados…';root.replaceChildren();let res;try{res=await supabaseClient.rpc('panel_machine_knowledge_matrix',{target_sector:sector,target_month:state.month+'-01'})}catch{res={error:true}}
   if(!active()||token!==ticket)return;
-  if(res?.error||!res?.data||!Array.isArray(res.data.people)||!Array.isArray(res.data.machines)||!Array.isArray(res.data.records)){status.textContent='Não foi possível carregar a capacitação. Confira a conexão e as permissões.';root.innerHTML='<button type="button" class="g" id="cap-retry">Tentar novamente</button>';q('#cap-retry').onclick=()=>void refresh();return}
+  if(res?.error||!res?.data||!Array.isArray(res.data.people)||!Array.isArray(res.data.machines)||!Array.isArray(res.data.records)||!Array.isArray(res.data.assessments)){status.textContent='Não foi possível carregar a capacitação. Confira a conexão e as permissões.';root.innerHTML='<button type="button" class="g" id="cap-retry">Tentar novamente</button>';q('#cap-retry').onclick=()=>void refresh();return}
   // O Envase valida unicamente as seis máquinas definidas pela Gestão.
   // Não remover equipamentos do catálogo, vínculos ou histórico; a Refinaria mantém sua matriz própria.
   const envaseValidationIds=['sopradora','enchedora','rotuladora','encaixotadora','paletizador','robopac'];
